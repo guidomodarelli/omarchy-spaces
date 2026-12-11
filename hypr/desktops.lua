@@ -192,6 +192,18 @@ local function add_desktop(monitor_name)
   return id
 end
 
+-- La vista sigue al escritorio de origen incluso durante una rotación.
+-- El cero invalida el origen antes de que otro escritorio reutilice su número.
+local desktop_id_event = "omarchy-spaces-desktop-id"
+local function notify_id_change(previous, current)
+  hl.dispatch(hl.dsp.event(string.format("%s %d %d", desktop_id_event, previous, current)))
+end
+
+local function change_id(previous, current)
+  hl.dispatch(hl.dsp.workspace.change_id({ workspace = tostring(previous), id = current }))
+  notify_id_change(previous, current)
+end
+
 -- Drops the desktops above one number (bottom to top) to fill the removed
 -- desktop's gap, along with their persistence. Each new number must be free
 -- before the change: that is why persistence moves afterwards, since marking a
@@ -199,7 +211,7 @@ end
 local function shift_down(ids)
   for _, old in ipairs(ids) do
     local new = old - 1
-    hl.dispatch(hl.dsp.workspace.change_id({ workspace = tostring(old), id = new }))
+    change_id(old, new)
     if added[old] then
       added[old] = nil
       set_persistent(old, false)
@@ -263,6 +275,7 @@ local function remove_desktop(id)
   names[id] = nil
   save_names()
 
+  notify_id_change(id, 0)
   local above = {}
   for position = index + 1, #ids do table.insert(above, ids[position]) end
   if #above > 0 then shift_down_when_gone(id, above) end
@@ -302,7 +315,7 @@ local function move_desktop(from_id, to_id)
   if #plan == 0 then return false end
   local persistent, moved_names = {}, {}
   for _, rename in ipairs(plan) do
-    hl.dispatch(hl.dsp.workspace.change_id({ workspace = tostring(rename.from), id = rename.to }))
+    change_id(rename.from, rename.to)
     persistent[rename.to] = added[rename.from] or persistent[rename.from] or false
     moved_names[rename.to] = names[rename.from] or moved_names[rename.from] or false
   end

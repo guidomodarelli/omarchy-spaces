@@ -827,6 +827,7 @@ Item {
   // off to one side (a snapshot) and those of the new one come in from the
   // other.
   readonly property string switcherEventName: "omarchy-spaces-switcher"
+  readonly property string desktopIdEventName: "omarchy-spaces-desktop-id"
   readonly property string overviewSwitchEventName: "omarchy-spaces-overview-switch"
   readonly property string swipeDoneFunction: "omarchy_spaces_slide_done"
   readonly property string overviewVisibleGlobal: "omarchy_spaces_overview_visible"
@@ -888,6 +889,11 @@ Item {
     function onRawEvent(event) {
       if (event.name !== "custom") return
       const parts = String(event.data).split(" ")
+      if (parts[0] === root.desktopIdEventName && parts.length === 3) {
+        if (root.opened && root.originWorkspaceId === Number(parts[1]))
+          root.originWorkspaceId = Number(parts[2])
+        return
+      }
       if (parts[0] === root.switcherEventName) {
         if (parts[1] === "mission-control") root.toggleMissionControl()
         else if (parts[1] === "gesture" && parts.length >= 7)
@@ -1021,9 +1027,9 @@ Item {
         if (event.key === Qt.Key_Escape) {
           // Evitar recrear un escritorio eliminado durante la navegación.
           const origin = root.originWorkspaceId
-          if (origin !== root.currentWorkspaceId && root.spaces.some(space => !space.isNew && space.id === origin))
-            root.goToSpace(origin)
-          else root.dismiss()
+          if (origin === root.currentWorkspaceId) root.dismiss()
+          else if (root.spaces.some(space => !space.isNew && space.id === origin)) root.goToSpace(origin)
+          else root.goToSpace(root.currentWorkspaceId)
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
           const selected = root.windows[root.currentIndex]
           if (selected) root.select(selected)

@@ -72,6 +72,9 @@ hl = {
   end,
   dispatch = function(action) table.insert(dispatched, action) action.apply() end,
   dsp = {
+    event = function(data)
+      return { kind = "event", data = data, apply = function() end }
+    end,
     focus = function(target)
       return { kind = "focus", workspace = target.workspace, apply = function() active_id = tonumber(target.workspace) end }
     end,
@@ -102,6 +105,17 @@ hl = {
     },
   },
 }
+
+-- Reconstruye el destino de Escape con los eventos que recibe la vista.
+local function tracked_origin(origin)
+  for _, action in ipairs(dispatched) do
+    if action.kind == "event" then
+      local previous, current = action.data:match("^omarchy%-spaces%-desktop%-id (%d+) (%d+)$")
+      if tonumber(previous) == origin then origin = tonumber(current) end
+    end
+  end
+  return origin
+end
 
 local function ids()
   local list = {}
@@ -172,6 +186,8 @@ tick()
 assert(table.concat(workspaces[1], ",") == "a,b,c", "The removed desktop's windows move to the previous one: " .. table.concat(workspaces[1], ","))
 assert(ids() == "1,2,3", "The ones above must drop one number: " .. ids())
 assert(table.concat(workspaces[2], ",") == "d", "3 becomes 2 with its windows")
+assert(tracked_origin(2) == 0 and tracked_origin(3) == 2 and tracked_origin(4) == 3,
+  "El escritorio eliminado pierde su identidad antes de que otro herede el número")
 assert(saved() == "3", "The added desktop that dropped (4 -> 3) must be saved with its new number: " .. saved())
 assert(last_rule(3).persistent == true and last_rule(4).persistent == false, "Persistence drops along with the desktop")
 
@@ -230,6 +246,8 @@ assert(desktops.move(3, 1) == true, "Desktop 3 can be moved to 1's place")
 assert(ids() == "1,2,3", "The numbers do not change, only the order: " .. ids())
 assert(#workspaces[1] == 0 and workspaces[2][1] == "a" and workspaces[3][1] == "b",
   "The empty one becomes 1 and the others shift one place")
+assert(tracked_origin(3) == 1 and tracked_origin(1) == 2 and tracked_origin(2) == 3,
+  "El origen sigue tanto al escritorio arrastrado como a los desplazados")
 assert(active_id == 3, "The shown desktop stays shown with its new number")
 assert(saved() == "1", "The empty added desktop is saved with its new number: " .. saved())
 assert(persistent[1] and not persistent[3], "Persistence follows the empty desktop")
