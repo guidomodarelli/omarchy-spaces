@@ -13,6 +13,8 @@ os.getenv = function(name)
 end
 
 local monitor = { name = "HDMI-A-1" }
+-- Connected monitors: one by default; the tests with several add a second.
+local monitors = { monitor }
 -- Hyprland desktops (id -> windows) and the active one.
 local workspaces, active_id
 local rules, dispatched
@@ -54,6 +56,7 @@ hl = {
     return timer
   end,
   get_monitor = function(name) return name == monitor.name and monitor or nil end,
+  get_monitors = function() return monitors end,
   get_active_monitor = function() return monitor end,
   get_active_workspace = function() return { id = active_id, monitor = monitor } end,
   get_workspace_windows = function(id)
@@ -131,11 +134,26 @@ assert(last_rule(3).persistent == true and last_rule(3).monitor == "HDMI-A-1", "
 assert(saved() == "3", "The added desktop must be saved: " .. saved())
 assert(_G.omarchy_spaces_desktop_add == desktops.add, "The QML adds with omarchy_spaces_desktop_add")
 
--- With the block full to the end, the first gap.
-reset({ [1] = {}, [3] = {}, [10] = {} }, 1)
+-- A single monitor can have up to 16 desktops, like a Mac: after the tenth
+-- comes the eleventh, and with the sixteenth taken, the first gap.
+local function filled(count)
+  local list = {}
+  for id = 1, count do list[id] = {} end
+  return list
+end
+reset(filled(10), 1)
+assert(desktops.add("HDMI-A-1") == 11, "With a single monitor, the eleventh desktop follows the tenth")
+reset({ [1] = {}, [3] = {}, [16] = {} }, 1)
 assert(desktops.add("HDMI-A-1") == 2, "With the last slot taken, the new one goes to the first gap")
-reset({ [1] = {}, [2] = {}, [3] = {}, [4] = {}, [5] = {}, [6] = {}, [7] = {}, [8] = {}, [9] = {}, [10] = {} }, 1)
-assert(desktops.add("HDMI-A-1") == nil, "With all ten slots taken, none is added")
+reset(filled(16), 1)
+assert(desktops.add("HDMI-A-1") == nil, "With all sixteen slots taken, none is added")
+
+-- With several monitors each keeps Omarchy's ten, since 11-20 belong to the next.
+monitors = { monitor, { name = "DP-1" } }
+reset({ [1] = {}, [3] = {}, [10] = {} }, 1)
+assert(desktops.add("HDMI-A-1") == 2, "With several monitors, the tenth is the last slot")
+reset(filled(10), 1)
+assert(desktops.add("HDMI-A-1") == nil, "With several monitors and all ten slots taken, none is added")
 
 -- A second monitor uses its own block (11-20).
 reset({ [1] = {}, [11] = {}, [12] = {} }, 11)

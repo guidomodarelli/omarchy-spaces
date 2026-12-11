@@ -61,7 +61,7 @@ Item {
   readonly property var monitorName: Hyprland.focusedMonitor?.name ?? ""
   readonly property int currentWorkspaceId: workspace?.id ?? 0
   readonly property var spaces: Spaces.spacesFor(Hyprland.workspaces.values.map(item => ({ id: item.id, monitor: item.monitor?.name ?? "" })),
-    targetScreen?.name ?? monitorName, currentWorkspaceId)
+    targetScreen?.name ?? monitorName, currentWorkspaceId, Spaces.desktopCapacity(Hyprland.monitors.values.length))
 
   // Window being dragged toward a space, where the pointer is (in the panel),
   // which point of the window it was grabbed by (0 to 1) and the bar space
@@ -95,6 +95,8 @@ Item {
   // reorders it; the bar is rebuilt when the new spaces arrive.
   property bool spacesSettling: false
   readonly property int spacesSpacing: 18
+  // Space left free at each end of the spaces bar.
+  readonly property int spacesMargin: 24
   // When reordering, Hyprland changes several numbers in a row and the bar is
   // rebuilt with miniatures that have to be captured again: meanwhile a
   // snapshot of the already-reordered bar is shown (frozenSpaces), which goes
@@ -120,7 +122,11 @@ Item {
    * removed would move another space and make it return to its place with
    * animation.
    */
-  onSpacesChanged: if (spacesSettling && frozenSpaces.toString()) {
+  onSpacesChanged: {
+    if (removedSpaceTimer.running) clearRemovingSpace()
+    if (spacesSettling && frozenSpaces.toString()) settleReorderedSpaces()
+  }
+  function settleReorderedSpaces() {
     spacesAnimated = false
     draggedSpaceId = 0
     spaceDragOffset = 0
@@ -472,10 +478,81 @@ Item {
     onTriggered: root.droppedWindow = null
   }
 
-  // The "+" adds an empty space at the end, without going to it, as on the Mac.
+  // The "+" adds an empty space at the end, without going to it, as on the Mac:
+  // the new space slides in from the right (addedSpaceId) and a new "+"
+  // follows it.
   function addSpace() {
+    const plus = spaces.find(item => item.isNew)
+    addedSpaceId = plus ? plus.id : 0
+    addedSpaceTimer.restart()
     Hyprland.dispatch(Spaces.addDesktopCommand(targetScreen?.name ?? monitorName, ""))
     Hyprland.refreshWorkspaces()
+  }
+
+  // Space just added, which slides in from the right, and how long the slide
+  // takes. The id is forgotten after a while in case Hyprland does not add it.
+  property int addedSpaceId: 0
+  readonly property int spaceEnterMs: 600
+  Timer {
+    id: addedSpaceTimer
+    interval: 1500
+    onTriggered: root.addedSpaceId = 0
+  }
+
+  // Removing a space: it sinks into the screen (shrinks and fades, sinkProgress),
+  // then its place closes and the others slide over it (collapseProgress), and
+  // only then Hyprland removes it. Hyprland renumbers the spaces above it, and
+  // the bar knows them by number, so the bar cannot animate after the fact.
+  property int removingSpaceId: 0
+  property real sinkProgress: 0
+  property real collapseProgress: 0
+  readonly property int spaceSinkMs: 200
+  readonly property int spaceCollapseMs: 200
+
+  function startRemovingSpace(workspaceId) {
+    if (removingSpaceId > 0 || !Spaces.removeDesktopCommand(workspaceId)) return
+    if (Commons.Style.duration(spaceSinkMs) <= 0) {
+      removeSpace(workspaceId)
+      return
+    }
+    removingSpaceId = workspaceId
+    sinkProgress = 0
+    collapseProgress = 0
+    removeAnimation.restart()
+  }
+
+  SequentialAnimation {
+    id: removeAnimation
+    NumberAnimation {
+      target: root
+      property: "sinkProgress"
+      to: 1
+      duration: Commons.Style.duration(root.spaceSinkMs)
+      easing.type: Easing.OutCubic
+    }
+    NumberAnimation {
+      target: root
+      property: "collapseProgress"
+      to: 1
+      duration: Commons.Style.duration(root.spaceCollapseMs)
+      easing.type: Easing.OutCubic
+    }
+    ScriptAction { script: root.removeSpace(root.removingSpaceId) }
+  }
+
+  // Leaves the removal state once Hyprland has the spaces without it, or after
+  // a while if it never removes it, so the space comes back.
+  Timer {
+    id: removedSpaceTimer
+    interval: 1500
+    onTriggered: root.clearRemovingSpace()
+  }
+
+  function clearRemovingSpace() {
+    removedSpaceTimer.stop()
+    removingSpaceId = 0
+    sinkProgress = 0
+    collapseProgress = 0
   }
 
   function finishSpaceDrag() {
@@ -592,6 +669,7 @@ Item {
   function removeSpace(workspaceId) {
     const command = Spaces.removeDesktopCommand(workspaceId)
     if (!command) return
+    if (removingSpaceId > 0) removedSpaceTimer.restart()
     Hyprland.dispatch(command)
     Hyprland.refreshWorkspaces()
     Hyprland.refreshToplevels()
@@ -603,13 +681,61 @@ Item {
    * layer holds the keyboard Hyprland may ignore the change).
    */
   function goToSpace(workspaceId) {
-    if (!(workspaceId > 0)) return
+    if (!(workspaceId > 0) || zoomAnimation.running) return
     cancelledGesture = activeGesture
     closing = true
     revealAnimation.stop()
     Hyprland.dispatch('hl.dsp.submap("reset")')
+    // Like Mission Control, the chosen space grows from its miniature until it
+    // fills the screen; Hyprland switches once it does, under the same image.
+    const from = spaceThumbnailRect(workspaceId)
+    if (from && Commons.Style.duration(spaceZoomMs) > 0) {
+      zoomFrom = from
+      zoomWorkspaceId = workspaceId
+      zoomAnimation.restart()
+      return
+    }
     fadeAnimation.start()
     pendingWorkspace.start(workspaceId)
+  }
+
+  // Zoom from a bar miniature to the whole screen when choosing a space.
+  readonly property int spaceZoomMs: 300
+  // Space growing, its miniature's place in the panel, and how far it has grown
+  // (0 at the miniature, 1 filling the screen).
+  property int zoomWorkspaceId: 0
+  property rect zoomFrom: Qt.rect(0, 0, 0, 0)
+  property real zoomProgress: 0
+
+  /** After a zoom, fades the view once Hyprland is showing the chosen space. */
+  function revealSwitchedSpace() {
+    if (zoomWorkspaceId > 0 && !fadeAnimation.running) fadeAnimation.start()
+  }
+
+  /** Place of a space's miniature in the panel, or null if it is not shown. */
+  function spaceThumbnailRect(workspaceId) {
+    for (let index = 0; index < spaceItems.count; index++) {
+      const item = spaceItems.itemAt(index)
+      if (!item || item.modelData.id !== workspaceId || !item.thumbnailItem?.visible) continue
+      const thumbnail = item.thumbnailItem
+      if (thumbnail.width <= 0 || thumbnail.height <= 0) return null
+      const corner = thumbnail.mapToItem(zoomLayer, 0, 0)
+      return Qt.rect(corner.x, corner.y, thumbnail.width, thumbnail.height)
+    }
+    return null
+  }
+
+  NumberAnimation {
+    id: zoomAnimation
+    target: root
+    property: "zoomProgress"
+    from: 0
+    to: 1
+    duration: Commons.Style.duration(root.spaceZoomMs)
+    easing.type: Easing.OutCubic
+    // The view fades once Hyprland shows the space (pendingWorkspace), so the
+    // full-size image is never replaced by the space being left.
+    onFinished: pendingWorkspace.start(root.zoomWorkspaceId)
   }
 
   NumberAnimation {
@@ -625,6 +751,8 @@ Item {
       root.closing = false
       root.reveal = 0
       root.fade = 1
+      root.zoomWorkspaceId = 0
+      root.zoomProgress = 0
     }
   }
 
@@ -646,11 +774,13 @@ Item {
     onTriggered: {
       if (attempts > 0 && (Hyprland.focusedMonitor?.activeWorkspace?.id ?? 0) === workspaceId) {
         stop()
+        root.revealSwitchedSpace()
         return
       }
       if (attempts >= maximumAttempts) {
         console.warn("workspace-overview: Hyprland did not show space " + workspaceId + " after " + attempts + " attempts")
         stop()
+        root.revealSwitchedSpace()
         return
       }
       attempts++
@@ -896,10 +1026,14 @@ Item {
       opacity: root.reveal
       readonly property real screenWidth: Math.max(1, root.targetScreen?.width ?? 1)
       readonly property real screenHeight: Math.max(1, root.targetScreen?.height ?? 1)
-      readonly property real thumbnailHeight: Math.round(Math.min(150, panel.height * 0.13))
-      // In whole pixels, so the bar snapshot (frozenSpaces) and the real bar
-      // are drawn equally sharp.
-      readonly property real thumbnailWidth: Math.round(thumbnailHeight * screenWidth / screenHeight)
+      readonly property real preferredThumbnailHeight: Math.round(Math.min(150, panel.height * 0.13))
+      // Like Mission Control, every space shrinks as spaces are added so that
+      // all of them fit on the screen. In whole pixels, so the bar snapshot
+      // (frozenSpaces) and the real bar are drawn equally sharp.
+      readonly property real thumbnailWidth: Spaces.fittedItemWidth(root.spaces.length,
+        panel.width - 2 * root.spacesMargin, root.spacesSpacing,
+        Math.round(preferredThumbnailHeight * screenWidth / screenHeight))
+      readonly property real thumbnailHeight: Math.round(thumbnailWidth * screenHeight / screenWidth)
       readonly property real labelHeight: 30
       readonly property real thumbnailGap: 8
       x: 0
@@ -958,6 +1092,41 @@ Item {
             readonly property bool dropTarget: (!!root.draggedWindow && root.dropTargetId === modelData.id)
               || (root.draggedSpaceId > 0 && root.spaceDropId === modelData.id && !root.spacesSettling)
             readonly property bool draggedSpace: root.draggedSpaceId === modelData.id
+            // Being removed: it sinks and then its place closes.
+            readonly property bool removing: root.removingSpaceId === modelData.id
+            // Just added: it slides in from the right edge of the bar.
+            property real enterOffset: 0
+            property real enterOpacity: 1
+            readonly property bool justAdded: root.addedSpaceId === modelData.id && !info.isNew
+            onJustAddedChanged: if (justAdded) enter(1)
+            Component.onCompleted: if (root.addedSpaceId > 0 && info.isNew) enter(0.5)
+            /** Slides in from the right, a share of the way to the bar's edge. */
+            function enter(share) {
+              enterOffset = Math.max(spacesBar.thumbnailWidth, (spacesBar.width - x) * share)
+              enterOpacity = 0
+              enterAnimation.restart()
+            }
+            ParallelAnimation {
+              id: enterAnimation
+              NumberAnimation {
+                target: space
+                property: "enterOffset"
+                to: 0
+                duration: Commons.Style.duration(root.spaceEnterMs)
+                easing.type: Easing.OutCubic
+              }
+              NumberAnimation {
+                target: space
+                property: "enterOpacity"
+                to: 1
+                duration: Commons.Style.duration(root.spaceEnterMs)
+                easing.type: Easing.OutCubic
+              }
+            }
+            opacity: enterOpacity * (removing ? 1 - root.sinkProgress : 1)
+            scale: removing ? 1 - 0.45 * root.sinkProgress : 1
+            // The miniature the space grows from when it is chosen.
+            readonly property Item thumbnailItem: thumbnail
 
             // Ready to be shown: the background loaded and each window captured.
             function thumbnailReady() {
@@ -975,17 +1144,23 @@ Item {
             // While another is dragged, the ones in between make way for it.
             readonly property real reorderOffset: Spaces.reorderShift(index, root.draggedSpaceIndex, root.spaceDropIndex)
               * ((spaceItems.itemAt(root.draggedSpaceIndex)?.width ?? 0) + root.spacesSpacing)
-            transform: Translate {
-              x: space.draggedSpace ? root.spaceDragOffset : space.reorderOffset
-              Behavior on x {
-                enabled: root.spacesAnimated && (!space.draggedSpace || root.spacesSettling)
-                NumberAnimation { duration: Commons.Style.duration(160); easing.type: Easing.OutCubic }
-              }
-            }
-            readonly property real labelWidth: Math.min(spaceLabel.implicitWidth, spacesBar.thumbnailWidth) + 28
+            transform: [
+              Translate {
+                x: space.draggedSpace ? root.spaceDragOffset : space.reorderOffset
+                Behavior on x {
+                  enabled: root.spacesAnimated && (!space.draggedSpace || root.spacesSettling)
+                  NumberAnimation { duration: Commons.Style.duration(160); easing.type: Easing.OutCubic }
+                }
+              },
+              Translate { x: space.enterOffset }
+            ]
+            // Never wider than the miniature, so the bar also fits with the names alone.
+            readonly property real labelWidth: Math.min(spaceLabel.implicitWidth + 28, spacesBar.thumbnailWidth)
             readonly property var spaceWindows: info.isNew ? []
               : Hyprland.toplevels.values.filter(toplevel => toplevel.workspace?.id === space.modelData.id)
-            width: labelWidth + Math.max(0, spacesBar.thumbnailWidth - labelWidth) * root.spacesReveal
+            readonly property real fullWidth: labelWidth + Math.max(0, spacesBar.thumbnailWidth - labelWidth) * root.spacesReveal
+            // A space being removed closes its place, so the others slide over it.
+            width: removing ? fullWidth * (1 - root.collapseProgress) : fullWidth
             height: spacesBar.height
 
             // Click goes to the space (or adds one, on the "+"); dragging it over
@@ -1148,7 +1323,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.removeSpace(space.modelData.id)
+                onClicked: root.startRemovingSpace(space.modelData.id)
               }
             }
 
@@ -1172,7 +1347,7 @@ Item {
                 font.pixelSize: 14
                 font.weight: space.current ? Font.DemiBold : Font.Normal
                 elide: Text.ElideRight
-                width: Math.min(implicitWidth, spacesBar.thumbnailWidth)
+                width: Math.min(implicitWidth, Math.max(0, space.labelWidth - 20))
                 textFormat: Text.PlainText
               }
 
@@ -1635,6 +1810,70 @@ Item {
       transform: Translate { x: root.outgoingX }
       Image { anchors.fill: parent; source: root.outgoingCards; cache: false; smooth: false }
       Image { anchors.fill: parent; source: root.outgoingWindows; cache: false; smooth: false }
+    }
+
+    // The chosen space growing from its miniature to the whole screen, drawn at
+    // full size (its background and its windows) so it stays sharp; the rest
+    // of the view dims behind it.
+    Item {
+      id: zoomLayer
+      anchors.fill: parent
+      visible: root.zoomWorkspaceId > 0
+
+      Rectangle {
+        anchors.fill: parent
+        color: "#192029"
+        opacity: root.zoomProgress
+      }
+
+      Rectangle {
+        id: zoomedSpace
+        readonly property real progress: root.zoomProgress
+        x: root.zoomFrom.x * (1 - progress)
+        y: root.zoomFrom.y * (1 - progress)
+        width: root.zoomFrom.width + (zoomLayer.width - root.zoomFrom.width) * progress
+        height: root.zoomFrom.height + (zoomLayer.height - root.zoomFrom.height) * progress
+        radius: 8 * (1 - progress)
+        color: "#141a22"
+        clip: true
+
+        Loader {
+          anchors.fill: parent
+          active: zoomLayer.visible
+          sourceComponent: desktopBackground
+        }
+
+        Repeater {
+          model: ScriptModel {
+            values: zoomLayer.visible
+              ? Hyprland.toplevels.values.filter(toplevel => toplevel.workspace?.id === root.zoomWorkspaceId)
+              : []
+          }
+          delegate: Item {
+            id: zoomedWindow
+            required property var modelData
+            readonly property var area: root.geometryOf(modelData)
+            readonly property real ratio: zoomedSpace.width / Math.max(1, zoomLayer.width)
+            visible: !!area
+            x: (area?.x ?? 0) * ratio
+            y: (area?.y ?? 0) * ratio
+            width: (area?.width ?? 0) * ratio
+            height: (area?.height ?? 0) * ratio
+            z: (modelData.lastIpcObject?.floating ? 10000 : 0) - (modelData.lastIpcObject?.focusHistoryID ?? 0)
+
+            ScreencopyView {
+              id: zoomCapture
+              anchors.fill: parent
+              captureSource: zoomedWindow.modelData.wayland ?? null
+              live: false
+              constraintSize: Qt.size(Math.max(1, zoomedWindow.area?.width ?? 1), Math.max(1, zoomedWindow.area?.height ?? 1))
+              Component.onCompleted: Qt.callLater(function() {
+                if (typeof root !== "undefined" && root.opened && zoomCapture.captureSource) zoomCapture.captureFrame()
+              })
+            }
+          }
+        }
+      }
     }
   }
 }

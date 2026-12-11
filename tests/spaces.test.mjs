@@ -102,3 +102,42 @@ test("when dragging a desktop, the ones in between make way", () => {
   assert.deepEqual([0, 1, 2, 3].map(index => spaces.reorderShift(index, 3, 1)), [0, 1, 1, 0])
   assert.deepEqual([0, 1, 2].map(index => spaces.reorderShift(index, 1, -1)), [0, 0, 0])
 })
+
+test("fittedItemWidth keeps the preferred width while the desktops fit", () => {
+  assert.equal(spaces.fittedItemWidth(4, 1872, 18, 249), 249)
+})
+
+test("fittedItemWidth shrinks every desktop so that all of them fit", () => {
+  const spacing = 18
+  for (const count of [8, 9, 11, 17]) {
+    const width = spaces.fittedItemWidth(count, 1872, spacing, 249)
+    assert.ok(width < 249, `${count} items should shrink, got ${width}`)
+    assert.ok(count * width + (count - 1) * spacing <= 1872, `${count} items of ${width} px overflow`)
+    const wider = width + 1
+    assert.ok(count * wider + (count - 1) * spacing > 1872, `${count} items could be ${wider} px`)
+  }
+})
+
+test("fittedItemWidth never returns less than one pixel", () => {
+  assert.equal(spaces.fittedItemWidth(0, 1872, 18, 249), 249)
+  assert.equal(spaces.fittedItemWidth(200, 100, 18, 249), 1)
+})
+
+test("a single monitor can have up to 16 desktops, several keep Omarchy's ten", () => {
+  assert.equal(spaces.desktopCapacity(1), 16)
+  assert.equal(spaces.desktopCapacity(0), 16)
+  assert.equal(spaces.desktopCapacity(2), 10)
+  const ten = Array.from({ length: 10 }, (_, index) => ({ id: index + 1, monitor: "HDMI-A-1" }))
+  const afterTen = spaces.spacesFor(ten, "HDMI-A-1", 1, 16)
+  assert.deepEqual(plain(afterTen.at(-1)), { id: 11, slot: 11, isNew: true, current: false })
+  const sixteen = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, monitor: "HDMI-A-1" }))
+  const full = spaces.spacesFor(sixteen, "HDMI-A-1", 14, 16)
+  assert.equal(full.length, 16)
+  assert.equal(full.some(space => space.isNew), false)
+  assert.deepEqual(plain(full.find(space => space.current)), { id: 14, slot: 14, isNew: false, current: true })
+})
+
+test("on a second monitor the range starts at its block and still numbers from 1", () => {
+  const result = spaces.spacesFor([{ id: 11, monitor: "DP-1" }, { id: 20, monitor: "DP-1" }], "DP-1", 11, 10)
+  assert.deepEqual(plain(result).map(space => [space.id, space.slot, space.isNew]), [[11, 1, false], [20, 10, false], [12, 2, true]])
+})
