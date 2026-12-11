@@ -1,0 +1,8 @@
+# Deja que la sesión activa lea los touchpads (y solo los touchpads) sin root,
+# para el servicio workspace-swipe-pinch, que rescata los swipes de tres dedos
+# que libinput toma como pellizco. logind aplica el permiso (ACL) al usuario de
+# la sesión activa vía la etiqueta uaccess; el teclado y los demás
+# dispositivos siguen sin permiso, así que no se puede leer lo que se tipea.
+# Va antes de 73-seat-late.rules, que es la que aplica uaccess.
+# Lo instala el paso omarchy_workspace_swipe_pinch de scripts/setup/setup.sh.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "gmodarelli.spaces",
+  "name": "Spaces",
+  "version": "0.1.0",
+  "author": "gmodarelli",
+  "description": "macOS-style desktops: a sliding desktop switch, Mission Control with a desktops bar, and adding, removing, reordering and renaming desktops",
+  "kinds": [
+    "service"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Spaces.qml"
+  }
+}
