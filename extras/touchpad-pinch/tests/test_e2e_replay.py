@@ -1,6 +1,6 @@
-"""Tests del parser de libinput debug-events que usa e2e_replay.py.
+"""Tests for the libinput debug-events parser used by e2e_replay.py.
 
-Las líneas son reales, copiadas de libinput debug-events 1.32 (con tabs).
+The lines are real, copied from libinput debug-events 1.32 (with tabs).
 """
 
 import sys
@@ -19,7 +19,7 @@ class ParseGestureLineTests(unittest.TestCase):
         self.assertEqual((parsed.dx, parsed.dy), (3.92, -14.54))
 
     def test_repeated_update_with_counter_is_not_lost(self) -> None:
-        # El contador ("2") antes del tiempo hacía que se descartara la línea.
+        # The counter ("2") before the time used to make the line get discarded.
         parsed = parse_gesture_line(" event20  GESTURE_SWIPE_UPDATE      2  +5.780s\t3  7.18/-23.83 ( 4.82/-16.01 unaccelerated)")
         self.assertIsNotNone(parsed)
         self.assertEqual((parsed.fingers, parsed.dx, parsed.dy), (3, 7.18, -23.83))
@@ -36,7 +36,7 @@ class ParseGestureLineTests(unittest.TestCase):
 
     def test_device_added_line_has_a_leading_dash(self) -> None:
         parsed = parse_gesture_line("-event20  GESTURE_HOLD_BEGIN           +1.000s\t1")
-        self.assertIsNone(parsed, "los hold no son gestos de swipe ni de pinch")
+        self.assertIsNone(parsed, "holds are neither swipe nor pinch gestures")
 
     def test_other_lines_are_ignored(self) -> None:
         for line in ("-event20  DEVICE_ADDED                 IMG4100:00 4D49:4150 Touchpad",

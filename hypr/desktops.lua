@@ -1,46 +1,46 @@
--- Agregar y quitar escritorios como en la Mac, desde la barra de escritorios
--- del selector de ventanas (workspace-overview.qml).
+-- Add and remove desktops like on a Mac, from the desktops bar of the window
+-- switcher (workspace-overview.qml).
 --
--- Hyprland borra un escritorio vacío apenas se deja de ver, así que uno
--- agregado se marca persistente (una regla de escritorio) y queda aunque no
--- tenga ventanas. Los agregados se guardan en un archivo de estado para que
--- vuelvan al recargar Hyprland o al iniciar sesión.
+-- Hyprland deletes an empty desktop as soon as it stops being shown, so an
+-- added desktop is marked persistent (a workspace rule) and stays even with no
+-- windows. Added desktops are saved to a state file so they come back when
+-- Hyprland reloads or on login.
 --
--- - Agregar: un escritorio vacío después del último del monitor.
--- - Quitar: sus ventanas pasan al escritorio anterior (o al siguiente, si era
---   el primero) y los escritorios de más arriba bajan un número, para que no
---   quede un hueco: el 4 pasa a ser el 3, como en la Mac.
--- - Reordenar: un escritorio pasa al lugar de otro con sus ventanas, y los del
---   medio corren un lugar. Los números siguen el orden nuevo.
--- - Renombrar: un nombre propio en lugar de "Escritorio N", guardado en
---   names_file (id, tabulación, nombre), que lee el QML. Sigue al escritorio
---   al reordenar o renumerar, y se borra al quitarlo.
+-- - Add: an empty desktop after the monitor's last one.
+-- - Remove: its windows move to the previous desktop (or the next one, if it
+--   was the first) and the desktops above it drop one number, so no gap is
+--   left: 4 becomes 3, like on a Mac.
+-- - Reorder: a desktop takes another one's place with its windows, and the
+--   ones in between shift one place. Numbers follow the new order.
+-- - Rename: a custom name instead of "Escritorio N", saved in names_file
+--   (id, tab, name), which the QML reads. It follows the desktop when
+--   reordering or renumbering, and is deleted when the desktop is removed.
 --
--- El QML llama a las funciones globales de abajo con Hyprland.dispatch.
+-- The QML calls the global functions below with Hyprland.dispatch.
 
 local slots = (o.workspaces and o.workspaces.slots) or 10
--- Funciones globales que llama el QML.
+-- Global functions the QML calls.
 local add_function = "omarchy_spaces_desktop_add"
 local remove_function = "omarchy_spaces_desktop_remove"
 local move_function = "omarchy_spaces_desktop_move"
 local rename_function = "omarchy_spaces_desktop_rename"
--- Largo máximo de un nombre, en bytes.
+-- Maximum name length, in bytes.
 local name_max_bytes = 60
--- Número de paso para reordenar: al rotar los escritorios, uno queda acá un
--- momento mientras los demás corren un lugar. Fuera de todo bloque de monitor.
+-- Temporary number used when reordering: while the desktops rotate, one waits
+-- here for a moment as the others shift one place. Outside every monitor block.
 local parking_id = 999
 local state_directory = (os.getenv("XDG_STATE_HOME") or ((os.getenv("HOME") or "") .. "/.local/state")) .. "/omarchy-spaces"
 local state_file = state_directory .. "/desktops"
 local names_file = state_directory .. "/desktop-names"
--- Hyprland borra el escritorio quitado un instante después, y hasta entonces
--- su número está tomado: la renumeración lo espera, revisando cada
--- renumber_interval_ms, hasta renumber_attempts veces.
+-- Hyprland deletes the removed desktop a moment later, and until then its
+-- number is taken: renumbering waits for it, checking every
+-- renumber_interval_ms, up to renumber_attempts times.
 local renumber_interval_ms = 20
 local renumber_attempts = 50
 
--- Escritorios agregados (id -> true): persistentes aunque queden vacíos.
+-- Added desktops (id -> true): persistent even when empty.
 local added = {}
--- Nombres propios (id -> nombre).
+-- Custom names (id -> name).
 local names = {}
 local shift_down_when_gone
 
@@ -80,27 +80,27 @@ local function save_names()
     file = io.open(names_file, "w")
   end
   if not file then
-    log_error("no se pudo guardar " .. names_file)
+    log_error("could not save " .. names_file)
     return
   end
   for _, id in ipairs(ids) do file:write(id, "\t", names[id], "\n") end
   file:close()
 end
 
--- Un nombre en una línea, sin espacios de más y no más largo que el máximo
--- (sin cortar un carácter UTF-8 por la mitad). Vacío es "sin nombre".
+-- A single-line name, without extra spaces and no longer than the maximum
+-- (without cutting a UTF-8 character in half). Empty means "no name".
 local function clean_name(name)
   local text = tostring(name or ""):gsub("%c", " "):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
   if #text > name_max_bytes then
     text = text:sub(1, name_max_bytes)
-    -- Saca los bytes de continuación sueltos y el inicio de un carácter cortado.
+    -- Drop trailing continuation bytes and the start of a cut-off character.
     while #text > 0 and text:byte(#text) >= 0x80 and text:byte(#text) < 0xC0 do text = text:sub(1, -2) end
     if #text > 0 and text:byte(#text) >= 0xC0 then text = text:sub(1, -2) end
   end
   return text
 end
 
---- Le pone un nombre a un escritorio; vacío vuelve a "Escritorio N".
+--- Names a desktop; an empty name goes back to "Escritorio N".
 local function rename_desktop(id, name)
   id = tonumber(id)
   if not id or id < 1 then return false end
@@ -120,7 +120,7 @@ local function save_state()
     file = io.open(state_file, "w")
   end
   if not file then
-    log_error("no se pudo guardar " .. state_file)
+    log_error("could not save " .. state_file)
     return
   end
   for _, id in ipairs(ids) do file:write(id, "\n") end
@@ -131,7 +131,7 @@ local function set_persistent(id, persistent)
   hl.workspace_rule({ workspace = tostring(id), persistent = persistent })
 end
 
--- Escritorios del bloque del monitor (ids), en orden.
+-- Desktops (ids) of the monitor's block, in order.
 local function block_ids(block)
   local ids, seen = {}, {}
   for _, workspace in ipairs(hl.get_workspaces() or {}) do
@@ -159,8 +159,8 @@ local function monitor_block(monitor)
   return regular(active) and block_of(active.id) or 0
 end
 
---- Agrega un escritorio vacío después del último del monitor (el activo si
---- no se nombra ninguno). Devuelve su id, o nil si el bloque está lleno.
+--- Adds an empty desktop after the monitor's last one (the active monitor if
+--- none is named). Returns its id, or nil if the block is full.
 local function add_desktop(monitor_name)
   local monitor = monitor_named(monitor_name)
   local block = monitor_block(monitor)
@@ -168,7 +168,7 @@ local function add_desktop(monitor_name)
   local first, last = block * slots + 1, block * slots + slots
   local id = (ids[#ids] or block * slots) + 1
   if id > last then
-    -- Sin lugar al final, el primer hueco del bloque.
+    -- No room at the end: use the block's first gap.
     id = nil
     local taken = {}
     for _, existing in ipairs(ids) do taken[existing] = true end
@@ -190,10 +190,10 @@ local function add_desktop(monitor_name)
   return id
 end
 
--- Baja un número los escritorios de arriba (de abajo hacia arriba) para llenar
--- el hueco del quitado, con su persistencia. Cada número nuevo tiene que estar
--- libre antes del cambio: por eso la persistencia se mueve después, porque
--- marcar persistente un número libre crea ese escritorio.
+-- Drops the desktops above one number (bottom to top) to fill the removed
+-- desktop's gap, along with their persistence. Each new number must be free
+-- before the change: that is why persistence moves afterwards, since marking a
+-- free number persistent creates that desktop.
 local function shift_down(ids)
   for _, old in ipairs(ids) do
     local new = old - 1
@@ -211,7 +211,7 @@ local function shift_down(ids)
 end
 
 local renumber_timer
--- Espera a que Hyprland borre el escritorio quitado y después baja los de arriba.
+-- Waits for Hyprland to delete the removed desktop, then drops the ones above.
 shift_down_when_gone = function(removed_id, ids)
   if not hl.get_workspace(removed_id) then
     shift_down(ids)
@@ -224,15 +224,16 @@ shift_down_when_gone = function(removed_id, ids)
     if hl.get_workspace(removed_id) and attempts < renumber_attempts then return end
     renumber_timer:set_enabled(false)
     if hl.get_workspace(removed_id) then
-      log_error("el escritorio " .. removed_id .. " no se borró; los de arriba quedan con su número")
+      log_error("desktop " .. removed_id .. " was not deleted; the ones above keep their number")
       return
     end
     shift_down(ids)
   end, { timeout = renumber_interval_ms, type = "repeat" })
 end
 
---- Quita un escritorio: sus ventanas pasan al anterior (o al siguiente) y los
---- de más arriba del mismo monitor bajan un número. No quita el único.
+--- Removes a desktop: its windows move to the previous one (or the next) and
+--- the ones above it on the same monitor drop one number. It never removes the
+--- only desktop.
 local function remove_desktop(id)
   id = tonumber(id)
   if not id or id < 1 then return false end
@@ -245,7 +246,7 @@ local function remove_desktop(id)
   if not index or #ids < 2 then return false end
   local destination = ids[index - 1] or ids[index + 1]
 
-  -- Si se está viendo, primero se va al de destino.
+  -- If it is being shown, first switch to the destination.
   local active = hl.get_active_workspace()
   if regular(active) and active.id == id then
     hl.dispatch(hl.dsp.focus({ workspace = tostring(destination) }))
@@ -266,10 +267,10 @@ local function remove_desktop(id)
   return true
 end
 
---- Cambios de número para llevar el escritorio from_id al lugar de to_id,
---- corriendo un lugar los del medio, dentro de ids (los del monitor, en orden).
---- Es una rotación: from_id espera en parking mientras los demás corren, así
---- cada número nuevo ya está libre cuando se usa. Vacía si no hay que mover.
+--- Number changes to move desktop from_id to to_id's place, shifting the ones
+--- in between by one place, within ids (the monitor's, in order). It is a
+--- rotation: from_id waits at parking while the others shift, so each new
+--- number is already free when used. Empty if there is nothing to move.
 local function reorder_plan(ids, from_id, to_id, parking)
   local from_index, to_index
   for index, id in ipairs(ids) do
@@ -286,13 +287,13 @@ local function reorder_plan(ids, from_id, to_id, parking)
   return plan
 end
 
---- Lleva el escritorio from_id al lugar de to_id (mismo monitor), con sus
---- ventanas y su persistencia.
+--- Moves desktop from_id to to_id's place (same monitor), with its windows and
+--- its persistence.
 local function move_desktop(from_id, to_id)
   from_id, to_id = tonumber(from_id), tonumber(to_id)
   if not from_id or not to_id or block_of(from_id) ~= block_of(to_id) then return false end
   if hl.get_workspace(parking_id) then
-    log_error("el número de paso " .. parking_id .. " está ocupado; no se reordena")
+    log_error("temporary number " .. parking_id .. " is taken; not reordering")
     return false
   end
   local plan = reorder_plan(block_ids(block_of(from_id)), from_id, to_id, parking_id)
@@ -303,8 +304,8 @@ local function move_desktop(from_id, to_id)
     persistent[rename.to] = added[rename.from] or persistent[rename.from] or false
     moved_names[rename.to] = names[rename.from] or moved_names[rename.from] or false
   end
-  -- La persistencia sigue a cada escritorio, después de los cambios de número
-  -- (marcar persistente un número libre crearía ese escritorio).
+  -- Persistence follows each desktop, after the number changes (marking a
+  -- free number persistent would create that desktop).
   for _, rename in ipairs(plan) do
     if rename.to ~= parking_id then
       added[rename.to] = persistent[rename.to] or nil

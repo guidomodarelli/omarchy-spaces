@@ -1,8 +1,8 @@
--- Verifica agregar y quitar escritorios como en la Mac
--- (hypr/desktops.lua): dónde va uno nuevo, que queda
--- persistente y guardado, y que al quitar uno sus ventanas pasan al anterior y
--- los de arriba bajan un número.
--- Correr desde la raíz del repo: lua tests/desktops_test.lua
+-- Checks adding and removing desktops like on a Mac (hypr/desktops.lua):
+-- where a new one goes, that it stays persistent and saved, and that when one
+-- is removed its windows move to the previous one and the ones above drop one
+-- number.
+-- Run from the repo root: lua tests/desktops_test.lua
 
 local state_home = os.tmpname()
 os.remove(state_home)
@@ -13,10 +13,10 @@ os.getenv = function(name)
 end
 
 local monitor = { name = "HDMI-A-1" }
--- Escritorios de Hyprland (id -> ventanas) y el activo.
+-- Hyprland desktops (id -> windows) and the active one.
 local workspaces, active_id
 local rules, dispatched
--- Escritorios persistentes (id -> true) y timers creados por el módulo.
+-- Persistent desktops (id -> true) and timers created by the module.
 local persistent, timers = {}, {}
 
 local function reset(ids, active)
@@ -26,8 +26,8 @@ local function reset(ids, active)
   rules, dispatched, timers = {}, {}, {}
 end
 
--- Como Hyprland, borra un escritorio vacío, no persistente y que no se ve, pero
--- un instante después y no en el acto: hasta entonces su número está tomado.
+-- Like Hyprland, deletes an empty, non-persistent desktop that is not shown,
+-- but a moment later rather than immediately: until then its number is taken.
 local function tick()
   for id, windows in pairs(workspaces) do
     if #windows == 0 and not persistent[id] and id ~= active_id then workspaces[id] = nil end
@@ -91,7 +91,7 @@ hl = {
       change_id = function(target)
         return { kind = "change_id", target = target, apply = function()
           local old = tonumber(target.workspace)
-          assert(not workspaces[target.id], "change_id a un escritorio que ya existe: " .. target.id)
+          assert(not workspaces[target.id], "change_id to a desktop that already exists: " .. target.id)
           workspaces[target.id], workspaces[old] = workspaces[old], nil
           if active_id == old then active_id = target.id end
         end }
@@ -125,78 +125,78 @@ end
 reset({ [1] = { "a" }, [2] = { "b" } }, 1)
 local desktops = dofile("hypr/desktops.lua")
 
--- Agregar: después del último, persistente, en el monitor y guardado.
-assert(desktops.add("HDMI-A-1") == 3, "El escritorio nuevo va después del último")
-assert(last_rule(3).persistent == true and last_rule(3).monitor == "HDMI-A-1", "El nuevo debe quedar persistente en su monitor")
-assert(saved() == "3", "El escritorio agregado debe guardarse: " .. saved())
-assert(_G.omarchy_spaces_desktop_add == desktops.add, "El QML agrega con omarchy_spaces_desktop_add")
+-- Add: after the last one, persistent, on the monitor and saved.
+assert(desktops.add("HDMI-A-1") == 3, "The new desktop goes after the last one")
+assert(last_rule(3).persistent == true and last_rule(3).monitor == "HDMI-A-1", "The new one must be persistent on its monitor")
+assert(saved() == "3", "The added desktop must be saved: " .. saved())
+assert(_G.omarchy_spaces_desktop_add == desktops.add, "The QML adds with omarchy_spaces_desktop_add")
 
--- Con el bloque lleno hasta el final, el primer hueco.
+-- With the block full to the end, the first gap.
 reset({ [1] = {}, [3] = {}, [10] = {} }, 1)
-assert(desktops.add("HDMI-A-1") == 2, "Con el último lugar ocupado, el nuevo va al primer hueco")
+assert(desktops.add("HDMI-A-1") == 2, "With the last slot taken, the new one goes to the first gap")
 reset({ [1] = {}, [2] = {}, [3] = {}, [4] = {}, [5] = {}, [6] = {}, [7] = {}, [8] = {}, [9] = {}, [10] = {} }, 1)
-assert(desktops.add("HDMI-A-1") == nil, "Con los diez lugares ocupados no se agrega ninguno")
+assert(desktops.add("HDMI-A-1") == nil, "With all ten slots taken, none is added")
 
--- Un segundo monitor usa su propio bloque (11-20).
+-- A second monitor uses its own block (11-20).
 reset({ [1] = {}, [11] = {}, [12] = {} }, 11)
-assert(desktops.add() == 13, "El nuevo va en el bloque del monitor activo")
+assert(desktops.add() == 13, "The new one goes in the active monitor's block")
 
--- Quitar uno del medio: sus ventanas pasan al anterior y los de arriba bajan.
+-- Remove one from the middle: its windows move to the previous one and the ones above drop.
 local state = io.open(state_home .. "/omarchy-spaces/desktops", "w")
 state:write("4\n")
 state:close()
 reset({ [1] = { "a" }, [2] = { "b", "c" }, [3] = { "d" }, [4] = {} }, 1)
 desktops = dofile("hypr/desktops.lua")
-assert(last_rule(4) and last_rule(4).persistent == true, "Al cargar, los agregados vuelven a ser persistentes")
-assert(desktops.remove(2) == true, "Se puede quitar un escritorio del medio")
-assert(ids() == "1,2,3,4", "Mientras Hyprland no borra el 2, los de arriba esperan: " .. ids())
+assert(last_rule(4) and last_rule(4).persistent == true, "On load, added desktops become persistent again")
+assert(desktops.remove(2) == true, "A desktop in the middle can be removed")
+assert(ids() == "1,2,3,4", "While Hyprland has not deleted 2, the ones above wait: " .. ids())
 tick()
-assert(table.concat(workspaces[1], ",") == "a,b,c", "Las ventanas del quitado pasan al anterior: " .. table.concat(workspaces[1], ","))
-assert(ids() == "1,2,3", "Los de arriba deben bajar un número: " .. ids())
-assert(table.concat(workspaces[2], ",") == "d", "El 3 pasa a ser el 2 con sus ventanas")
-assert(saved() == "3", "El agregado que bajó (4 -> 3) debe guardarse con su número nuevo: " .. saved())
-assert(last_rule(3).persistent == true and last_rule(4).persistent == false, "La persistencia baja con el escritorio")
+assert(table.concat(workspaces[1], ",") == "a,b,c", "The removed desktop's windows move to the previous one: " .. table.concat(workspaces[1], ","))
+assert(ids() == "1,2,3", "The ones above must drop one number: " .. ids())
+assert(table.concat(workspaces[2], ",") == "d", "3 becomes 2 with its windows")
+assert(saved() == "3", "The added desktop that dropped (4 -> 3) must be saved with its new number: " .. saved())
+assert(last_rule(3).persistent == true and last_rule(4).persistent == false, "Persistence drops along with the desktop")
 
--- Quitar el primero: sus ventanas pasan al siguiente.
+-- Remove the first: its windows move to the next one.
 reset({ [1] = { "a" }, [2] = { "b" } }, 2)
 assert(desktops.remove(1) == true)
 tick()
-assert(ids() == "1" and table.concat(workspaces[1], ",") == "b,a", "Sin anterior, las ventanas pasan al siguiente (y él baja a 1): " .. ids())
+assert(ids() == "1" and table.concat(workspaces[1], ",") == "b,a", "With no previous one, the windows move to the next (which drops to 1): " .. ids())
 
--- Quitar el que se está viendo: primero se va al de destino.
+-- Remove the one being shown: first switch to the destination.
 reset({ [1] = { "a" }, [2] = { "b" } }, 2)
 assert(desktops.remove(2) == true)
-assert(dispatched[1].kind == "focus" and dispatched[1].workspace == "1", "Antes de quitar el visible hay que ir al anterior")
-assert(active_id == 1, "Debe quedar a la vista el escritorio de destino")
+assert(dispatched[1].kind == "focus" and dispatched[1].workspace == "1", "Before removing the visible one, go to the previous one")
+assert(active_id == 1, "The destination desktop must end up shown")
 
--- El único escritorio no se quita, y un id que no existe tampoco.
+-- The only desktop is not removed, and neither is an id that does not exist.
 reset({ [1] = { "a" } }, 1)
-assert(desktops.remove(1) == false and ids() == "1", "El único escritorio no se puede quitar")
-assert(desktops.remove(7) == false and desktops.remove("x") == false, "Un escritorio que no existe no se quita")
+assert(desktops.remove(1) == false and ids() == "1", "The only desktop cannot be removed")
+assert(desktops.remove(7) == false and desktops.remove("x") == false, "A desktop that does not exist is not removed")
 
--- Si Hyprland nunca borra el quitado, los de arriba quedan con su número.
+-- If Hyprland never deletes the removed one, the ones above keep their number.
 reset({ [1] = { "a" }, [2] = { "b" }, [3] = { "c" } }, 1)
 persistent[2] = true
 hl.workspace_rule = function(rule) table.insert(rules, rule) end
 assert(desktops.remove(2) == true)
 for _ = 1, 60 do tick() end
-assert(ids() == "1,2,3" and table.concat(workspaces[3], ",") == "c", "Sin borrarse el 2, el 3 no debe cambiar de número")
-assert(not timers[1].enabled, "La espera debe terminar después de los intentos")
+assert(ids() == "1,2,3" and table.concat(workspaces[3], ",") == "c", "With 2 not deleted, 3 must not change number")
+assert(not timers[1].enabled, "The wait must end after the attempts")
 persistent[2] = nil
 
--- Reordenar: el plan rota los escritorios pasando por un número libre.
+-- Reorder: the plan rotates the desktops through a free number.
 local plan = desktops.reorder_plan({ 1, 2, 3, 4 }, 1, 3, 999)
 local steps = {}
 for _, rename in ipairs(plan) do table.insert(steps, rename.from .. ">" .. rename.to) end
-assert(table.concat(steps, " ") == "1>999 2>1 3>2 999>3", "Plan hacia la derecha: " .. table.concat(steps, " "))
+assert(table.concat(steps, " ") == "1>999 2>1 3>2 999>3", "Plan to the right: " .. table.concat(steps, " "))
 plan = desktops.reorder_plan({ 1, 2, 3, 4 }, 4, 2, 999)
 steps = {}
 for _, rename in ipairs(plan) do table.insert(steps, rename.from .. ">" .. rename.to) end
-assert(table.concat(steps, " ") == "4>999 3>4 2>3 999>2", "Plan hacia la izquierda: " .. table.concat(steps, " "))
+assert(table.concat(steps, " ") == "4>999 3>4 2>3 999>2", "Plan to the left: " .. table.concat(steps, " "))
 assert(#desktops.reorder_plan({ 1, 2 }, 2, 2, 999) == 0 and #desktops.reorder_plan({ 1, 2 }, 5, 1, 999) == 0,
-  "Sin movimiento o con un escritorio que no está, no hay plan")
+  "With no movement or a desktop that is missing, there is no plan")
 
--- Reordenar en Hyprland: cada escritorio se lleva sus ventanas y su persistencia.
+-- Reorder in Hyprland: each desktop takes its windows and its persistence along.
 hl.workspace_rule = function(rule)
   table.insert(rules, rule)
   local id = tonumber(rule.workspace)
@@ -208,19 +208,19 @@ state:write("3\n")
 state:close()
 reset({ [1] = { "a" }, [2] = { "b" }, [3] = {} }, 2)
 desktops = dofile("hypr/desktops.lua")
-assert(desktops.move(3, 1) == true, "Se puede llevar el 3 al lugar del 1")
-assert(ids() == "1,2,3", "Los números no cambian, solo el orden: " .. ids())
+assert(desktops.move(3, 1) == true, "Desktop 3 can be moved to 1's place")
+assert(ids() == "1,2,3", "The numbers do not change, only the order: " .. ids())
 assert(#workspaces[1] == 0 and workspaces[2][1] == "a" and workspaces[3][1] == "b",
-  "El vacío pasa a ser el 1 y los demás corren un lugar")
-assert(active_id == 3, "El escritorio que se ve sigue a la vista con su número nuevo")
-assert(saved() == "1", "El agregado vacío se guarda con su número nuevo: " .. saved())
-assert(persistent[1] and not persistent[3], "La persistencia sigue al escritorio vacío")
-assert(_G.omarchy_spaces_desktop_move == desktops.move, "El QML reordena con omarchy_spaces_desktop_move")
-assert(desktops.move(1, 11) == false, "No se reordena entre monitores")
+  "The empty one becomes 1 and the others shift one place")
+assert(active_id == 3, "The shown desktop stays shown with its new number")
+assert(saved() == "1", "The empty added desktop is saved with its new number: " .. saved())
+assert(persistent[1] and not persistent[3], "Persistence follows the empty desktop")
+assert(_G.omarchy_spaces_desktop_move == desktops.move, "The QML reorders with omarchy_spaces_desktop_move")
+assert(desktops.move(1, 11) == false, "No reordering across monitors")
 workspaces[999] = {}
-assert(desktops.move(1, 2) == false, "Con el número de paso ocupado no se reordena")
+assert(desktops.move(1, 2) == false, "With the temporary number taken, no reordering")
 
--- Renombrar: el nombre se guarda limpio y sigue al escritorio.
+-- Rename: the name is saved cleaned and follows the desktop.
 local function names_saved()
   local file = io.open(state_home .. "/omarchy-spaces/desktop-names", "r")
   if not file then return "" end
@@ -230,20 +230,20 @@ local function names_saved()
 end
 reset({ [1] = { "a" }, [2] = { "b" }, [3] = { "c" } }, 1)
 assert(desktops.rename(2, "  Trabajo\n en  curso ") == true)
-assert(names_saved() == "2\tTrabajo en curso\n", "El nombre se guarda en una línea y sin espacios de más: " .. names_saved())
-assert(_G.omarchy_spaces_desktop_rename == desktops.rename, "El QML renombra con omarchy_spaces_desktop_rename")
+assert(names_saved() == "2\tTrabajo en curso\n", "The name is saved on one line without extra spaces: " .. names_saved())
+assert(_G.omarchy_spaces_desktop_rename == desktops.rename, "The QML renames with omarchy_spaces_desktop_rename")
 assert(desktops.move(2, 3) == true)
-assert(names_saved() == "3\tTrabajo en curso\n", "Al reordenar, el nombre sigue al escritorio: " .. names_saved())
+assert(names_saved() == "3\tTrabajo en curso\n", "When reordering, the name follows the desktop: " .. names_saved())
 assert(desktops.remove(1) == true)
 tick()
-assert(names_saved() == "2\tTrabajo en curso\n", "Al bajar de número, el nombre baja con él: " .. names_saved())
+assert(names_saved() == "2\tTrabajo en curso\n", "When the number drops, the name drops with it: " .. names_saved())
 assert(desktops.remove(2) == true)
-assert(names_saved() == "", "Al quitar el escritorio, su nombre se borra: " .. names_saved())
+assert(names_saved() == "", "When the desktop is removed, its name is deleted: " .. names_saved())
 desktops.rename(1, string.rep("á", 40))
 local long = names_saved():match("^1\t(.-)\n$")
-assert(long and #long <= 60 and utf8.len(long), "Un nombre largo se corta sin romper UTF-8")
+assert(long and #long <= 60 and utf8.len(long), "A long name is cut without breaking UTF-8")
 desktops.rename(1, "   ")
-assert(names_saved() == "", "Un nombre vacío vuelve a Escritorio N")
+assert(names_saved() == "", "An empty name goes back to Escritorio N")
 
 os.execute("rm -rf '" .. state_home .. "'")
-print("Agregar, quitar y reordenar escritorios verificado: lugar del nuevo, persistencia, estado guardado, ventanas y renumeración.")
+print("Adding, removing and reordering desktops verified: new desktop placement, persistence, saved state, windows and renumbering.")

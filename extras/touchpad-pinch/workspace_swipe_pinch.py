@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Rescata los swipes de tres dedos que libinput toma como pellizco (pinch).
+"""Rescues three-finger swipes that libinput reads as a pinch.
 
-libinput decide entre swipe y pinch con solo dos de los tres dedos (el de más
-arriba y el de más abajo): si al arrancar se mueven en direcciones algo
-distintas, emite un pinch. Al deslizar la mano los dedos se juntan un poco y
-pasa seguido. Hyprland no hace nada con un pinch de tres dedos y el cambio de
-escritorio se pierde.
+libinput decides between swipe and pinch using only two of the three fingers
+(the topmost and the bottommost): if they start moving in slightly different
+directions, it emits a pinch. When sliding the hand the fingers come a bit
+closer together, so this happens often. Hyprland does nothing with a
+three-finger pinch and the desktop switch is lost.
 
-Este servicio lee los touchpads con su propio contexto de libinput (que
-clasifica igual que el de Hyprland) y manda cada pinch de tres dedos a
-workspace-swipe.lua, que lo desliza como un swipe si fue horizontal y, si
-Hyprland ya lo estaba siguiendo como swipe, lo descarta.
+This service reads the touchpads with its own libinput context (which
+classifies the same way Hyprland's does) and forwards each three-finger pinch
+to workspace-swipe.lua, which slides it like a swipe if it was horizontal and,
+if Hyprland was already tracking it as a swipe, discards it.
 
-Lo arranca workspace-swipe.lua con flock; corre mientras Hyprland viva. Log en
+Started by workspace-swipe.lua with flock; runs while Hyprland is alive. Log in
 $XDG_STATE_HOME/omarchy-spaces/workspace-swipe-pinch.log.
 
-Uso: workspace_swipe_pinch.py [--debug]
+Usage: workspace_swipe_pinch.py [--debug]
 """
 
 from __future__ import annotations
@@ -28,8 +28,8 @@ import signal
 import sys
 from pathlib import Path
 
-# Corre con python3 -I (sin el directorio del script en sys.path): los módulos
-# hermanos se agregan a mano.
+# Runs with python3 -I (without the script directory in sys.path): sibling
+# modules are added by hand.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from constants import (  # noqa: E402
@@ -60,7 +60,7 @@ def log_file_path(environment=os.environ) -> Path:
 
 
 def configure_logging(debug: bool) -> Path:
-    """Log en archivo (se pisa en cada arranque) y en stderr."""
+    """Logs to a file (overwritten on each start) and to stderr."""
     path = log_file_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     handlers: list[logging.Handler] = [logging.FileHandler(path, mode="w", encoding="utf-8"),
@@ -71,7 +71,7 @@ def configure_logging(debug: bool) -> Path:
 
 
 class PinchSwipeService:
-    """Une la fuente de libinput, el reenvío y el cliente de Hyprland."""
+    """Ties together the libinput source, the forwarding and the Hyprland client."""
 
     def __init__(self, source: TouchpadPinchSource, client: HyprlandClient,
                  forwarder: PinchSwipeForwarder | None = None,
@@ -81,19 +81,19 @@ class PinchSwipeService:
         self._forwarder = forwarder or PinchSwipeForwarder()
         self._alive_check_seconds = alive_check_seconds
         self._running = True
-        # stop() escribe acá para despertar el select: Python lo reintenta
-        # después de una señal (PEP 475) y si no, el servicio recién se
-        # enteraría con el próximo evento del touchpad.
+        # stop() writes here to wake the select: Python retries it after a
+        # signal (PEP 475), and otherwise the service would only notice on the
+        # next touchpad event.
         self._wake_read, self._wake_write = os.pipe()
         os.set_blocking(self._wake_write, False)
 
     def stop(self) -> None:
-        """Pide terminar run(); se puede llamar desde un manejador de señal."""
+        """Asks run() to finish; can be called from a signal handler."""
         self._running = False
         try:
             os.write(self._wake_write, b"x")
         except (BlockingIOError, OSError):
-            pass  # El pipe lleno ya despierta el select; cerrado, ya terminó.
+            pass  # A full pipe already wakes the select; if closed, it has already finished.
 
     def close(self) -> None:
         for descriptor in (self._wake_read, self._wake_write):
@@ -103,10 +103,10 @@ class PinchSwipeService:
                 pass
 
     def forward_pending_gestures(self) -> int:
-        """Lee los pinch pendientes y los manda a Hyprland. Devuelve cuántas fases mandó.
+        """Reads pending pinches and forwards them to Hyprland. Returns how many phases were sent.
 
         Raises:
-            HyprlandUnavailableError: Hyprland se cerró.
+            HyprlandUnavailableError: Hyprland closed.
         """
         phases = []
         for event in self._source.read_pinch_events():
@@ -116,14 +116,14 @@ class PinchSwipeService:
             try:
                 self._client.send_pinch_phase(phase.phase, phase.dx, phase.dy, phase.time_ms, phase.cancelled)
                 sent += 1
-                LOGGER.debug("Pinch %s dx=%.2f dy=%.2f t=%d cancelado=%s",
+                LOGGER.debug("Pinch %s dx=%.2f dy=%.2f t=%d cancelled=%s",
                              phase.phase, phase.dx, phase.dy, phase.time_ms, phase.cancelled)
             except HyprlandRequestError as error:
-                LOGGER.error("PinchSwipeService:forward_pending_gestures failed: fase %s: %s", phase.phase, error)
+                LOGGER.error("PinchSwipeService:forward_pending_gestures failed: phase %s: %s", phase.phase, error)
         return sent
 
     def run(self) -> int:
-        """Atiende touchpads y udev hasta que Hyprland se cierre o llegue una señal."""
+        """Serves touchpads and udev until Hyprland closes or a signal arrives."""
         with selectors.DefaultSelector() as selector:
             selector.register(self._source.libinput_fd, selectors.EVENT_READ, "libinput")
             selector.register(self._source.udev_fd, selectors.EVENT_READ, "udev")
@@ -131,11 +131,11 @@ class PinchSwipeService:
             while self._running:
                 ready = selector.select(timeout=self._alive_check_seconds)
                 if not ready and not self._client.is_alive():
-                    LOGGER.info("Hyprland ya no corre (%s no existe): el servicio termina", self._client.socket_path)
+                    LOGGER.info("Hyprland is no longer running (%s does not exist): the service is exiting", self._client.socket_path)
                     return EXIT_OK
                 for key, _events in ready:
                     if key.data == "wake":
-                        LOGGER.info("Señal de cierre recibida: el servicio termina")
+                        LOGGER.info("Shutdown signal received: the service is exiting")
                         return EXIT_OK
                     if key.data == "udev":
                         self._source.handle_udev_event()
@@ -143,23 +143,23 @@ class PinchSwipeService:
                         try:
                             self.forward_pending_gestures()
                         except HyprlandUnavailableError as error:
-                            LOGGER.info("Hyprland ya no corre: el servicio termina (%s)", error)
+                            LOGGER.info("Hyprland is no longer running: the service is exiting (%s)", error)
                             return EXIT_OK
         return EXIT_OK
 
 
 def read_accel_speed(client: HyprlandClient) -> float:
-    """La sensibilidad de Hyprland, para que los deltas midan como los del swipe."""
+    """Hyprland's sensitivity, so the deltas measure like the swipe's."""
     try:
         return client.get_float_option(HYPRLAND_SENSITIVITY_OPTION)
     except (HyprlandRequestError, HyprlandUnavailableError) as error:
-        LOGGER.warning("No se pudo leer %s de Hyprland; se usa 0: %s", HYPRLAND_SENSITIVITY_OPTION, error)
+        LOGGER.warning("Could not read %s from Hyprland; using 0: %s", HYPRLAND_SENSITIVITY_OPTION, error)
         return 0.0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Rescata los swipes de tres dedos que libinput toma como pinch.")
-    parser.add_argument("--debug", action="store_true", help="registra cada fase mandada a Hyprland")
+    parser = argparse.ArgumentParser(description="Rescues three-finger swipes that libinput reads as a pinch.")
+    parser.add_argument("--debug", action="store_true", help="log each phase sent to Hyprland")
     arguments = parser.parse_args(argv)
     log_path = configure_logging(arguments.debug)
 
@@ -182,13 +182,13 @@ def main(argv: list[str] | None = None) -> int:
         touchpads = source.scan_touchpads()
         if not touchpads and source.open_failures:
             LOGGER.error(
-                "workspace_swipe_pinch:main failed: hay touchpads pero no se pudo abrir ninguno (%s). Revisar la "
-                "regla udev del paso omarchy_workspace_swipe_pinch de setup.sh. Log: %s",
+                "workspace_swipe_pinch:main failed: touchpads exist but none could be opened (%s). Check the "
+                "udev rule from the omarchy_workspace_swipe_pinch step of setup.sh. Log: %s",
                 ", ".join(source.open_failures), log_path)
             return EXIT_NO_TOUCHPAD
-        # Sin touchpads conectados, espera a que se conecte uno (aviso de udev).
-        LOGGER.info("Escuchando pinch de tres dedos en %s; Hyprland en %s",
-                    ", ".join(touchpads) or "ningún touchpad todavía", client.socket_path)
+        # With no touchpads connected, waits for one to connect (udev notification).
+        LOGGER.info("Listening for three-finger pinches on %s; Hyprland at %s",
+                    ", ".join(touchpads) or "no touchpad yet", client.socket_path)
         return service.run()
     finally:
         service.close()

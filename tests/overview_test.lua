@@ -8,10 +8,10 @@ local hold_timer
 local gestures = {}
 local swipe_events = {}
 local menu_requests = 0
--- Capas del selector que devuelve hl.get_layers: vacía es la grilla cerrada.
+-- Switcher layers returned by hl.get_layers: empty means the grid is closed.
 local overview_layers = {}
 
--- Doble de hl.timer: guarda el estado y el callback para dispararlo a mano.
+-- Stand-in for hl.timer: stores the state and the callback to fire it by hand.
 local function new_timer(callback, options)
   hold_timer = { callback = callback, timeout = options.timeout, type = options.type, enabled = true, next_timeout = options.timeout }
   function hold_timer:set_enabled(enabled)
@@ -20,14 +20,14 @@ local function new_timer(callback, options)
   end
   function hold_timer:set_timeout(timeout) self.next_timeout = timeout end
   function hold_timer:fire()
-    assert(self.enabled, "El timer de mantener Tab no debe dispararse apagado")
+    assert(self.enabled, "The hold-Tab timer must not fire while disabled")
     self.callback()
   end
   return hold_timer
 end
 
--- Los atajos de soltar se guardan aparte: Alt + Tab tiene uno para apretar
--- y otro para soltar.
+-- Release shortcuts are stored separately: Alt + Tab has one for pressing
+-- and another for releasing.
 local function bind(key, _, callback, options)
   local name = options and options.release and key .. " (release)" or key
   bindings[name] = { callback = callback, options = options }
@@ -43,7 +43,7 @@ hl = {
   timer = new_timer,
   gesture = function(gesture) table.insert(gestures, gesture) end,
   get_layers = function(filter)
-    assert(filter and filter.namespace == "omarchy-spaces-overview", "Debe buscar solo la capa del selector")
+    assert(filter and filter.namespace == "omarchy-spaces-overview", "It must look up only the switcher layer")
     return overview_layers
   end,
   dispatch = function(dispatcher)
@@ -81,13 +81,13 @@ hl = {
     defining_submap = nil
   end,
   bind = function(key, callback, options)
-    assert(defining_submap, "hl.bind solo debe usarse dentro del submap del selector")
+    assert(defining_submap, "hl.bind must only be used inside the switcher submap")
     submap_bindings[key] = { submap = defining_submap, callback = callback, options = options }
   end,
 }
 
--- El selector carga workspace-desktops.lua, que lee su archivo de estado: con
--- un XDG_STATE_HOME temporal el test no lee ni escribe el de la sesión.
+-- The switcher loads workspace-desktops.lua, which reads its state file: with
+-- a temporary XDG_STATE_HOME the test neither reads nor writes the session's.
 local state_home = os.tmpname()
 os.remove(state_home)
 local real_getenv = os.getenv
@@ -100,14 +100,14 @@ hl.workspace_rule = function() end
 dofile("hypr/overview.lua")
 os.getenv = real_getenv
 
--- Ctrl + Super + flecha arriba abre la grilla con la barra de escritorios
--- (missionControl del QML), arrancando el selector si no estaba corriendo.
-assert(bindings["SUPER + CTRL + UP"], "Ctrl + Super + flecha arriba debe abrir la vista de escritorios")
+-- Ctrl + Super + up arrow opens the grid with the desktops bar
+-- (the QML's missionControl), starting the switcher if it was not running.
+assert(bindings["SUPER + CTRL + UP"], "Ctrl + Super + up arrow must open the desktops view")
 bindings["SUPER + CTRL + UP"].callback()
 assert(commands[#commands] == "omarchy-spaces-switcher mission-control",
-  "Ctrl + Super + flecha arriba debe pedirle mission-control al plugin: " .. tostring(commands[#commands]))
+  "Ctrl + Super + up arrow must request mission-control from the plugin: " .. tostring(commands[#commands]))
 assert(type(_G.omarchy_spaces_desktop_add) == "function" and type(_G.omarchy_spaces_desktop_remove) == "function",
-  "El selector debe cargar las funciones para agregar y quitar escritorios")
+  "The switcher must load the functions to add and remove desktops")
 for index = #commands, 1, -1 do commands[index] = nil end
 
 local function gesture(index)
@@ -116,10 +116,10 @@ local function gesture(index)
   return tonumber(serial), id, tonumber(steps), finish
 end
 
-assert(hold_timer and hold_timer.type == "repeat" and not hold_timer.enabled, "El timer de mantener Tab debe arrancar apagado")
+assert(hold_timer and hold_timer.type == "repeat" and not hold_timer.enabled, "The hold-Tab timer must start disabled")
 
--- El Alt + Tab de Omarchy pasa a Alt + Escape y Alt + Shift + Tab a Alt +
--- Shift + Escape, como en Windows.
+-- Omarchy's Alt + Tab becomes Alt + Escape and Alt + Shift + Tab becomes Alt +
+-- Shift + Escape, like on Windows.
 local function dispatchers_of(key)
   local found = {}
   for _, binding in ipairs(cycle_bindings) do
@@ -128,50 +128,50 @@ local function dispatchers_of(key)
   return found
 end
 local next_window = dispatchers_of("ALT + ESCAPE")
-assert(#next_window == 2 and next_window[1].cycle_next == true and next_window[2].bring_to_top, "Alt + Escape debe pasar a la siguiente ventana y traerla al frente")
+assert(#next_window == 2 and next_window[1].cycle_next == true and next_window[2].bring_to_top, "Alt + Escape must move to the next window and bring it to the front")
 local previous_window = dispatchers_of("ALT + SHIFT + ESCAPE")
-assert(#previous_window == 2 and previous_window[1].alter_zorder == "bottom" and previous_window[2].cycle_next == false, "Alt + Shift + Escape debe volver a la ventana anterior")
+assert(#previous_window == 2 and previous_window[1].alter_zorder == "bottom" and previous_window[2].cycle_next == false, "Alt + Shift + Escape must go back to the previous window")
 for _, key in ipairs({ "SUPER + TAB", "SUPER + grave" }) do
-  assert(not bindings[key], key .. " debe quedar para Omarchy")
+  assert(not bindings[key], key .. " must stay with Omarchy")
 end
 
--- Alt no usa un atajo de soltar: Hyprland no lo dispara si Tab sigue
--- apretado al soltar Alt. Apretar Alt pide que Hyprland vuelva a llamar al
--- mismo atajo al soltarlo (hl.dsp.global), y esa segunda llamada confirma.
+-- Alt does not use a release shortcut: Hyprland does not fire it if Tab is
+-- still held when Alt is released. Pressing Alt asks Hyprland to call the same
+-- shortcut again on release (hl.dsp.global), and that second call confirms.
 local function alt_binding(key)
   local binding = bindings["ALT + " .. key]
-  assert(binding and not binding.options.release, "Alt debe ser un atajo de apretar, no de soltar")
-  assert(binding.options.submap_universal and binding.options.non_consuming, "Alt no debe quitarle la tecla a otros atajos")
+  assert(binding and not binding.options.release, "Alt must be a press shortcut, not a release one")
+  assert(binding.options.submap_universal and binding.options.non_consuming, "Alt must not take the key away from other shortcuts")
   return binding
 end
 local function press_alt(key)
   local requests = #release_requests
   alt_binding(key or "Alt_L").callback()
-  assert(#release_requests == requests + 1, "Apretar Alt debe pedir el aviso de su suelta")
+  assert(#release_requests == requests + 1, "Pressing Alt must request the notice of its release")
 end
 local function release_alt(key)
   local requests = #release_requests
   alt_binding(key or "Alt_L").callback()
-  assert(#release_requests == requests, "Soltar Alt no debe pedir otro aviso")
+  assert(#release_requests == requests, "Releasing Alt must not request another notice")
 end
 
-assert(bindings["ALT + TAB (release)"].options.submap_universal, "Soltar Tab debe cortar la repetición en cualquier submap")
+assert(bindings["ALT + TAB (release)"].options.submap_universal, "Releasing Tab must stop the repetition in any submap")
 press_alt()
 release_alt()
-assert(#commands == 0, "Apretar y soltar Alt sin Tab no debe abrir el selector")
+assert(#commands == 0, "Pressing and releasing Alt without Tab must not open the switcher")
 
--- En el submap del selector no existen atajos del mouse.
+-- The switcher's submap has no mouse shortcuts.
 local overview_submap = submap_bindings["ALT + TAB"].submap
 for key in pairs(submap_bindings) do assert(not key:find("mouse"), key) end
 
 press_alt()
 press_alt("Alt_R")
 bindings["ALT + TAB"].callback()
-assert(current_submap == overview_submap, "El primer Alt + Tab debe entrar al submap del selector")
+assert(current_submap == overview_submap, "The first Alt + Tab must enter the switcher submap")
 submap_bindings["ALT + TAB"].callback()
--- Alt se suelta antes que Tab, como al soltar las dos a la vez: igual confirma.
+-- Alt is released before Tab, as when releasing both at once: it still confirms.
 release_alt()
-assert(current_submap == "default", "Soltar Alt debe volver al submap de siempre")
+assert(current_submap == "default", "Releasing Alt must return to the normal submap")
 bindings["ALT + TAB (release)"].callback()
 release_alt("Alt_R")
 assert(#commands == 3)
@@ -184,148 +184,149 @@ assert(first_id == second_id and second_id == last_id)
 assert(first_steps == 1 and second_steps == 2 and last_steps == 2)
 assert(first_finish == "false" and second_finish == "false" and last_finish == "true")
 
--- Después de elegir con un clic, Hyprland puede no disparar el atajo de soltar
--- Alt: el selector sale solo del submap y el próximo Alt + Tab empieza un
--- gesto nuevo, en lugar de seguir el que el clic canceló.
+-- After picking with a click, Hyprland may not fire the Alt-release shortcut:
+-- the switcher leaves the submap on its own and the next Alt + Tab starts a
+-- new gesture, instead of continuing the one the click cancelled.
 press_alt()
 bindings["ALT + TAB"].callback()
 local _, clicked_id = gesture(4)
 current_submap = "default"
 bindings["ALT + TAB"].callback()
 local _, next_id, next_steps, next_finish = gesture(5)
-assert(next_id ~= clicked_id, "Un Alt + Tab después del clic debe empezar un gesto nuevo")
+assert(next_id ~= clicked_id, "An Alt + Tab after the click must start a new gesture")
 assert(next_steps == 1 and next_finish == "false")
 assert(current_submap == overview_submap)
 
 release_alt()
 
--- Mantener Tab: espera hold_delay_ms, avanza una ventana por tick y se corta
--- al soltar Tab o Alt.
+-- Holding Tab: waits hold_delay_ms, advances one window per tick and stops
+-- when Tab or Alt is released.
 local before_hold = #commands
 press_alt()
 bindings["ALT + TAB"].callback()
-assert(hold_timer.enabled and hold_timer.next_timeout == 400, "Mantener Tab debe esperar 400 ms antes de repetir")
+assert(hold_timer.enabled and hold_timer.next_timeout == 400, "Holding Tab must wait 400 ms before repeating")
 local _, hold_id = gesture(before_hold + 1)
 hold_timer:fire()
-assert(hold_timer.next_timeout == 300, "Después de la espera debe avanzar cada 300 ms")
+assert(hold_timer.next_timeout == 300, "After the wait it must advance every 300 ms")
 hold_timer:fire()
 local _, held_id, held_steps = gesture(before_hold + 3)
-assert(held_id == hold_id and held_steps == 3, "Cada tick debe avanzar una ventana del mismo gesto")
+assert(held_id == hold_id and held_steps == 3, "Each tick must advance one window of the same gesture")
 bindings["ALT + TAB (release)"].callback()
-assert(not hold_timer.enabled, "Soltar Tab debe cortar la repetición")
+assert(not hold_timer.enabled, "Releasing Tab must stop the repetition")
 bindings["ALT + TAB"].callback()
-assert(hold_timer.enabled and hold_timer.next_timeout == 400, "Volver a apretar Tab debe esperar de nuevo antes de repetir")
+assert(hold_timer.enabled and hold_timer.next_timeout == 400, "Pressing Tab again must wait again before repeating")
 release_alt()
-assert(not hold_timer.enabled, "Soltar Alt debe cortar la repetición")
+assert(not hold_timer.enabled, "Releasing Alt must stop the repetition")
 local _, _, final_steps, final_finish = gesture(#commands)
-assert(final_steps == 4 and final_finish == "true", "Soltar Alt debe confirmar la ventana a la que llegó la repetición")
+assert(final_steps == 4 and final_finish == "true", "Releasing Alt must confirm the window the repetition reached")
 
--- Los dos modos viajan al selector: Alt + Tab abre la grilla y Alt + `
--- muestra una ventana a la vez. Cambiar de modo empieza un gesto nuevo.
+-- Both modes travel to the switcher: Alt + Tab opens the grid and Alt + `
+-- shows one window at a time. Changing mode starts a new gesture.
 local function mode_of(index) return commands[index]:match("gesture %d+ %d+ %-?%d+ %a+ (%a+)") end
-assert(mode_of(1) == "grid", "Alt + Tab debe abrir la grilla")
-assert(submap_bindings["ALT + grave"], "Alt + ` debe seguir recorriendo dentro del submap")
-assert(bindings["ALT + grave (release)"].options.submap_universal, "Soltar ` debe cortar la repetición en cualquier submap")
+assert(mode_of(1) == "grid", "Alt + Tab must open the grid")
+assert(submap_bindings["ALT + grave"], "Alt + ` must keep cycling inside the submap")
+assert(bindings["ALT + grave (release)"].options.submap_universal, "Releasing ` must stop the repetition in any submap")
 press_alt()
 bindings["ALT + TAB"].callback()
 local _, grid_id = gesture(#commands)
 bindings["ALT + grave"].callback()
 local _, single_id, single_steps = gesture(#commands)
-assert(mode_of(#commands) == "single", "Alt + ` debe mostrar una ventana a la vez")
-assert(single_id ~= grid_id and single_steps == 1, "Cambiar de modo debe empezar un gesto nuevo")
+assert(mode_of(#commands) == "single", "Alt + ` must show one window at a time")
+assert(single_id ~= grid_id and single_steps == 1, "Changing mode must start a new gesture")
 submap_bindings["ALT + grave"].callback()
 local _, same_id, same_steps = gesture(#commands)
-assert(same_id == single_id and same_steps == 2, "Alt + ` dentro del submap debe seguir el mismo gesto")
+assert(same_id == single_id and same_steps == 2, "Alt + ` inside the submap must continue the same gesture")
 bindings["ALT + grave (release)"].callback()
 release_alt()
 local _, _, _, single_finish = gesture(#commands)
-assert(single_finish == "true" and mode_of(#commands) == "single", "Soltar Alt debe confirmar en el modo single")
+assert(single_finish == "true" and mode_of(#commands) == "single", "Releasing Alt must confirm in single mode")
 
--- Alt + Shift + Tab recorre la grilla al revés: el primero ya va a la ventana
--- anterior, sigue el mismo gesto que Alt + Tab y mantenerlo repite hacia atrás.
-assert(submap_bindings["ALT + SHIFT + TAB"], "Alt + Shift + Tab debe seguir recorriendo dentro del submap")
+-- Alt + Shift + Tab walks the grid backwards: the first press already goes to
+-- the previous window, continues the same gesture as Alt + Tab and holding it
+-- repeats backwards.
+assert(submap_bindings["ALT + SHIFT + TAB"], "Alt + Shift + Tab must keep cycling inside the submap")
 press_alt()
 bindings["ALT + SHIFT + TAB"].callback()
 local _, back_id, back_steps = gesture(#commands)
-assert(back_steps == -1 and mode_of(#commands) == "grid", "Alt + Shift + Tab debe abrir la grilla en la ventana anterior")
+assert(back_steps == -1 and mode_of(#commands) == "grid", "Alt + Shift + Tab must open the grid on the previous window")
 hold_timer:fire()
 local _, held_back_id, held_back_steps = gesture(#commands)
-assert(held_back_id == back_id and held_back_steps == -2, "Mantener Alt + Shift + Tab debe seguir hacia atrás")
+assert(held_back_id == back_id and held_back_steps == -2, "Holding Alt + Shift + Tab must keep going backwards")
 bindings["ALT + TAB (release)"].callback()
 submap_bindings["ALT + TAB"].callback()
 submap_bindings["ALT + TAB"].callback()
 local _, mixed_id, mixed_steps = gesture(#commands)
-assert(mixed_id == back_id and mixed_steps == 0, "Tab y Shift + Tab deben mover el mismo gesto")
+assert(mixed_id == back_id and mixed_steps == 0, "Tab and Shift + Tab must move the same gesture")
 release_alt()
 local _, _, home_steps, home_finish = gesture(#commands)
-assert(home_steps == 0 and home_finish == "true", "Volver a la ventana del principio también debe confirmarse al soltar Alt")
+assert(home_steps == 0 and home_finish == "true", "Returning to the starting window must also be confirmed on Alt release")
 
-print("Modos grid y single, submap del selector, repetición al mantener Tab y confirmación al soltar Alt (también antes que Tab) verificados, también hacia atrás con Alt + Shift + Tab.")
+print("Grid and single modes, switcher submap, repetition while holding Tab and confirmation on Alt release (also before Tab) verified, also backwards with Alt + Shift + Tab.")
 
--- Tres dedos: se quitan los gestos de Omarchy de arriba (consola Quake) y de
--- abajo (menú) y se registran los del selector.
+-- Three fingers: Omarchy's up (Quake console) and down (menu) gestures are
+-- removed and the switcher's are registered.
 local registered = {}
 for index, gesture in ipairs(gestures) do
-  assert(gesture.fingers == 3, "Los gestos del selector son de tres dedos")
+  assert(gesture.fingers == 3, "The switcher gestures are three-finger")
   if gesture.action == "unset" then
-    assert(not registered[gesture.direction], "El gesto de Omarchy debe quitarse antes de registrar el nuevo")
+    assert(not registered[gesture.direction], "Omarchy's gesture must be removed before registering the new one")
   else
-    assert(type(gesture.action) == "table", "El gesto debe tener callbacks que sigan al dedo")
+    assert(type(gesture.action) == "table", "The gesture must have callbacks that follow the finger")
     registered[gesture.direction] = gesture.action
   end
 end
-assert(#gestures == 4 and registered.up and registered.down, "Debe reemplazar tres dedos hacia arriba y hacia abajo")
+assert(#gestures == 4 and registered.up and registered.down, "It must replace three fingers up and down")
 local swipe_up, swipe_down = registered.up, registered.down
 
 local function last_swipe()
   local direction, phase, progress = (swipe_events[#swipe_events] or ""):match("^omarchy%-spaces%-overview (%a+) (%a+) ([%d%.]+)$")
-  assert(phase, "Evento de deslizamiento inesperado: " .. tostring(swipe_events[#swipe_events]))
+  assert(phase, "Unexpected swipe event: " .. tostring(swipe_events[#swipe_events]))
   return direction, phase, tonumber(progress)
 end
 
--- Hacia arriba delta.y es negativo: el avance crece y se limita a 1.
+-- Going up, delta.y is negative: progress grows and is capped at 1.
 swipe_up.start({ delta = { x = 0, y = -20 } })
 local direction, phase, progress = last_swipe()
-assert(direction == "up" and phase == "start" and math.abs(progress - 0.1) < 1e-6, "El inicio debe informar el avance inicial")
+assert(direction == "up" and phase == "start" and math.abs(progress - 0.1) < 1e-6, "The start must report the initial progress")
 swipe_up.update({ delta = { x = 0, y = -80 } })
 direction, phase, progress = last_swipe()
-assert(phase == "update" and math.abs(progress - 0.5) < 1e-6, "El avance debe acumular el recorrido del dedo")
+assert(phase == "update" and math.abs(progress - 0.5) < 1e-6, "Progress must accumulate the finger travel")
 swipe_up.update({ delta = { x = 0, y = 40 } })
 direction, phase, progress = last_swipe()
-assert(math.abs(progress - 0.3) < 1e-6, "Volver el dedo atrás debe reducir el avance")
+assert(math.abs(progress - 0.3) < 1e-6, "Moving the finger back must reduce progress")
 swipe_up.update({ delta = { x = 0, y = -500 } })
 direction, phase, progress = last_swipe()
-assert(progress == 1, "El avance no debe pasar de 1")
+assert(progress == 1, "Progress must not exceed 1")
 swipe_up.finish({ cancelled = false })
 direction, phase, progress = last_swipe()
-assert(phase == "finish" and progress == 1, "Al soltar debe informar el avance final")
+assert(phase == "finish" and progress == 1, "On release it must report the final progress")
 
--- Un deslizamiento nuevo arranca de cero, y uno cancelado se informa como tal.
+-- A new swipe starts from zero, and a cancelled one is reported as such.
 swipe_up.start({ delta = { x = 0, y = 30 } })
 direction, phase, progress = last_swipe()
-assert(phase == "start" and progress == 0, "El avance no debe ser negativo ni arrastrar el gesto anterior")
+assert(phase == "start" and progress == 0, "Progress must not be negative nor carry over the previous gesture")
 swipe_up.finish({ cancelled = true })
 direction, phase = last_swipe()
-assert(phase == "cancel", "Un gesto cancelado debe informarse como cancel")
+assert(phase == "cancel", "A cancelled gesture must be reported as cancel")
 
--- Hacia abajo con la grilla abierta la cierra siguiendo al dedo, sin el menú.
+-- Down with the grid open closes it following the finger, without the menu.
 overview_layers = { { namespace = "omarchy-spaces-overview", mapped = true } }
 swipe_down.start({ delta = { x = 0, y = 50 } })
 direction, phase, progress = last_swipe()
-assert(direction == "down" and phase == "start" and math.abs(progress - 0.25) < 1e-6, "Hacia abajo debe avanzar con delta.y positivo")
+assert(direction == "down" and phase == "start" and math.abs(progress - 0.25) < 1e-6, "Down must advance with positive delta.y")
 swipe_down.update({ delta = { x = 0, y = 100 } })
 swipe_down.finish({ cancelled = false })
 direction, phase, progress = last_swipe()
-assert(direction == "down" and phase == "finish" and math.abs(progress - 0.75) < 1e-6, "Debe informar el cierre al soltar")
-assert(menu_requests == 0, "Con la grilla abierta, hacia abajo no debe abrir el menú de Omarchy")
+assert(direction == "down" and phase == "finish" and math.abs(progress - 0.75) < 1e-6, "It must report the close on release")
+assert(menu_requests == 0, "With the grid open, down must not open Omarchy's menu")
 
--- Con la grilla cerrada, hacia abajo sigue abriendo el menú de Omarchy al soltar.
+-- With the grid closed, down still opens Omarchy's menu on release.
 overview_layers = {}
 local events_before = #swipe_events
 swipe_down.start({ delta = { x = 0, y = 50 } })
 swipe_down.update({ delta = { x = 0, y = 100 } })
 swipe_down.finish({ cancelled = false })
-assert(#swipe_events == events_before, "Con la grilla cerrada, hacia abajo no debe mover el selector")
-assert(menu_requests == 1, "Con la grilla cerrada, hacia abajo debe abrir el menú de Omarchy")
+assert(#swipe_events == events_before, "With the grid closed, down must not move the switcher")
+assert(menu_requests == 1, "With the grid closed, down must open Omarchy's menu")
 
-print("Gestos de tres dedos hacia arriba y hacia abajo verificados.")
+print("Three-finger up and down gestures verified.")

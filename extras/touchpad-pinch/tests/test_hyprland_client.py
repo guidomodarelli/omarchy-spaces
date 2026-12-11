@@ -1,5 +1,5 @@
-"""Tests del cliente de Hyprland contra un socket Unix real (y contra el
-Hyprland real si el test corre dentro de una sesión)."""
+"""Tests for the Hyprland client against a real Unix socket (and against the
+real Hyprland if the test runs inside a session)."""
 
 from __future__ import annotations
 
@@ -61,8 +61,8 @@ class HyprlandClientTests(unittest.TestCase):
                          ["function() omarchy_spaces_slide_pinch('start', 40.0000, 5.0000, 9000, false) end"])
 
     def test_lua_error_response_raises_with_the_message(self) -> None:
-        expression = "function() falla() end"
-        self.responses[f"dispatch {expression}".encode()] = b"error: attempt to call a nil value (global 'falla')"
+        expression = "function() fails() end"
+        self.responses[f"dispatch {expression}".encode()] = b"error: attempt to call a nil value (global 'fails')"
         with self.assertRaisesRegex(HyprlandRequestError, "attempt to call a nil value"):
             self.client.dispatch(expression)
 
@@ -73,12 +73,12 @@ class HyprlandClientTests(unittest.TestCase):
         self.assertEqual(self.client.get_float_option("gestures:workspace_swipe_distance"), 300.0)
 
     def test_get_float_option_unknown_option(self) -> None:
-        self.responses[b"j/getoption no:existe"] = b"no such option"
-        with self.assertRaisesRegex(HyprlandRequestError, "no:existe"):
-            self.client.get_float_option("no:existe")
+        self.responses[b"j/getoption no:exists"] = b"no such option"
+        with self.assertRaisesRegex(HyprlandRequestError, "no:exists"):
+            self.client.get_float_option("no:exists")
 
     def test_missing_socket_is_unavailable(self) -> None:
-        client = HyprlandClient(self.fake.path.with_name("no-existe.sock"))
+        client = HyprlandClient(self.fake.path.with_name("does-not-exist.sock"))
         self.assertFalse(client.is_alive())
         with self.assertRaises(HyprlandUnavailableError):
             client.dispatch("function() end")
@@ -95,9 +95,9 @@ class HyprlandClientTests(unittest.TestCase):
         self.assertEqual(sent, [str(index) for index in range(200)])
 
 
-@unittest.skipUnless(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"), "fuera de una sesión de Hyprland")
+@unittest.skipUnless(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"), "outside a Hyprland session")
 class RealHyprlandTests(unittest.TestCase):
-    """Contra el Hyprland real: pedidos sin efecto visible."""
+    """Against the real Hyprland: requests with no visible effect."""
 
     def setUp(self) -> None:
         self.client = HyprlandClient(control_socket_path())
@@ -107,7 +107,7 @@ class RealHyprlandTests(unittest.TestCase):
 
     def test_lua_error_is_reported(self) -> None:
         with self.assertRaisesRegex(HyprlandRequestError, "nil value"):
-            self.client.dispatch("function() funcion_inexistente_de_test() end")
+            self.client.dispatch("function() nonexistent_test_function() end")
 
     def test_reads_the_sensitivity(self) -> None:
         sensitivity = self.client.get_float_option("input:sensitivity")
@@ -118,7 +118,7 @@ class RealHyprlandTests(unittest.TestCase):
         for _ in range(50):
             self.client.dispatch("function() end")
         average_ms = (time.monotonic() - started) / 50 * 1000
-        self.assertLess(average_ms, 5.0, f"cada dispatch tarda {average_ms:.2f} ms")
+        self.assertLess(average_ms, 5.0, f"each dispatch takes {average_ms:.2f} ms")
 
 
 if __name__ == "__main__":

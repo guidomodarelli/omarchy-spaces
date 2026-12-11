@@ -5,31 +5,33 @@ local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$")
 local switcher_event = "omarchy-spaces-switcher"
 -- Adding, removing, reordering and renaming desktops from the overview's bar.
 dofile(directory .. "/desktops.lua")
--- Mientras el selector está abierto, Hyprland usa este submap, para que ningún
--- atajo con el modificador apretado (como Super + clic, que mueve ventanas en
--- Omarchy) se quede con el clic antes de que llegue a las tarjetas. Dentro
--- solo existen los atajos que recorren las ventanas.
+-- While the switcher is open, Hyprland uses this submap, so that no shortcut
+-- with the modifier held (like Super + click, which moves windows in Omarchy)
+-- grabs the click before it reaches the cards. Inside it, only the shortcuts
+-- that cycle through the windows exist.
 local overview_submap = "omarchy-spaces-overview"
--- Mantener Tab apretado recorre las ventanas: espera hold_delay_ms y después
--- avanza una cada hold_interval_ms. La repetición del teclado (40 por segundo)
--- sería demasiado rápida para ver cada ventana.
+-- Holding Tab cycles through the windows: it waits hold_delay_ms and then
+-- advances one every hold_interval_ms. Keyboard repeat (40 per second) would
+-- be too fast to see each window.
 local hold_delay_ms = 400
 local hold_interval_ms = 300
--- Los dos modos del selector y sus atajos, con Alt como en Windows (Super + Tab
--- y Super + ` quedan para Omarchy: siguiente escritorio y consola Quake).
--- grid: una tarjeta por ventana, cada una con el escritorio en miniatura.
--- single: una ventana a la vez, en su lugar. Los dos se confirman al soltar Alt.
--- direction: 1 avanza a la ventana siguiente y -1 vuelve a la anterior; Alt +
--- Shift + Tab recorre la grilla al revés y sigue el mismo gesto que Alt + Tab.
+-- The switcher's two modes and their shortcuts, with Alt like on Windows
+-- (Super + Tab and Super + ` stay with Omarchy: next desktop and Quake
+-- console).
+-- grid: one card per window, each showing the desktop in miniature.
+-- single: one window at a time, in place. Both are confirmed by releasing Alt.
+-- direction: 1 advances to the next window and -1 goes back to the previous
+-- one; Alt + Shift + Tab walks the grid backwards and continues the same
+-- gesture as Alt + Tab.
 local modes = {
   { name = "grid", keys = "ALT + TAB", direction = 1, description = "Show the windows on this desktop" },
   { name = "grid", keys = "ALT + SHIFT + TAB", direction = -1, description = "Show the windows on this desktop, backwards" },
   { name = "single", keys = "ALT + grave", direction = 1, description = "Cycle through the windows on this desktop one at a time" },
 }
--- El Alt + Tab de Omarchy (pasar a la siguiente ventana y traerla al frente)
--- pasa a Alt + Escape, como en Windows, y Alt + Shift + Tab a Alt + Shift +
--- Escape. Se registran antes que los modos porque o.rebind de Alt + Tab y de
--- Alt + Shift + Tab borra los dos atajos de Omarchy en cada tecla.
+-- Omarchy's Alt + Tab (move to the next window and bring it to the front)
+-- becomes Alt + Escape, like on Windows, and Alt + Shift + Tab becomes Alt +
+-- Shift + Escape. They are registered before the modes because o.rebind of
+-- Alt + Tab and Alt + Shift + Tab deletes both Omarchy shortcuts on each key.
 local window_cycle_bindings = {
   { keys = "ALT + ESCAPE", description = "Focus on next window", dispatcher = hl.dsp.window.cycle_next() },
   { keys = "ALT + ESCAPE", description = "Reveal active window on top", dispatcher = hl.dsp.window.bring_to_top() },
@@ -48,10 +50,11 @@ local function send(finish)
     tostring(finish), gesture_mode)))
 end
 
--- Un Tab fuera del submap, o de otro modo, empieza un gesto nuevo. Hyprland no
--- dispara el atajo de soltar Alt si en el medio se soltó un botón del mouse,
--- así que después de elegir con un clic confirm() no corre: el selector sale
--- solo del submap y acá se descarta el gesto que quedó a medias.
+-- A Tab outside the submap, or in another mode, starts a new gesture. Hyprland
+-- does not fire the Alt-release shortcut if a mouse button was released in the
+-- meantime, so after picking with a click confirm() does not run: the switcher
+-- leaves the submap on its own and the half-finished gesture is discarded
+-- here.
 local function step(mode, direction)
   if hl.get_current_submap() ~= overview_submap or mode ~= gesture_mode then
     steps = 0
@@ -66,8 +69,8 @@ end
 
 local hold_timer
 hold_timer = hl.timer(function()
-  -- set_timeout fija solo el próximo disparo; activar el timer vuelve a
-  -- esperar hold_delay_ms, el valor con el que se creó.
+  -- set_timeout only sets the next firing; enabling the timer again waits
+  -- hold_delay_ms, the value it was created with.
   hold_timer:set_timeout(hold_interval_ms)
   step(gesture_mode, gesture_direction)
 end, { timeout = hold_delay_ms, type = "repeat" })
@@ -78,8 +81,9 @@ local function release_tab() hold_timer:set_enabled(false) end
 local function confirm()
   hold_timer:set_enabled(false)
   if hl.get_current_submap() == overview_submap then hl.dispatch(hl.dsp.submap("reset")) end
-  -- Sin gesto (Alt solo, sin Tab) no hay nada que confirmar. Con gesto, steps
-  -- puede volver a 0 (Tab y después Shift + Tab): es la ventana del principio.
+  -- With no gesture (Alt alone, no Tab) there is nothing to confirm. With a
+  -- gesture, steps can return to 0 (Tab, then Shift + Tab): that is the
+  -- starting window.
   if not gesture_id then return end
   send(true)
   steps = 0
@@ -87,16 +91,17 @@ local function confirm()
 end
 
 
--- Ctrl + Super + flecha arriba, como Ctrl + flecha arriba en la Mac: abre la
--- grilla con la barra de escritorios agrandada (o la cierra). Junto a Ctrl +
--- Super + flechas a los costados, que cambian de escritorio.
+-- Ctrl + Super + up arrow, like Ctrl + up arrow on a Mac: opens the grid with
+-- the desktops bar enlarged (or closes it). It pairs with Ctrl + Super + the
+-- side arrows, which switch desktops.
 o.bind("SUPER + CTRL + UP", "Show desktops and windows (Mission Control)", function()
   hl.dispatch(hl.dsp.event(switcher_event .. " mission-control"))
 end)
 
--- Hyprland busca el atajo de una tecla soltada en el submap que estaba activo
--- cuando se apretó: por eso soltar Tab es un atajo universal y no uno del
--- submap. Soltar Tab, aunque Alt ya no esté apretado, deja de recorrer.
+-- Hyprland looks up a released key's shortcut in the submap that was active
+-- when it was pressed: that is why releasing Tab is a universal shortcut and
+-- not a submap one. Releasing Tab stops the cycling even if Alt is no longer
+-- held.
 local release_options = { release = true, ignore_mods = true, non_consuming = true, transparent = true, submap_universal = true }
 
 for _, binding in ipairs(window_cycle_bindings) do
@@ -116,14 +121,14 @@ for _, mode in ipairs(modes) do
   o.bind(mode.keys, "Stop cycling through windows", release_tab, release_options)
 end
 
--- Soltar Alt no puede ser un atajo de soltar común: si Alt se suelta mientras
--- Tab sigue apretado (las dos teclas a la vez), Hyprland ve una tecla de más y
--- el atajo solo coincide a medias, así que nunca se dispara. En cambio, apretar
--- Alt pide a Hyprland que vuelva a llamar a este mismo atajo cuando se suelte
--- esa tecla, sin importar qué otras sigan apretadas: lo hace el dispatcher
--- global, que acá no avisa a ninguna app porque ninguna registró
--- alt_release_shortcut. La segunda llamada de cada tecla es su suelta. Se usa
--- o.bind y no o.rebind: Alt izquierdo mantenido ya tiene el dictado.
+-- Releasing Alt cannot be a plain release shortcut: if Alt is released while
+-- Tab is still held (both keys at once), Hyprland sees an extra key and the
+-- shortcut only half matches, so it never fires. Instead, pressing Alt asks
+-- Hyprland to call this same shortcut again when that key is released,
+-- regardless of which other keys are still held: the global dispatcher does
+-- it, and here it notifies no app because none registered
+-- alt_release_shortcut. Each key's second call is its release. o.bind is used
+-- and not o.rebind: holding left Alt already has dictation.
 local alt_release_shortcut = "omarchy-spaces:alt-release"
 local alt_options = { non_consuming = true, transparent = true, ignore_mods = true, submap_universal = true }
 
@@ -140,20 +145,20 @@ for _, key in ipairs({ "Alt_L", "Alt_R" }) do
   end, alt_options)
 end
 
--- Tres dedos hacia arriba en el touchpad abre la grilla como Mission Control:
--- las ventanas salen de su lugar en pantalla y siguen al dedo hasta su tarjeta.
--- Tres dedos hacia abajo la cierra siguiendo al dedo, como en la Mac.
--- Reemplaza el gesto de Omarchy que abría la consola Quake (sigue en Super + `);
--- tres dedos hacia abajo sigue abriendo el menú de Omarchy cuando la grilla no
--- está abierta. Cada movimiento viaja como evento de Hyprland (custom>>...), que
--- Quickshell ya escucha por su socket: lanzar un `quickshell ipc` por
--- movimiento no llegaría a seguir el dedo.
+-- Three fingers up on the touchpad opens the grid like Mission Control: the
+-- windows leave their place on screen and follow the finger to their card.
+-- Three fingers down closes it, following the finger, like on a Mac.
+-- It replaces Omarchy's gesture that opened the Quake console (still on
+-- Super + `); three fingers down still opens Omarchy's menu when the grid is
+-- not open. Each movement travels as a Hyprland event (custom>>...), which
+-- Quickshell already listens to on its socket: launching a `quickshell ipc`
+-- per movement could not keep up with the finger.
 local swipe_event = "omarchy-spaces-overview"
--- Namespace de la capa del selector (WlrLayershell.namespace en el QML).
+-- Namespace of the switcher's layer (WlrLayershell.namespace in the QML).
 local overview_layer_namespace = "omarchy-spaces-overview"
 local omarchy_menu_shortcut = "omarchy:menu.root"
--- Recorrido, en las unidades del gesto, que lleva la grilla de cerrada a abierta;
--- del orden de los gestos de Hyprland (la consola Quake usa 150, cerrar 200).
+-- Travel, in gesture units, that takes the grid from closed to open; on the
+-- order of Hyprland's gestures (the Quake console uses 150, closing 200).
 local swipe_distance = 200
 
 local function overview_open()
@@ -163,10 +168,10 @@ local function overview_open()
   return false
 end
 
--- Crea las callbacks de un deslizamiento. direction es "up" o "down"; el
--- avance es lo recorrido en esa dirección, de 0 a 1. Hacia arriba la
--- coordenada y del touchpad baja. on_idle_finish corre al soltar cuando el
--- gesto no correspondía al selector (abajo con la grilla cerrada).
+-- Creates the callbacks of a swipe. direction is "up" or "down"; progress is
+-- the distance traveled in that direction, from 0 to 1. Going up, the
+-- touchpad's y coordinate decreases. on_idle_finish runs on release when the
+-- gesture did not belong to the switcher (down with the grid closed).
 local function swipe_action(direction, applies, on_idle_finish)
   local sign = direction == "up" and -1 or 1
   local travel = 0
@@ -197,7 +202,7 @@ local function swipe_action(direction, applies, on_idle_finish)
     end,
     finish = function(event)
       if not active then
-        -- Como el gesto original de Omarchy, que corría al soltar aunque se cancelara.
+        -- Like Omarchy's original gesture, which ran on release even if cancelled.
         if on_idle_finish then on_idle_finish() end
         return
       end

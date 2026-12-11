@@ -1,4 +1,4 @@
-"""Tests del backend con el libinput y el udev reales del sistema."""
+"""Tests for the backend using the system's real libinput and udev."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from libinput_backend import TouchpadPinchSource
 
 
 def connected_touchpads() -> list[str]:
-    """Touchpads según udev, leído de /run/udev (sin libudev)."""
+    """Touchpads according to udev, read from /run/udev (without libudev)."""
     nodes = []
     for name in sorted(os.listdir("/dev/input")):
         if not name.startswith("event"):
@@ -34,26 +34,26 @@ TOUCHPADS = connected_touchpads()
 
 class TouchpadPinchSourceTests(unittest.TestCase):
     def test_creates_and_closes_contexts(self) -> None:
-        source = TouchpadPinchSource(open_device=lambda *_: (_ for _ in ()).throw(PermissionError(errno.EACCES, "denegado")))
+        source = TouchpadPinchSource(open_device=lambda *_: (_ for _ in ()).throw(PermissionError(errno.EACCES, "denied")))
         try:
             self.assertGreaterEqual(source.libinput_fd, 0)
             self.assertGreaterEqual(source.udev_fd, 0)
             self.assertEqual(source.read_pinch_events(), [])
         finally:
             source.close()
-        source.close()  # Cerrar dos veces no falla.
+        source.close()  # Closing twice does not fail.
 
     def test_missing_node_is_not_added(self) -> None:
         source = TouchpadPinchSource()
         try:
             with self.assertLogs("libinput_backend", level="ERROR") as logs:
-                self.assertFalse(source.add_device("/dev/input/event-no-existe"))
-            self.assertIn("event-no-existe", logs.output[0])
+                self.assertFalse(source.add_device("/dev/input/event-does-not-exist"))
+            self.assertIn("event-does-not-exist", logs.output[0])
             self.assertEqual(source.device_nodes, [])
         finally:
             source.close()
 
-    @unittest.skipUnless(TOUCHPADS, "no hay touchpads conectados")
+    @unittest.skipUnless(TOUCHPADS, "no touchpads connected")
     def test_permission_denied_is_reported_with_the_fix(self) -> None:
         def deny(path: str, _flags: int) -> int:
             raise PermissionError(errno.EACCES, "Permission denied", path)
@@ -68,10 +68,10 @@ class TouchpadPinchSourceTests(unittest.TestCase):
         finally:
             source.close()
 
-    @unittest.skipUnless(TOUCHPADS, "no hay touchpads conectados")
+    @unittest.skipUnless(TOUCHPADS, "no touchpads connected")
     def test_unexpected_open_error_returns_an_error_not_stdin(self) -> None:
         def explode(_path: str, _flags: int) -> int:
-            raise RuntimeError("falla inesperada")
+            raise RuntimeError("unexpected failure")
 
         source = TouchpadPinchSource(open_device=explode)
         try:
@@ -82,14 +82,14 @@ class TouchpadPinchSourceTests(unittest.TestCase):
             source.close()
 
     @unittest.skipUnless(TOUCHPADS and all(os.access(node, os.R_OK) for node in TOUCHPADS),
-                         "sin permiso de lectura sobre los touchpads (falta la regla udev)")
+                         "no read permission on the touchpads (udev rule missing)")
     def test_opens_the_real_touchpads(self) -> None:
         source = TouchpadPinchSource()
         try:
             self.assertEqual(sorted(source.scan_touchpads()), TOUCHPADS)
             self.assertEqual(source.device_nodes, TOUCHPADS)
             self.assertEqual(source.open_failures, {})
-            # Sin tocar el touchpad no hay pinch (puede haber otros eventos, que se descartan).
+            # With no touchpad input there is no pinch (other events may appear; they are discarded).
             self.assertEqual([event for event in source.read_pinch_events() if event.stage != "begin"], [])
             source.remove_device(TOUCHPADS[0])
             self.assertNotIn(TOUCHPADS[0], source.device_nodes)

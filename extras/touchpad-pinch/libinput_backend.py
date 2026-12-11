@@ -1,12 +1,12 @@
-"""Lee los gestos de pinch de los touchpads con libinput (vía ctypes).
+"""Reads touchpad pinch gestures with libinput (via ctypes).
 
-Abre solo los touchpads (ID_INPUT_TOUCHPAD de udev) con el backend "path" de
-libinput, y sigue los que se conectan y desconectan con un monitor de udev. No
-toma el dispositivo en exclusiva: Hyprland lo sigue leyendo como siempre, y
-este libinput clasifica cada gesto con el mismo algoritmo.
+Opens only touchpads (udev's ID_INPUT_TOUCHPAD) with libinput's "path" backend,
+and tracks the ones that connect and disconnect through a udev monitor. It does
+not grab the device exclusively: Hyprland keeps reading it as usual, and this
+libinput classifies each gesture with the same algorithm.
 
-Para abrir /dev/input/event* sin root hace falta la regla de udev que instala
-setup.sh (TAG uaccess solo para touchpads).
+Opening /dev/input/event* without root requires the udev rule installed by
+setup.sh (uaccess TAG for touchpads only).
 """
 
 from __future__ import annotations
@@ -45,17 +45,17 @@ class _LibinputInterface(ctypes.Structure):
 
 
 class LibinputUnavailableError(RuntimeError):
-    """No se pudo cargar libinput o libudev, o crear sus contextos."""
+    """libinput or libudev could not be loaded, or their contexts created."""
 
 
 def _load_library(name: str) -> ctypes.CDLL:
     path = ctypes.util.find_library(name)
     if not path:
-        raise LibinputUnavailableError(f"libinput_backend:_load_library failed: no se encontró lib{name}")
+        raise LibinputUnavailableError(f"libinput_backend:_load_library failed: lib{name} not found")
     try:
         return ctypes.CDLL(path, use_errno=True)
     except OSError as error:
-        raise LibinputUnavailableError(f"libinput_backend:_load_library failed: no se pudo cargar {path}") from error
+        raise LibinputUnavailableError(f"libinput_backend:_load_library failed: could not load {path}") from error
 
 
 def _declare(library: ctypes.CDLL, name: str, restype, argtypes: list) -> None:
@@ -125,11 +125,11 @@ def _decode(value: bytes | None) -> str:
 
 
 class TouchpadPinchSource:
-    """Contexto de libinput con todos los touchpads, que entrega sus pinch.
+    """libinput context with all touchpads, which delivers their pinches.
 
-    Uso: llamar a scan_touchpads() una vez, esperar a que libinput_fd o
-    udev_fd tengan datos y llamar a read_pinch_events() o
-    handle_udev_event() según corresponda. close() libera todo.
+    Usage: call scan_touchpads() once, wait for libinput_fd or udev_fd to have
+    data, and call read_pinch_events() or handle_udev_event() accordingly.
+    close() releases everything.
     """
 
     def __init__(self, accel_speed: float = 0.0,
@@ -140,21 +140,21 @@ class TouchpadPinchSource:
         self._libinput_library = _load_library("input")
         _bind_libudev(self._udev_library)
         _bind_libinput(self._libinput_library)
-        # Los callbacks tienen que vivir lo mismo que el contexto.
+        # The callbacks must live as long as the context.
         self._interface = _LibinputInterface(_OpenRestricted(self._open_restricted),
                                              _CloseRestricted(self._close_restricted))
         self._open_failures: dict[str, int] = {}
         self._devices: dict[str, int] = {}
         self._udev = self._udev_library.udev_new()
         if not self._udev:
-            raise LibinputUnavailableError("TouchpadPinchSource:__init__ failed: udev_new devolvió NULL")
+            raise LibinputUnavailableError("TouchpadPinchSource:__init__ failed: udev_new returned NULL")
         self._libinput = self._libinput_library.libinput_path_create_context(ctypes.byref(self._interface), None)
         if not self._libinput:
             self._udev_library.udev_unref(self._udev)
-            raise LibinputUnavailableError("TouchpadPinchSource:__init__ failed: libinput_path_create_context devolvió NULL")
+            raise LibinputUnavailableError("TouchpadPinchSource:__init__ failed: libinput_path_create_context returned NULL")
         self._monitor = self._create_monitor()
 
-    # --- Archivos a esperar ---------------------------------------------------
+    # --- File descriptors to wait on -------------------------------------------
 
     @property
     def libinput_fd(self) -> int:
@@ -166,15 +166,15 @@ class TouchpadPinchSource:
 
     @property
     def device_nodes(self) -> list[str]:
-        """Nodos de los touchpads abiertos ahora."""
+        """Nodes of the touchpads currently open."""
         return sorted(self._devices)
 
     @property
     def open_failures(self) -> dict[str, int]:
-        """Touchpads que no se pudieron abrir, con su errno."""
+        """Touchpads that could not be opened, with their errno."""
         return dict(self._open_failures)
 
-    # --- libinput: abrir y cerrar dispositivos --------------------------------
+    # --- libinput: opening and closing devices ---------------------------------
 
     def _open_restricted(self, path: bytes, flags: int, _user_data) -> int:
         node = _decode(path)
@@ -183,7 +183,7 @@ class TouchpadPinchSource:
         except OSError as error:
             self._open_failures[node] = error.errno or errno.EIO
             return -(error.errno or errno.EIO)
-        except Exception:  # noqa: BLE001 - una excepción acá haría que ctypes devuelva 0 (stdin) a libinput.
+        except Exception:  # noqa: BLE001 - an exception here would make ctypes return 0 (stdin) to libinput.
             LOGGER.exception("TouchpadPinchSource:_open_restricted failed: %s", node)
             self._open_failures[node] = errno.EIO
             return -errno.EIO
@@ -197,12 +197,12 @@ class TouchpadPinchSource:
         except OSError as error:
             LOGGER.warning("TouchpadPinchSource:_close_restricted failed: fd %d: %s", descriptor, error)
 
-    # --- udev: encontrar touchpads ---------------------------------------------
+    # --- udev: finding touchpads -----------------------------------------------
 
     def _create_monitor(self) -> int:
         monitor = self._udev_library.udev_monitor_new_from_netlink(self._udev, b"udev")
         if not monitor:
-            raise LibinputUnavailableError("TouchpadPinchSource:_create_monitor failed: udev_monitor_new_from_netlink devolvió NULL")
+            raise LibinputUnavailableError("TouchpadPinchSource:_create_monitor failed: udev_monitor_new_from_netlink returned NULL")
         self._udev_library.udev_monitor_filter_add_match_subsystem_devtype(monitor, UDEV_SUBSYSTEM_INPUT.encode(), None)
         if self._udev_library.udev_monitor_enable_receiving(monitor) < 0:
             self._udev_library.udev_monitor_unref(monitor)
@@ -210,7 +210,7 @@ class TouchpadPinchSource:
         return monitor
 
     def _touchpad_node(self, device) -> str | None:
-        """Nodo /dev/input/eventN si el dispositivo de udev es un touchpad."""
+        """The /dev/input/eventN node if the udev device is a touchpad."""
         node = _decode(self._udev_library.udev_device_get_devnode(device))
         is_touchpad = _decode(self._udev_library.udev_device_get_property_value(
             device, UDEV_TOUCHPAD_PROPERTY.encode())) == "1"
@@ -219,7 +219,7 @@ class TouchpadPinchSource:
         return None
 
     def scan_touchpads(self) -> list[str]:
-        """Abre los touchpads conectados y devuelve los nodos agregados."""
+        """Opens the connected touchpads and returns the nodes added."""
         enumerate_handle = self._udev_library.udev_enumerate_new(self._udev)
         added: list[str] = []
         try:
@@ -241,7 +241,7 @@ class TouchpadPinchSource:
         return added
 
     def handle_udev_event(self) -> None:
-        """Atiende un aviso de udev: agrega o saca un touchpad."""
+        """Handles a udev notification: adds or removes a touchpad."""
         device = self._udev_library.udev_monitor_receive_device(self._monitor)
         if not device:
             return
@@ -258,15 +258,15 @@ class TouchpadPinchSource:
             self._udev_library.udev_device_unref(device)
 
     def add_device(self, node: str) -> bool:
-        """Agrega un touchpad al contexto. Devuelve si se pudo abrir."""
+        """Adds a touchpad to the context. Returns whether it could be opened."""
         if node in self._devices:
             return True
         device = self._libinput_library.libinput_path_add_device(self._libinput, node.encode())
         if not device:
             reason = os.strerror(self._open_failures.get(node, errno.EIO))
             LOGGER.error(
-                "TouchpadPinchSource:add_device failed: no se pudo abrir %s (%s). Si es permiso, falta la regla "
-                "udev uaccess de los touchpads: correr el paso omarchy_workspace_swipe_pinch de setup.sh",
+                "TouchpadPinchSource:add_device failed: could not open %s (%s). If it is a permission "
+                "problem, the touchpad uaccess udev rule is missing: run the omarchy_workspace_swipe_pinch step of setup.sh",
                 node, reason)
             return False
         self._libinput_library.libinput_device_ref(device)
@@ -275,26 +275,26 @@ class TouchpadPinchSource:
         if self._libinput_library.libinput_device_config_accel_is_available(device):
             status = self._libinput_library.libinput_device_config_accel_set_speed(device, self._accel_speed)
             if status != 0:
-                LOGGER.warning("TouchpadPinchSource:add_device: %s no aceptó la velocidad %.2f (estado %d)",
+                LOGGER.warning("TouchpadPinchSource:add_device: %s did not accept speed %.2f (status %d)",
                                node, self._accel_speed, status)
-        LOGGER.info("Touchpad agregado: %s (%s), velocidad %.2f", node, name, self._accel_speed)
+        LOGGER.info("Touchpad added: %s (%s), speed %.2f", node, name, self._accel_speed)
         return True
 
     def remove_device(self, node: str) -> None:
-        """Saca un touchpad del contexto (se desconectó)."""
+        """Removes a touchpad from the context (it was disconnected)."""
         device = self._devices.pop(node, None)
         if device is None:
             return
         self._libinput_library.libinput_path_remove_device(device)
         self._libinput_library.libinput_device_unref(device)
-        LOGGER.info("Touchpad quitado: %s", node)
+        LOGGER.info("Touchpad removed: %s", node)
 
-    # --- Eventos ---------------------------------------------------------------
+    # --- Events ----------------------------------------------------------------
 
     def read_pinch_events(self) -> list[PinchEvent]:
-        """Lee todo lo pendiente y devuelve solo los eventos de pinch."""
+        """Reads everything pending and returns only the pinch events."""
         if self._libinput_library.libinput_dispatch(self._libinput) < 0:
-            LOGGER.warning("TouchpadPinchSource:read_pinch_events: libinput_dispatch falló")
+            LOGGER.warning("TouchpadPinchSource:read_pinch_events: libinput_dispatch failed")
         events: list[PinchEvent] = []
         while True:
             event = self._libinput_library.libinput_get_event(self._libinput)
@@ -321,7 +321,7 @@ class TouchpadPinchSource:
         )
 
     def close(self) -> None:
-        """Cierra los touchpads y libera libinput y udev."""
+        """Closes the touchpads and releases libinput and udev."""
         for node in list(self._devices):
             self.remove_device(node)
         if self._libinput:

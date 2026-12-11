@@ -1,9 +1,9 @@
--- Verifica el cambio de escritorio estilo Mac (workspace-swipe.lua): qué
--- escritorio elige cada atajo y el gesto, que el cambio real espera a que el
--- QML termine de deslizarse (o al tiempo de respaldo), y que el gesto solo
--- cambia de escritorio si pasó la mitad o fue rápido.
+-- Checks the Mac-style desktop switch (workspace-swipe.lua): which desktop
+-- each shortcut and the gesture picks, that the real switch waits for the QML
+-- to finish sliding (or for the fallback timeout), and that the gesture only
+-- switches desktops if it passed halfway or was fast.
 local gestures, bindings, events, focused, layer_rules = {}, {}, {}, {}, {}
--- timer es el respaldo del cambio (el primero que se crea); timers, todos.
+-- timer is the switch fallback (the first one created); timers holds all of them.
 local timer
 local timers = {}
 local active_workspace = { id = 2, monitor = { name = "HDMI-A-1" } }
@@ -11,7 +11,7 @@ local monitor = { name = "HDMI-A-1" }
 local last_workspace = { id = 1, monitor = { name = "HDMI-A-1" } }
 local workspaces = { { id = 1, monitor = monitor }, { id = 2, monitor = monitor }, { id = 5, monitor = monitor }, { id = -98, monitor = monitor } }
 
--- Doble de hl.timer: guarda el callback para dispararlo a mano.
+-- Stand-in for hl.timer: stores the callback to fire it by hand.
 local function new_timer(callback, options)
   local created = { callback = callback, type = options.type, timeout = options.timeout, enabled = true, restarts = 0 }
   function created:set_enabled(enabled)
@@ -19,7 +19,7 @@ local function new_timer(callback, options)
     self.enabled = enabled
   end
   function created:fire()
-    assert(self.enabled, "Un timer no debe dispararse apagado")
+    assert(self.enabled, "A timer must not fire while disabled")
     self.enabled = false
     self.callback()
   end
@@ -28,7 +28,7 @@ local function new_timer(callback, options)
   return created
 end
 
--- Los escritorios por monitor de Omarchy, con un solo monitor en el bloque 0.
+-- Omarchy's per-monitor desktops, with a single monitor in block 0.
 o = {
   rebind = function(keys, _, callback) bindings[keys] = callback end,
   bind = function(keys, _, dispatcher) bindings[keys] = dispatcher end,
@@ -72,264 +72,265 @@ dofile("hypr/slide.lua")
 local function last_event()
   local fields = {}
   for field in events[#events]:gmatch("%S+") do table.insert(fields, field) end
-  assert(table.remove(fields, 1) == "omarchy-spaces-slide", "Evento con nombre inesperado: " .. events[#events])
+  assert(table.remove(fields, 1) == "omarchy-spaces-slide", "Event with unexpected name: " .. events[#events])
   return fields
 end
 
 local function done(token) _G.omarchy_spaces_slide_done(token) end
 
-assert(timer and timer.type == "oneshot" and not timer.enabled, "El respaldo debe arrancar apagado")
-assert(#layer_rules == 1 and layer_rules[1].no_anim, "La capa no debe tener animación propia")
+assert(timer and timer.type == "oneshot" and not timer.enabled, "The fallback must start disabled")
+assert(#layer_rules == 1 and layer_rules[1].no_anim, "The layer must have no animation of its own")
 
--- Super + 3: desliza del 2 al 3 y cambia de escritorio recién cuando el QML avisa.
+-- Super + 3: slides from 2 to 3 and only switches desktops once the QML reports.
 bindings["SUPER + code:12"]()
 local fields = last_event()
-assert(fields[1] == "animate" and fields[3] == "2" and fields[4] == "3", "Super + 3 debe deslizar del escritorio 2 al 3")
-assert(fields[5] == "#ff81a1c1" and fields[6] == "#aa595959" and fields[7] == "2", "Debe pasar los colores y el ancho del borde")
-assert(#focused == 0 and timer.enabled, "El cambio debe esperar al QML, con el respaldo en marcha")
+assert(fields[1] == "animate" and fields[3] == "2" and fields[4] == "3", "Super + 3 must slide from desktop 2 to 3")
+assert(fields[5] == "#ff81a1c1" and fields[6] == "#aa595959" and fields[7] == "2", "It must pass the border colors and width")
+assert(#focused == 0 and timer.enabled, "The switch must wait for the QML, with the fallback running")
 done(fields[2])
-assert(focused[1] == "slot 3" and not timer.enabled, "Al terminar debe cambiar con el atajo de Omarchy")
+assert(focused[1] == "slot 3" and not timer.enabled, "When done it must switch with Omarchy's shortcut")
 
--- Un aviso viejo o repetido no cambia nada.
+-- An old or repeated notice changes nothing.
 done(fields[2])
-assert(#focused == 1, "Un aviso repetido no debe cambiar de escritorio otra vez")
+assert(#focused == 1, "A repeated notice must not switch desktops again")
 
--- Si el QML no avisa, el respaldo cambia igual.
+-- If the QML does not report, the fallback switches anyway.
 bindings["SUPER + code:10"]()
 timer:fire()
-assert(focused[2] == "slot 1", "Sin aviso del QML, el respaldo debe cambiar de escritorio")
+assert(focused[2] == "slot 1", "Without a QML notice, the fallback must switch desktops")
 
--- Al escritorio actual, cambia en el acto (sin deslizamiento).
+-- To the current desktop, it switches immediately (no slide).
 local event_count = #events
 bindings["SUPER + code:11"]()
-assert(#events == event_count and focused[3] == "slot 2", "Ir al escritorio actual no debe deslizar")
+assert(#events == event_count and focused[3] == "slot 2", "Going to the current desktop must not slide")
 
--- Un atajo nuevo mientras otro se desliza sigue de largo en la misma tira, sin
--- cambiar de escritorio a mitad de camino.
+-- A new shortcut while another is sliding keeps going on the same strip,
+-- without switching desktops midway.
 bindings["SUPER + code:13"]()
 local chain_token = last_event()[2]
 local chain_focused = #focused
 bindings["SUPER + code:14"]()
 fields = last_event()
-assert(fields[1] == "extend" and fields[2] == chain_token and fields[3] == "5", "Debe extender la tira hasta el nuevo destino")
-assert(#focused == chain_focused, "No debe cambiar de escritorio a mitad de camino")
--- Ida y vuelta rápida: cada atajo redirige la misma tira.
+assert(fields[1] == "extend" and fields[2] == chain_token and fields[3] == "5", "It must extend the strip to the new destination")
+assert(#focused == chain_focused, "It must not switch desktops midway")
+-- Quick back and forth: each shortcut redirects the same strip.
 bindings["SUPER + code:13"]()
 fields = last_event()
-assert(fields[1] == "extend" and fields[3] == "4", "Volver atrás debe redirigir la misma tira")
+assert(fields[1] == "extend" and fields[3] == "4", "Going back must redirect the same strip")
 event_count = #events
 bindings["SUPER + code:13"]()
-assert(#events == event_count, "Repetir el mismo destino no debe emitir nada")
+assert(#events == event_count, "Repeating the same destination must emit nothing")
 done(chain_token)
-assert(#focused == chain_focused + 1 and focused[#focused] == "slot 4", "Al terminar debe cambiar una sola vez, al último destino")
+assert(#focused == chain_focused + 1 and focused[#focused] == "slot 4", "When done it must switch only once, to the last destination")
 
--- Super + Tab y Super + Shift + Tab: escritorios abiertos del monitor, con vuelta.
+-- Super + Tab and Super + Shift + Tab: the monitor's open desktops, wrapping around.
 bindings["SUPER + TAB"]()
 fields = last_event()
-assert(fields[4] == "5", "Super + Tab debe ir al siguiente escritorio abierto (2 -> 5)")
+assert(fields[4] == "5", "Super + Tab must go to the next open desktop (2 -> 5)")
 done(fields[2])
-assert(focused[#focused] == "workspace 5", "Super + Tab debe cambiar al escritorio calculado")
+assert(focused[#focused] == "workspace 5", "Super + Tab must switch to the computed desktop")
 active_workspace = { id = 5, monitor = monitor }
 bindings["SUPER + TAB"]()
 fields = last_event()
-assert(fields[4] == "1", "Super + Tab en el último debe volver al primero")
+assert(fields[4] == "1", "Super + Tab on the last one must wrap to the first")
 done(fields[2])
 bindings["SUPER + SHIFT + TAB"]()
 fields = last_event()
-assert(fields[4] == "2", "Super + Shift + Tab debe ir al anterior abierto (5 -> 2)")
+assert(fields[4] == "2", "Super + Shift + Tab must go to the previous open one (5 -> 2)")
 done(fields[2])
 bindings["SUPER + CTRL + TAB"]()
 fields = last_event()
-assert(fields[4] == "1", "Super + Ctrl + Tab debe deslizar al escritorio anterior")
+assert(fields[4] == "1", "Super + Ctrl + Tab must slide to the former desktop")
 done(fields[2])
-assert(focused[#focused] == "workspace previous_per_monitor", "Super + Ctrl + Tab debe cambiar como Omarchy")
+assert(focused[#focused] == "workspace previous_per_monitor", "Super + Ctrl + Tab must switch like Omarchy")
 
--- Ctrl + Super + flechas: escritorio de al lado, sin dar la vuelta.
+-- Ctrl + Super + arrows: adjacent desktop, without wrapping.
 active_workspace = { id = 2, monitor = monitor }
 bindings["SUPER + CTRL + RIGHT"]()
 fields = last_event()
-assert(fields[1] == "animate" and fields[3] == "2" and fields[4] == "3", "Ctrl + Super + derecha debe deslizar al siguiente")
+assert(fields[1] == "animate" and fields[3] == "2" and fields[4] == "3", "Ctrl + Super + right must slide to the next one")
 done(fields[2])
-assert(focused[#focused] == "slot 3", "Ctrl + Super + derecha debe cambiar con el atajo de Omarchy")
+assert(focused[#focused] == "slot 3", "Ctrl + Super + right must switch with Omarchy's shortcut")
 bindings["SUPER + CTRL + LEFT"]()
 fields = last_event()
-assert(fields[4] == "1", "Ctrl + Super + izquierda debe deslizar al anterior")
+assert(fields[4] == "1", "Ctrl + Super + left must slide to the previous one")
 done(fields[2])
 active_workspace = { id = 1, monitor = monitor }
 local edge_events, edge_focused = #events, #focused
 bindings["SUPER + CTRL + LEFT"]()
-assert(#events == edge_events and #focused == edge_focused, "En el primer escritorio, Ctrl + Super + izquierda no debe hacer nada")
+assert(#events == edge_events and #focused == edge_focused, "On the first desktop, Ctrl + Super + left must do nothing")
 active_workspace = { id = 10, monitor = monitor }
 bindings["SUPER + CTRL + RIGHT"]()
-assert(#events == edge_events and #focused == edge_focused, "En el último escritorio, Ctrl + Super + derecha no debe hacer nada")
--- Dos flechas rápidas: la segunda cuenta desde el destino en curso (Hyprland
--- todavía muestra el de partida) y sigue de largo, no se pierde.
+assert(#events == edge_events and #focused == edge_focused, "On the last desktop, Ctrl + Super + right must do nothing")
+-- Two quick arrows: the second counts from the destination in progress
+-- (Hyprland still shows the starting one) and keeps going, it is not lost.
 active_workspace = { id = 2, monitor = monitor }
 bindings["SUPER + CTRL + RIGHT"]()
 local arrow_token = last_event()[2]
 bindings["SUPER + CTRL + RIGHT"]()
 fields = last_event()
-assert(fields[1] == "extend" and fields[3] == "4", "La segunda flecha rápida debe seguir hasta el escritorio 4")
+assert(fields[1] == "extend" and fields[3] == "4", "The second quick arrow must continue to desktop 4")
 bindings["SUPER + CTRL + LEFT"]()
 bindings["SUPER + CTRL + LEFT"]()
 bindings["SUPER + CTRL + LEFT"]()
 fields = last_event()
-assert(fields[1] == "extend" and fields[3] == "1", "Tres flechas a la izquierda deben volver hasta el escritorio 1")
+assert(fields[1] == "extend" and fields[3] == "1", "Three left arrows must go back to desktop 1")
 done(arrow_token)
-assert(focused[#focused] == "slot 1", "Al terminar debe cambiar al último destino")
--- Super + Tab dos veces rápido: 2 -> 5 -> 1 (con vuelta), y cambia a ese.
+assert(focused[#focused] == "slot 1", "When done it must switch to the last destination")
+-- Super + Tab twice quickly: 2 -> 5 -> 1 (wrapping), and it switches to that one.
 bindings["SUPER + TAB"]()
 local tab_token = last_event()[2]
 bindings["SUPER + TAB"]()
 fields = last_event()
-assert(fields[1] == "extend" and fields[3] == "1", "El segundo Super + Tab rápido debe contar desde el destino en curso")
+assert(fields[1] == "extend" and fields[3] == "1", "The second quick Super + Tab must count from the destination in progress")
 done(tab_token)
-assert(focused[#focused] == "workspace 1", "Super + Tab encadenado debe cambiar al último destino")
+assert(focused[#focused] == "workspace 1", "Chained Super + Tab must switch to the last destination")
 
--- Las ventanas de un grupo pasan a Ctrl + Super + Alt + flechas.
+-- Grouped windows move to Ctrl + Super + Alt + arrows.
 assert(bindings["SUPER + CTRL + ALT + LEFT"].group == "prev" and bindings["SUPER + CTRL + ALT + RIGHT"].group == "next",
-  "Moverse entre las ventanas de un grupo debe pasar a Ctrl + Super + Alt + flechas")
+  "Moving between grouped windows must move to Ctrl + Super + Alt + arrows")
 
--- Gesto: se reemplazan los de Omarchy por uno horizontal que sigue al dedo.
+-- Gesture: Omarchy's are replaced by a horizontal one that follows the finger.
 local unset, swipe = {}, nil
 for _, gesture in ipairs(gestures) do
-  assert(gesture.fingers == 3, "Los gestos de escritorio son de tres dedos")
+  assert(gesture.fingers == 3, "The desktop gestures are three-finger")
   if gesture.action == "unset" then unset[gesture.direction] = true else swipe = gesture end
 end
 assert(unset.left and unset.right and swipe.direction == "horizontal" and type(swipe.action) == "table",
-  "Debe reemplazar los gestos de Omarchy por uno horizontal con callbacks")
+  "It must replace Omarchy's gestures with a horizontal one with callbacks")
 
--- Dedos a la izquierda (delta.x negativo): avanza al siguiente, como en la Mac.
+-- Fingers to the left (negative delta.x): advances to the next one, like on a Mac.
 active_workspace = { id = 2, monitor = monitor }
 local before = #focused
 swipe.action.start({ delta = { x = -30, y = 0 }, time_ms = 1000 })
 fields = last_event()
-assert(fields[1] == "update" and math.abs(tonumber(fields[3]) - 0.1) < 1e-6, "Los dedos a la izquierda deben avanzar")
+assert(fields[1] == "update" and math.abs(tonumber(fields[3]) - 0.1) < 1e-6, "Fingers moving left must advance")
 local start_fields = {}
 for field in events[#events - 1]:gmatch("%S+") do table.insert(start_fields, field) end
 assert(start_fields[2] == "start" and start_fields[4] == "2" and start_fields[5] == "1" and start_fields[6] == "3",
-  "El inicio debe informar el actual y sus vecinos (1 y 3)")
+  "The start must report the current desktop and its neighbors (1 and 3)")
 swipe.action.update({ delta = { x = -150, y = 0 }, time_ms = 2000 })
 swipe.action.finish({ cancelled = false })
 fields = last_event()
-assert(fields[1] == "finish" and fields[3] == "3", "Pasada la mitad debe confirmar el siguiente")
+assert(fields[1] == "finish" and fields[3] == "3", "Past halfway it must confirm the next one")
 done(fields[2])
-assert(focused[#focused] == "slot 3" and #focused == before + 1, "Debe cambiar al siguiente al terminar")
+assert(focused[#focused] == "slot 3" and #focused == before + 1, "It must switch to the next one when done")
 
--- Menos de la mitad y lento: vuelve sin cambiar.
+-- Less than halfway and slow: it snaps back without switching.
 before = #focused
 swipe.action.start({ delta = { x = 30, y = 0 }, time_ms = 1000 })
 swipe.action.update({ delta = { x = 30, y = 0 }, time_ms = 2000 })
 swipe.action.finish({ cancelled = false })
 fields = last_event()
-assert(fields[1] == "finish" and fields[3] == "0" and #focused == before and not timer.enabled, "Sin pasar la mitad no debe cambiar")
+assert(fields[1] == "finish" and fields[3] == "0" and #focused == before and not timer.enabled, "Without passing halfway it must not switch")
 
--- Un movimiento corto pero rápido sí cambia, hacia el anterior.
+-- A short but fast movement does switch, to the previous one.
 swipe.action.start({ delta = { x = 10, y = 0 }, time_ms = 1000 })
 swipe.action.update({ delta = { x = 60, y = 0 }, time_ms = 1050 })
 swipe.action.finish({ cancelled = false })
 fields = last_event()
-assert(fields[3] == "1", "Un movimiento rápido debe confirmar el anterior")
+assert(fields[3] == "1", "A fast movement must confirm the previous one")
 done(fields[2])
 
--- Un golpe de dedo que libinput entrega de una vez (todos los paquetes con el
--- mismo tiempo, sin velocidad medible) y apenas se movió: igual cambia.
+-- A finger flick that libinput delivers at once (all packets with the same
+-- timestamp, no measurable speed) and barely moved: it still switches.
 active_workspace = { id = 2, monitor = monitor }
 swipe.action.start({ delta = { x = -24, y = 0 }, time_ms = 5000 })
 swipe.action.update({ delta = { x = 0, y = 0 }, time_ms = 5000 })
 swipe.action.finish({ cancelled = false })
 fields = last_event()
-assert(fields[3] == "3", "Un golpe de dedo corto debe confirmar el siguiente aunque no se mida velocidad")
+assert(fields[3] == "3", "A short finger flick must confirm the next one even if no speed is measured")
 done(fields[2])
 
--- El mismo recorrido, pero lento y sin velocidad al soltar, vuelve.
+-- The same travel, but slow and with no speed on release, snaps back.
 before = #focused
 swipe.action.start({ delta = { x = -24, y = 0 }, time_ms = 6000 })
 swipe.action.update({ delta = { x = 0, y = 0 }, time_ms = 6400 })
 swipe.action.finish({ cancelled = false })
 fields = last_event()
-assert(fields[3] == "0" and #focused == before, "Un recorrido corto y lento no debe cambiar de escritorio")
+assert(fields[3] == "0" and #focused == before, "A short, slow travel must not switch desktops")
 
--- En el primer escritorio no hay anterior: no cambia aunque pase la mitad.
+-- The first desktop has no previous one: it does not switch even past halfway.
 active_workspace = { id = 1, monitor = monitor }
 before = #focused
 swipe.action.start({ delta = { x = 200, y = 0 }, time_ms = 1000 })
 swipe.action.finish({ cancelled = false })
 fields = last_event()
-assert(fields[3] == "0" and #focused == before, "Sin escritorio hacia ese lado no debe cambiar")
+assert(fields[3] == "0" and #focused == before, "With no desktop on that side it must not switch")
 
--- Un gesto cancelado no cambia.
+-- A cancelled gesture does not switch.
 active_workspace = { id = 2, monitor = monitor }
 swipe.action.start({ delta = { x = -250, y = 0 }, time_ms = 1000 })
 swipe.action.finish({ cancelled = true })
 fields = last_event()
-assert(fields[3] == "0" and #focused == before, "Un gesto cancelado no debe cambiar de escritorio")
+assert(fields[3] == "0" and #focused == before, "A cancelled gesture must not switch desktops")
 
--- El deslizamiento vive en el plugin del shell: el Lua solo lanza, al arrancar
--- y al recargar, el ayudante opcional del touchpad, con flock.
-assert(#commands == 0, "No debe lanzar procesos antes de arrancar: " .. table.concat(commands, " | "))
+-- The slide lives in the shell plugin: the Lua only launches, on start and on
+-- reload, the optional touchpad helper, with flock.
+assert(#commands == 0, "It must not launch processes before starting: " .. table.concat(commands, " | "))
 assert(handlers["hyprland.start"] and handlers["config.reloaded"] == handlers["hyprland.start"],
-  "Debe arrancar el ayudante al iniciar Hyprland y al recargar la configuración")
+  "It must start the helper when Hyprland starts and when the config reloads")
 handlers["hyprland.start"]()
 assert(#commands == 1 and commands[1]:find("omarchy-spaces-slide-pinch.lock", 1, true)
   and commands[1]:find("python3 %-I '[^']*/extras/touchpad%-pinch/workspace_swipe_pinch%.py'$"),
-  "Debe lanzar el ayudante del touchpad con flock: " .. table.concat(commands, " | "))
+  "It must launch the touchpad helper with flock: " .. table.concat(commands, " | "))
 
---- Pinch: swipes que libinput confundió, mandados por el servicio ----------
+--- Pinch: swipes that libinput mistook, sent by the service ----------------
 
 local pinch_call = _G.omarchy_spaces_slide_pinch
-assert(type(pinch_call) == "function", "Debe exponer la función global del servicio de pinch")
+assert(type(pinch_call) == "function", "It must expose the pinch service's global function")
 local watchdog = timers[2]
 assert(watchdog and watchdog.type == "oneshot" and watchdog.timeout == 1000 and not watchdog.enabled,
-  "El watchdog del pinch debe ser de 1 s y arrancar apagado")
+  "The pinch watchdog must be 1 s and start disabled")
 
--- Pinch horizontal (los dedos a la derecha, como en la prueba real): vuelve
--- al escritorio anterior.
+-- Horizontal pinch (fingers to the right, as in the real test): goes back to
+-- the previous desktop.
 active_workspace = { id = 3, monitor = monitor }
 before = #focused
 pinch_call("start", 40, 5, 9000, false)
 fields = last_event()
 local start_fields = {}
 for field in events[#events - 1]:gmatch("%S+") do table.insert(start_fields, field) end
-assert(start_fields[2] == "start" and start_fields[4] == "3", "El pinch debe arrancar la tira desde el escritorio actual")
-assert(watchdog.enabled, "El watchdog debe correr mientras dura el pinch")
+assert(start_fields[2] == "start" and start_fields[4] == "3", "The pinch must start the strip from the current desktop")
+assert(watchdog.enabled, "The watchdog must run while the pinch lasts")
 local restarts = watchdog.restarts
 pinch_call("update", 140, 10, 9040, false)
-assert(watchdog.restarts == restarts + 1, "Cada update del pinch debe reiniciar el watchdog")
+assert(watchdog.restarts == restarts + 1, "Each pinch update must restart the watchdog")
 pinch_call("finish", 0, 0, 9060, false)
-assert(not watchdog.enabled, "Al terminar el pinch el watchdog se apaga")
+assert(not watchdog.enabled, "When the pinch ends the watchdog turns off")
 fields = last_event()
-assert(fields[1] == "finish" and fields[3] == "2", "Un pinch horizontal debe cambiar al escritorio anterior")
+assert(fields[1] == "finish" and fields[3] == "2", "A horizontal pinch must switch to the previous desktop")
 done(fields[2])
-assert(#focused == before + 1 and focused[#focused] == "slot 2", "Debe cambiar al escritorio anterior")
+assert(#focused == before + 1 and focused[#focused] == "slot 2", "It must switch to the previous desktop")
 
--- Pinch hacia el otro lado: siguiente.
+-- Pinch toward the other side: next.
 active_workspace = { id = 3, monitor = monitor }
 pinch_call("start", -60, 3, 9500, false)
 pinch_call("update", -200, -6, 9550, false)
 pinch_call("finish", 0, 0, 9570, false)
 fields = last_event()
-assert(fields[3] == "4", "Un pinch con los dedos a la izquierda debe ir al siguiente")
+assert(fields[3] == "4", "A pinch with fingers to the left must go to the next one")
 done(fields[2])
 
--- Un pellizco de verdad (sobre todo vertical) no cambia de escritorio.
+-- A real pinch (mostly vertical) does not switch desktops.
 active_workspace = { id = 3, monitor = monitor }
 before = #focused
 pinch_call("start", 20, 80, 10000, false)
 pinch_call("update", 10, 120, 10040, false)
 pinch_call("finish", 0, 0, 10060, false)
 fields = last_event()
-assert(fields[3] == "0" and #focused == before, "Un pellizco vertical no debe cambiar de escritorio")
+assert(fields[3] == "0" and #focused == before, "A vertical pinch must not switch desktops")
 
--- Un pinch cancelado por libinput no cambia.
+-- A pinch cancelled by libinput does not switch.
 pinch_call("start", 100, 0, 11000, false)
 pinch_call("update", 200, 0, 11040, false)
 pinch_call("finish", 0, 0, 11060, true)
 fields = last_event()
-assert(fields[3] == "0" and #focused == before, "Un pinch cancelado no debe cambiar de escritorio")
+assert(fields[3] == "0" and #focused == before, "A cancelled pinch must not switch desktops")
 
--- Arbitraje: si Hyprland ya sigue el gesto como swipe, el pinch del servicio
--- (el mismo gesto, clasificado distinto) se descarta y no lo toca.
+-- Arbitration: if Hyprland already tracks the gesture as a swipe, the
+-- service's pinch (the same gesture, classified differently) is discarded and
+-- does not touch it.
 active_workspace = { id = 3, monitor = monitor }
 swipe.action.start({ delta = { x = -30, y = 0 }, time_ms = 12000 })
 local swipe_token = last_event()[2]
@@ -337,16 +338,16 @@ local events_before_pinch = #events
 pinch_call("start", 200, 0, 12001, false)
 pinch_call("update", 200, 0, 12010, false)
 pinch_call("finish", 0, 0, 12020, false)
-assert(#events == events_before_pinch, "Con un swipe de Hyprland en curso, el pinch no debe emitir nada")
-assert(not watchdog.enabled, "Un pinch descartado no debe dejar el watchdog andando")
+assert(#events == events_before_pinch, "With a Hyprland swipe in progress, the pinch must emit nothing")
+assert(not watchdog.enabled, "A discarded pinch must not leave the watchdog running")
 swipe.action.update({ delta = { x = -150, y = 0 }, time_ms = 12100 })
 swipe.action.finish({ cancelled = false, time_ms = 12120 })
 fields = last_event()
-assert(fields[1] == "finish" and fields[2] == swipe_token and fields[3] == "4", "El swipe de Hyprland debe terminar normal")
+assert(fields[1] == "finish" and fields[2] == swipe_token and fields[3] == "4", "The Hyprland swipe must finish normally")
 done(fields[2])
 
--- Y al revés: un swipe de Hyprland que llega en medio de un pinch lo reemplaza,
--- y el final tardío del pinch se ignora.
+-- And the other way around: a Hyprland swipe that arrives in the middle of a
+-- pinch replaces it, and the pinch's late finish is ignored.
 active_workspace = { id = 3, monitor = monitor }
 pinch_call("start", 30, 0, 13000, false)
 swipe.action.start({ delta = { x = -30, y = 0 }, time_ms = 13010 })
@@ -354,44 +355,44 @@ local takeover_token = last_event()[2]
 events_before_pinch = #events
 pinch_call("update", 300, 0, 13020, false)
 pinch_call("finish", 0, 0, 13030, false)
-assert(#events == events_before_pinch, "El pinch reemplazado no debe emitir nada más")
+assert(#events == events_before_pinch, "The replaced pinch must emit nothing more")
 swipe.action.update({ delta = { x = -150, y = 0 }, time_ms = 13100 })
 swipe.action.finish({ cancelled = false, time_ms = 13120 })
 fields = last_event()
-assert(fields[2] == takeover_token and fields[3] == "4", "Debe ganar el swipe de Hyprland")
+assert(fields[2] == takeover_token and fields[3] == "4", "The Hyprland swipe must win")
 done(fields[2])
 
--- Si el servicio deja de mandar el pinch a medio camino, el watchdog lo
--- cancela y la capa se va.
+-- If the service stops sending the pinch midway, the watchdog cancels it and
+-- the layer goes away.
 active_workspace = { id = 3, monitor = monitor }
 before = #focused
 pinch_call("start", 200, 0, 14000, false)
 pinch_call("update", 200, 0, 14040, false)
 watchdog:fire()
 fields = last_event()
-assert(fields[1] == "finish" and fields[3] == "0" and #focused == before, "El watchdog debe cancelar el pinch abandonado")
+assert(fields[1] == "finish" and fields[3] == "0" and #focused == before, "The watchdog must cancel the abandoned pinch")
 events_before_pinch = #events
 pinch_call("finish", 0, 0, 14900, false)
-assert(#events == events_before_pinch, "Un finish tardío después del watchdog no debe emitir nada")
+assert(#events == events_before_pinch, "A late finish after the watchdog must emit nothing")
 
--- Fases desconocidas, finales sin inicio y argumentos raros no rompen nada.
+-- Unknown phases, finishes without a start and odd arguments break nothing.
 events_before_pinch = #events
 pinch_call("bogus", 1, 2, 3, false)
 pinch_call("update", 10, 0, 15000, false)
 pinch_call("finish", 0, 0, 15010, false)
-assert(#events == events_before_pinch, "Sin un pinch en curso no debe emitir nada")
-pinch_call("start", "no-es-numero", nil, nil, nil)
+assert(#events == events_before_pinch, "With no pinch in progress it must emit nothing")
+pinch_call("start", "not-a-number", nil, nil, nil)
 pinch_call("finish", 0, 0, nil, false)
 fields = last_event()
-assert(fields[1] == "finish" and fields[3] == "0", "Argumentos inválidos deben tratarse como movimiento nulo")
+assert(fields[1] == "finish" and fields[3] == "0", "Invalid arguments must be treated as zero movement")
 
--- Con la vista de escritorios abierta, el cambio lo dibuja ella: los atajos y el
--- gesto le mandan su propio evento y no la capa de deslizamiento.
+-- With the desktops view open, it draws the switch itself: the shortcuts and
+-- the gesture send it their own event and not the slide layer.
 local function last_overview_event()
   local event_fields = {}
   for field in events[#events]:gmatch("%S+") do table.insert(event_fields, field) end
   assert(table.remove(event_fields, 1) == "omarchy-spaces-overview-switch",
-    "Con la vista abierta debe avisarle a ella: " .. events[#events])
+    "With the view open it must notify the view: " .. events[#events])
   return event_fields
 end
 _G.omarchy_spaces_overview_visible = true
@@ -399,36 +400,36 @@ active_workspace = { id = 2, monitor = monitor }
 before = #focused
 bindings["SUPER + CTRL + RIGHT"]()
 fields = last_overview_event()
-assert(fields[2] == "2" and fields[3] == "3", "Ctrl + Super + derecha debe pedirle a la vista ir del 2 al 3")
-assert(#focused == before, "El cambio debe esperar a que la vista tenga lista la foto")
+assert(fields[2] == "2" and fields[3] == "3", "Ctrl + Super + right must ask the view to go from 2 to 3")
+assert(#focused == before, "The switch must wait for the view to have the snapshot ready")
 done(fields[1])
-assert(focused[#focused] == "slot 3", "Al avisar la vista, debe cambiar al siguiente")
--- Dos flechas rápidas: la segunda termina la primera y cuenta desde su destino.
+assert(focused[#focused] == "slot 3", "When the view reports, it must switch to the next one")
+-- Two quick arrows: the second finishes the first and counts from its destination.
 bindings["SUPER + CTRL + RIGHT"]()
 local first = last_overview_event()
 bindings["SUPER + CTRL + RIGHT"]()
 fields = last_overview_event()
-assert(focused[#focused] == "slot 3" and fields[3] == "4", "La segunda flecha debe contar desde el destino de la primera")
-assert(first[1] ~= fields[1], "Cada cambio lleva su propio token")
+assert(focused[#focused] == "slot 3" and fields[3] == "4", "The second arrow must count from the first one's destination")
+assert(first[1] ~= fields[1], "Each switch carries its own token")
 done(fields[1])
-assert(focused[#focused] == "slot 4", "Debe terminar en el 4")
--- Sin aviso de la vista, el respaldo cambia igual.
+assert(focused[#focused] == "slot 4", "It must end on 4")
+-- Without a notice from the view, the fallback switches anyway.
 active_workspace = { id = 4, monitor = monitor }
 bindings["SUPER + CTRL + LEFT"]()
 timer:fire()
-assert(focused[#focused] == "slot 3", "Sin aviso de la vista, el respaldo debe cambiar")
--- El gesto lateral no dibuja la capa y, al soltar pasada la mitad, le pide el
--- cambio a la vista.
+assert(focused[#focused] == "slot 3", "Without a notice from the view, the fallback must switch")
+-- The sideways gesture does not draw the layer and, on release past halfway,
+-- asks the view for the switch.
 active_workspace = { id = 2, monitor = monitor }
 local events_before = #events
 swipe.action.start({ delta = { x = -30, y = 0 }, time_ms = 50000 })
 swipe.action.update({ delta = { x = -150, y = 0 }, time_ms = 51000 })
-assert(#events == events_before, "Con la vista abierta el gesto no debe dibujar la capa")
+assert(#events == events_before, "With the view open the gesture must not draw the layer")
 swipe.action.finish({ cancelled = false })
 fields = last_overview_event()
-assert(fields[3] == "3", "El gesto debe pedirle a la vista ir al siguiente")
+assert(fields[3] == "3", "The gesture must ask the view to go to the next one")
 done(fields[1])
-assert(focused[#focused] == "slot 3", "El gesto debe cambiar al siguiente")
+assert(focused[#focused] == "slot 3", "The gesture must switch to the next one")
 _G.omarchy_spaces_overview_visible = false
 
-print("Cambio de escritorio estilo Mac verificado: atajos, gesto, pinch, confirmación, respaldo y vista de escritorios.")
+print("Mac-style desktop switch verified: shortcuts, gesture, pinch, confirmation, fallback and desktops view.")

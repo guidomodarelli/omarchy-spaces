@@ -1,7 +1,7 @@
-"""Decide qué gestos de libinput se mandan a workspace-swipe.lua y con qué fase.
+"""Decides which libinput gestures go to workspace-swipe.lua, and with which phase.
 
-No toca libinput ni Hyprland: recibe eventos ya leídos y devuelve las fases a
-mandar, así se prueba sin touchpad.
+It touches neither libinput nor Hyprland: it receives already-read events and
+returns the phases to forward, so it can be tested without a touchpad.
 """
 
 from __future__ import annotations
@@ -18,17 +18,17 @@ GESTURE_END = "end"
 
 @dataclass(frozen=True)
 class PinchEvent:
-    """Un evento de pinch de libinput.
+    """A libinput pinch event.
 
     Attributes:
-        stage: GESTURE_BEGIN, GESTURE_UPDATE o GESTURE_END.
-        finger_count: Dedos del gesto.
-        dx: Movimiento horizontal del centro de los dedos (acelerado, como el
-            delta de swipe que recibe Hyprland).
-        dy: Movimiento vertical del centro de los dedos.
-        time_ms: Tiempo del evento de libinput, en milisegundos.
-        cancelled: En GESTURE_END, si libinput canceló el gesto.
-        scale: Distancia entre los dedos relativa al inicio (1 = sin cambio).
+        stage: GESTURE_BEGIN, GESTURE_UPDATE or GESTURE_END.
+        finger_count: Fingers in the gesture.
+        dx: Horizontal movement of the fingers' center (accelerated, like the
+            swipe delta Hyprland receives).
+        dy: Vertical movement of the fingers' center.
+        time_ms: libinput event time, in milliseconds.
+        cancelled: On GESTURE_END, whether libinput cancelled the gesture.
+        scale: Distance between the fingers relative to the start (1 = no change).
     """
 
     stage: str
@@ -42,7 +42,7 @@ class PinchEvent:
 
 @dataclass(frozen=True)
 class ForwardedPhase:
-    """Una fase para LUA_PINCH_FUNCTION de workspace-swipe.lua."""
+    """A phase for LUA_PINCH_FUNCTION in workspace-swipe.lua."""
 
     phase: str
     dx: float
@@ -52,12 +52,13 @@ class ForwardedPhase:
 
 
 class PinchSwipeForwarder:
-    """Convierte los pinch de tres dedos en fases start, update y finish.
+    """Converts three-finger pinches into start, update and finish phases.
 
-    El start sale con el primer movimiento (no con el begin de libinput, que
-    no trae delta) y el finish solo si hubo start. Los pinch con otra cantidad
-    de dedos se ignoran enteros. Si la escala se aleja de 1 más que
-    scale_limit, es un pellizco de verdad: se cancela y se ignora el resto.
+    The start is emitted with the first movement (not with libinput's begin,
+    which carries no delta) and the finish only if a start was emitted. Pinches
+    with any other finger count are ignored entirely. If the scale strays from
+    1 by more than scale_limit, it is a real pinch: it is cancelled and the
+    rest is ignored.
     """
 
     def __init__(self, finger_count: int = SWIPE_FINGER_COUNT, scale_limit: float = PINCH_SCALE_LIMIT) -> None:
@@ -68,11 +69,11 @@ class PinchSwipeForwarder:
 
     @property
     def tracking(self) -> bool:
-        """Si hay un pinch de tres dedos en curso."""
+        """Whether a three-finger pinch is in progress."""
         return self._tracking
 
     def handle(self, event: PinchEvent) -> list[ForwardedPhase]:
-        """Procesa un evento y devuelve las fases a mandar (puede no haber)."""
+        """Processes an event and returns the phases to forward (possibly none)."""
         if event.stage == GESTURE_BEGIN:
             phases = self._abandon(event.time_ms)
             self._tracking = event.finger_count == self._finger_count
@@ -99,18 +100,18 @@ class PinchSwipeForwarder:
         return []
 
     def _abandon(self, time_ms: int) -> list[ForwardedPhase]:
-        """Cierra como cancelado un pinch que quedó sin end (no debería pasar)."""
+        """Closes as cancelled a pinch left without an end (should not happen)."""
         if not (self._tracking and self._started):
             return []
         return [ForwardedPhase(PHASE_FINISH, 0.0, 0.0, time_ms, cancelled=True)]
 
 
 def coalesce_updates(phases: Iterable[ForwardedPhase]) -> list[ForwardedPhase]:
-    """Junta updates seguidos en uno solo, sumando el movimiento.
+    """Merges consecutive updates into one, summing the movement.
 
-    Si el servicio se atrasa (varios eventos esperando), Hyprland recibe un
-    pedido por tanda en lugar de uno por evento, sin perder recorrido. El
-    tiempo es el del último update, para que la velocidad salga bien.
+    If the service falls behind (several events waiting), Hyprland receives one
+    request per batch instead of one per event, without losing travel. The time
+    is that of the last update, so the velocity comes out right.
     """
     merged: list[ForwardedPhase] = []
     for phase in phases:
