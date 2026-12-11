@@ -9,7 +9,19 @@ local timers = {}
 local active_workspace = { id = 2, monitor = { name = "HDMI-A-1" } }
 local monitor = { name = "HDMI-A-1" }
 local last_workspace = { id = 1, monitor = { name = "HDMI-A-1" } }
-local workspaces = { { id = 1, monitor = monitor }, { id = 2, monitor = monitor }, { id = 5, monitor = monitor }, { id = -98, monitor = monitor } }
+local workspaces
+-- Sets which desktops exist (plus a special one, which never counts).
+local function set_desktops(ids)
+  workspaces = { { id = -98, monitor = monitor } }
+  for _, id in ipairs(ids) do table.insert(workspaces, { id = id, monitor = monitor }) end
+end
+local function desktops_up_to(last)
+  local ids = {}
+  for id = 1, last do table.insert(ids, id) end
+  return ids
+end
+set_desktops(desktops_up_to(5))
+local moved = {}
 
 -- Stand-in for hl.timer: stores the callback to fire it by hand.
 local function new_timer(callback, options)
@@ -36,6 +48,9 @@ o = {
     slots = 10,
     workspace_id = function(_, slot) return slot end,
     focus = function(slot) return function() table.insert(focused, "slot " .. slot) end end,
+    move_window = function(slot, follow)
+      return function() table.insert(moved, "slot " .. slot .. (follow == false and " silently" or "")) end
+    end,
   },
 }
 local handlers, commands = {}, {}
@@ -124,6 +139,7 @@ done(chain_token)
 assert(#focused == chain_focused + 1 and focused[#focused] == "slot 4", "When done it must switch only once, to the last destination")
 
 -- Super + Tab and Super + Shift + Tab: the monitor's open desktops, wrapping around.
+set_desktops({ 1, 2, 5 })
 bindings["SUPER + TAB"]()
 fields = last_event()
 assert(fields[4] == "5", "Super + Tab must go to the next open desktop (2 -> 5)")
@@ -144,7 +160,38 @@ assert(fields[4] == "1", "Super + Ctrl + Tab must slide to the former desktop")
 done(fields[2])
 assert(focused[#focused] == "workspace previous_per_monitor", "Super + Ctrl + Tab must switch like Omarchy")
 
+-- Super + number toward a number with no desktop does nothing: it would
+-- create it, and like on a Mac only existing desktops are reached.
+active_workspace = { id = 2, monitor = monitor }
+local missing_events, missing_focused = #events, #focused
+bindings["SUPER + code:12"]()
+bindings["SUPER + code:19"]()
+assert(#events == missing_events and #focused == missing_focused, "Super + 3 and Super + 0 must do nothing without desktops 3 and 10")
+-- Nor does moving a window there, which would also create it.
+bindings["SUPER + SHIFT + code:12"]()
+bindings["SUPER + SHIFT + ALT + code:12"]()
+assert(#moved == 0, "Moving a window to a desktop that does not exist must do nothing")
+bindings["SUPER + SHIFT + code:14"]()
+bindings["SUPER + SHIFT + ALT + code:10"]()
+assert(moved[1] == "slot 5" and moved[2] == "slot 1 silently", "Moving a window to an existing desktop works as in Omarchy")
+-- Ctrl + Super + arrows skip the gap to the next existing desktop.
+bindings["SUPER + CTRL + RIGHT"]()
+fields = last_event()
+assert(fields[1] == "animate" and fields[4] == "5", "Ctrl + Super + right must skip the missing 3 and 4 and go to 5")
+done(fields[2])
+assert(focused[#focused] == "slot 5", "It must switch to desktop 5")
+active_workspace = { id = 5, monitor = monitor }
+missing_events, missing_focused = #events, #focused
+bindings["SUPER + CTRL + RIGHT"]()
+assert(#events == missing_events and #focused == missing_focused, "After the last existing desktop, Ctrl + Super + right must do nothing")
+-- Super + Ctrl + Tab does not bring back a former desktop that is gone.
+last_workspace = { id = 4, monitor = monitor }
+bindings["SUPER + CTRL + TAB"]()
+assert(#events == missing_events and #focused == missing_focused, "Super + Ctrl + Tab must do nothing if the former desktop is gone")
+last_workspace = { id = 1, monitor = monitor }
+
 -- Ctrl + Super + arrows: adjacent desktop, without wrapping.
+set_desktops(desktops_up_to(16))
 active_workspace = { id = 2, monitor = monitor }
 bindings["SUPER + CTRL + RIGHT"]()
 fields = last_event()
@@ -186,6 +233,7 @@ assert(fields[1] == "extend" and fields[3] == "1", "Three left arrows must go ba
 done(arrow_token)
 assert(focused[#focused] == "slot 1", "When done it must switch to the last destination")
 -- Super + Tab twice quickly: 2 -> 5 -> 1 (wrapping), and it switches to that one.
+set_desktops({ 1, 2, 5 })
 bindings["SUPER + TAB"]()
 local tab_token = last_event()[2]
 bindings["SUPER + TAB"]()
@@ -208,6 +256,7 @@ assert(unset.left and unset.right and swipe.direction == "horizontal" and type(s
   "It must replace Omarchy's gestures with a horizontal one with callbacks")
 
 -- Fingers to the left (negative delta.x): advances to the next one, like on a Mac.
+set_desktops(desktops_up_to(16))
 active_workspace = { id = 2, monitor = monitor }
 local before = #focused
 swipe.action.start({ delta = { x = -30, y = 0 }, time_ms = 1000 })
@@ -265,6 +314,25 @@ swipe.action.start({ delta = { x = 200, y = 0 }, time_ms = 1000 })
 swipe.action.finish({ cancelled = false })
 fields = last_event()
 assert(fields[3] == "0" and #focused == before, "With no desktop on that side it must not switch")
+
+-- The swipe skips a gap too, and past the last existing desktop there is none:
+-- with 1, 2 and 5, from 2 the next one is 5, and from 5 there is no next.
+set_desktops({ 1, 2, 5 })
+active_workspace = { id = 2, monitor = monitor }
+swipe.action.start({ delta = { x = -30, y = 0 }, time_ms = 3000 })
+swipe.action.update({ delta = { x = -150, y = 0 }, time_ms = 4000 })
+swipe.action.finish({ cancelled = false })
+fields = last_event()
+assert(fields[3] == "5", "Swiping must skip the missing 3 and 4 and confirm desktop 5")
+done(fields[2])
+assert(focused[#focused] == "slot 5", "It must switch to desktop 5")
+active_workspace = { id = 5, monitor = monitor }
+before = #focused
+swipe.action.start({ delta = { x = -250, y = 0 }, time_ms = 7000 })
+swipe.action.finish({ cancelled = false })
+fields = last_event()
+assert(fields[3] == "0" and #focused == before, "Past the last existing desktop a swipe must not create a new one")
+set_desktops(desktops_up_to(16))
 
 -- A cancelled gesture does not switch.
 active_workspace = { id = 2, monitor = monitor }
