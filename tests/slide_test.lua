@@ -159,9 +159,17 @@ active_workspace = { id = 1, monitor = monitor }
 local edge_events, edge_focused = #events, #focused
 bindings["SUPER + CTRL + LEFT"]()
 assert(#events == edge_events and #focused == edge_focused, "On the first desktop, Ctrl + Super + left must do nothing")
-active_workspace = { id = 10, monitor = monitor }
+active_workspace = { id = 16, monitor = monitor }
 bindings["SUPER + CTRL + RIGHT"]()
 assert(#events == edge_events and #focused == edge_focused, "On the last desktop, Ctrl + Super + right must do nothing")
+-- With a single monitor there are up to 16 desktops: the tenth is not the last.
+active_workspace = { id = 10, monitor = monitor }
+bindings["SUPER + CTRL + RIGHT"]()
+fields = last_event()
+assert(fields[1] == "animate" and fields[4] == "11", "With a single monitor, Ctrl + Super + right must go from the tenth to the eleventh")
+done(fields[2])
+assert(focused[#focused] == "slot 11", "The eleventh desktop is switched to with Omarchy's shortcut")
+edge_events, edge_focused = #events, #focused
 -- Two quick arrows: the second counts from the destination in progress
 -- (Hyprland still shows the starting one) and keeps going, it is not lost.
 active_workspace = { id = 2, monitor = monitor }
@@ -431,5 +439,29 @@ assert(fields[3] == "3", "The gesture must ask the view to go to the next one")
 done(fields[1])
 assert(focused[#focused] == "slot 3", "The gesture must switch to the next one")
 _G.omarchy_spaces_overview_visible = false
+
+-- Early switch: once the layer has captured the screen it asks Lua to switch
+-- under the strip, so the bar follows each destination while it slides. Each
+-- destination switches once, and the end of the slide does not switch again.
+active_workspace = { id = 1, monitor = monitor }
+bindings["SUPER + CTRL + RIGHT"]()
+fields = last_event()
+local early_token = fields[2]
+local early_focused = #focused
+_G.omarchy_spaces_slide_commit(early_token, 2)
+assert(#focused == early_focused + 1 and focused[#focused] == "slot 2", "The early request must switch to the destination right away")
+_G.omarchy_spaces_slide_commit(early_token, 2)
+assert(#focused == early_focused + 1, "A repeated early request must not switch again")
+_G.omarchy_spaces_slide_commit(early_token, 5)
+assert(#focused == early_focused + 1, "An early request for another desktop than the destination must be ignored")
+active_workspace = { id = 2, monitor = monitor }
+bindings["SUPER + CTRL + RIGHT"]()
+assert(last_event()[1] == "extend", "A chained arrow must extend the strip")
+_G.omarchy_spaces_slide_commit(early_token, 3)
+assert(#focused == early_focused + 2 and focused[#focused] == "slot 3", "Each chained destination switches early too")
+done(early_token)
+assert(#focused == early_focused + 2, "The end of the slide must not switch again to a destination already shown")
+_G.omarchy_spaces_slide_commit(early_token, 3)
+assert(#focused == early_focused + 2, "An early request after the end must be ignored")
 
 print("Mac-style desktop switch verified: shortcuts, gesture, pinch, confirmation, fallback and desktops view.")

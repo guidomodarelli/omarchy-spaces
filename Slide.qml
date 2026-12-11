@@ -21,6 +21,11 @@ Item {
   // Must match swipe_event and workspace_swipe_done_function in the Lua.
   readonly property string eventName: "omarchy-spaces-slide"
   readonly property string doneFunction: "omarchy_spaces_slide_done"
+  // Asks Lua to switch desktops right away, under the strip, once the screen is
+  // captured: the bar then shows each destination while the strip slides.
+  readonly property string commitFunction: "omarchy_spaces_slide_commit"
+  // Destination already requested, so each one is asked for once.
+  property int earlyCommittedId: 0
 
   property bool active: false
   property int token: 0
@@ -75,6 +80,18 @@ Item {
   // Bar area (reserved at the top of the monitor), which does not slide.
   readonly property int topInset: targetMonitor?.lastIpcObject?.reserved?.[1] ?? 0
   readonly property bool captureReady: currentCapture.hasContent
+  onCaptureReadyChanged: requestEarlySwitch()
+
+  /**
+   * Switches Hyprland to the confirmed destination before the strip arrives.
+   * Only once the screen is captured (the strip covers the real desktop) and
+   * the finger is up, since until then there is no destination.
+   */
+  function requestEarlySwitch() {
+    if (!active || !captureReady || following || !committedId || committedId === earlyCommittedId) return
+    earlyCommittedId = committedId
+    Hyprland.dispatch("function() " + commitFunction + "(" + token + ", " + committedId + ") end")
+  }
 
   // Current Omarchy desktop wallpaper, the same one the window picker uses.
   // Animated wallpapers (video) fall back to a flat color.
@@ -188,6 +205,7 @@ Item {
     active = false
     following = false
     committedId = 0
+    earlyCommittedId = 0
   }
 
   // With no desktop on that side, the strip barely moves.
@@ -253,6 +271,7 @@ Item {
     targetIndex = index
     hideTimer.stop()
     moveTo(index)
+    requestEarlySwitch()
   }
 
   // Ends the slide: with a destination, asks Lua to switch desktops and waits
@@ -289,6 +308,7 @@ Item {
   function handleEvent(phase, fields) {
     if (phase === "start") {
       if (!continueStrip(fields)) begin(fields)
+      earlyCommittedId = 0
       following = true
       return
     }
@@ -303,6 +323,7 @@ Item {
       committedId = to
       targetIndex = forward ? 1 : -1
       moveTo(targetIndex)
+      requestEarlySwitch()
       return
     }
     if (phase === "extend") {
@@ -323,6 +344,7 @@ Item {
         targetIndex = originIndex
       }
       moveTo(targetIndex)
+      requestEarlySwitch()
     }
   }
 

@@ -44,6 +44,10 @@ local overview_visible_global = "omarchy_spaces_overview_visible"
 local swipe_layer_namespace = "omarchy-spaces-slide"
 -- Global function the QML calls when it finishes sliding.
 local workspace_swipe_done_function = "omarchy_spaces_slide_done"
+-- Global function the QML calls once it has captured the screen and the strip
+-- covers it: Hyprland switches to the destination right away, under the strip,
+-- so the bar shows each destination while it slides instead of at the end.
+local workspace_swipe_commit_function = "omarchy_spaces_slide_commit"
 -- Global function the pinch service (workspace_swipe_pinch.py) calls:
 -- (phase, dx, dy, time_ms, cancelled), with phase start, update or finish.
 local workspace_swipe_pinch_function = "omarchy_spaces_slide_pinch"
@@ -51,6 +55,9 @@ local workspace_swipe_pinch_function = "omarchy_spaces_slide_pinch"
 -- cancelled after this time, so the layer does not keep covering the screen.
 local pinch_idle_timeout_ms = 1000
 local slots = (o.workspaces and o.workspaces.slots) or 10
+local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$") or "."
+-- Which ids belong to each monitor (up to 16 desktops with a single monitor).
+local range = dofile(directory .. "/range.lua")
 -- Finger travel, in gesture units, that equals one whole desktop; Hyprland's
 -- default (gestures:workspace_swipe_distance).
 local swipe_distance = 300
@@ -72,11 +79,18 @@ local serial = 0
 -- Desktop switch waiting for the QML to finish sliding.
 local pending
 
+-- Runs a switch's commit unless Hyprland already switched to its destination
+-- early (workspace_swipe_commit_function).
+local function finish_switch(switch)
+  if switch.target and switch.committed == switch.target then return end
+  switch.commit()
+end
+
 local fallback_timer = hl.timer(function()
   if not pending then return end
-  local commit = pending.commit
+  local switch = pending
   pending = nil
-  commit()
+  finish_switch(switch)
 end, { timeout = fallback_ms, type = "oneshot" })
 fallback_timer:set_enabled(false)
 
@@ -97,17 +111,25 @@ end
 local function flush_pending()
   if not pending then return end
   fallback_timer:set_enabled(false)
-  local commit = pending.commit
+  local switch = pending
   pending = nil
-  commit()
+  finish_switch(switch)
 end
 
 _G[workspace_swipe_done_function] = function(token)
   if not pending or pending.token ~= tonumber(token) then return end
   fallback_timer:set_enabled(false)
-  local commit = pending.commit
+  local switch = pending
   pending = nil
-  commit()
+  finish_switch(switch)
+end
+
+_G[workspace_swipe_commit_function] = function(token, target)
+  target = tonumber(target)
+  if not pending or pending.token ~= tonumber(token) or not pending.target or pending.target ~= target then return end
+  if pending.committed == target then return end
+  pending.committed = target
+  pending.commit()
 end
 
 -- First color of a Hyprland border (0xAARRGGBB) as a QML color (#AARRGGBB).
@@ -127,11 +149,13 @@ end
 
 local function regular(workspace) return workspace and workspace.id and workspace.id > 0 end
 
-local function slot_of(id) return (id - 1) % slots + 1 end
+-- Position of a desktop within its monitor's range (1 = first).
+local function slot_of(id) return id - range.first_of(id) + 1 end
 
--- Desktop at position slot on the active monitor, like Super + number.
+-- Desktop at position slot on the active monitor, like Super + number. The
+-- number keys reach the first ten; the arrows and swipes, all of them.
 local function slot_workspace(monitor, slot)
-  if not monitor or slot < 1 or slot > slots then return nil end
+  if not monitor or slot < 1 or slot > range.capacity() then return nil end
   return o.workspaces.workspace_id(monitor, slot)
 end
 
@@ -341,7 +365,10 @@ local function swipe_finish(event, source)
     if commit then overview_transition(target, o.workspaces.focus(target_slot)) end
     return
   end
-  if commit then wait_for_done(swipe.token, o.workspaces.focus(target_slot)) end
+  if commit then
+    wait_for_done(swipe.token, o.workspaces.focus(target_slot))
+    pending.target = target
+  end
   emit("finish", swipe.token, commit and target or 0)
 end
 

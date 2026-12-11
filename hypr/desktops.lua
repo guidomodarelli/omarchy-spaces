@@ -18,7 +18,9 @@
 --
 -- The QML calls the global functions below with Hyprland.dispatch.
 
-local slots = (o.workspaces and o.workspaces.slots) or 10
+local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$") or "."
+-- Which ids belong to each monitor (up to 16 desktops with a single monitor).
+local range = dofile(directory .. "/range.lua")
 -- Global functions the QML calls.
 local add_function = "omarchy_spaces_desktop_add"
 local remove_function = "omarchy_spaces_desktop_remove"
@@ -46,7 +48,8 @@ local shift_down_when_gone
 
 local function regular(workspace) return workspace and workspace.id and workspace.id > 0 end
 
-local function block_of(id) return (id - 1) // slots end
+-- A monitor's desktops are identified by the first id of their range.
+local function block_of(id) return range.first_of(id) end
 
 local function log_error(message) print("workspace-desktops: " .. message) end
 
@@ -155,8 +158,7 @@ end
 local function monitor_block(monitor)
   local workspace = monitor and monitor.active_workspace
   if regular(workspace) then return block_of(workspace.id) end
-  local active = hl.get_active_workspace()
-  return regular(active) and block_of(active.id) or 0
+  return range.first_of_monitor(monitor)
 end
 
 --- Adds an empty desktop after the monitor's last one (the active monitor if
@@ -165,8 +167,8 @@ local function add_desktop(monitor_name)
   local monitor = monitor_named(monitor_name)
   local block = monitor_block(monitor)
   local ids = block_ids(block)
-  local first, last = block * slots + 1, block * slots + slots
-  local id = (ids[#ids] or block * slots) + 1
+  local first, last = block, block + range.capacity() - 1
+  local id = (ids[#ids] or first - 1) + 1
   if id > last then
     -- No room at the end: use the block's first gap.
     id = nil
