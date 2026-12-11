@@ -9,6 +9,10 @@
 -- - Super + number, Super + Tab, Super + Shift + Tab, Super + Ctrl + Tab and
 --   Ctrl + Super + arrows (like on Windows): the same slide to the
 --   destination desktop.
+-- - Like on a Mac, only desktops that already exist can be reached: a
+--   shortcut, an arrow or a swipe toward a number with no desktop does
+--   nothing, and moving a window to one does not create it. New desktops are
+--   added from Mission Control (desktops.lua).
 --
 -- - libinput mistakes some three-finger swipes for a pinch, and those never
 --   reach Hyprland's horizontal gesture. The workspace-swipe-pinch/ service
@@ -152,11 +156,36 @@ local function regular(workspace) return workspace and workspace.id and workspac
 -- Position of a desktop within its monitor's range (1 = first).
 local function slot_of(id) return id - range.first_of(id) + 1 end
 
--- Desktop at position slot on the active monitor, like Super + number. The
--- number keys reach the first ten; the arrows and swipes, all of them.
+-- Whether a desktop exists. Hyprland creates a desktop as soon as something
+-- focuses it or moves a window to it, so every shortcut checks first.
+local function exists(id)
+  if not id then return false end
+  for _, workspace in ipairs(hl.get_workspaces() or {}) do
+    if regular(workspace) and workspace.id == id then return true end
+  end
+  return false
+end
+
+-- Desktop at position slot on the active monitor, like Super + number, if it
+-- exists. The number keys reach the first ten; the arrows and swipes, all of
+-- them.
 local function slot_workspace(monitor, slot)
   if not monitor or slot < 1 or slot > range.capacity() then return nil end
-  return o.workspaces.workspace_id(monitor, slot)
+  local id = o.workspaces.workspace_id(monitor, slot)
+  return exists(id) and id or nil
+end
+
+-- Nearest existing desktop after (step 1) or before (step -1) id, within its
+-- monitor's range and without wrapping, so a gap left by Hyprland (which
+-- deletes an empty desktop when it stops being shown) is skipped.
+local function existing_neighbor(id, step)
+  local first, last = range.bounds(id)
+  local candidate = id + step
+  while candidate >= first and candidate <= last do
+    if exists(candidate) then return candidate end
+    candidate = candidate + step
+  end
+  return nil
 end
 
 local function focus_workspace(id)
@@ -246,9 +275,20 @@ local function monitor_neighbor(step)
 end
 
 for slot = 1, slots do
-  -- The same keys as Omarchy (by keycode, for any keyboard layout).
-  o.rebind("SUPER + code:" .. (slot + 9), "Switch to workspace " .. slot, function()
-    transition(slot_workspace(hl.get_active_monitor(), slot), o.workspaces.focus(slot))
+  -- The same keys as Omarchy (by keycode, for any keyboard layout). With no
+  -- desktop at that number, nothing happens.
+  local key = "code:" .. (slot + 9)
+  o.rebind("SUPER + " .. key, "Switch to workspace " .. slot, function()
+    local target = slot_workspace(hl.get_active_monitor(), slot)
+    if target then transition(target, o.workspaces.focus(slot)) end
+  end)
+  -- Moving a window to a number with no desktop would create it: also nothing.
+  local move, move_silently = o.workspaces.move_window(slot), o.workspaces.move_window(slot, false)
+  o.rebind("SUPER + SHIFT + " .. key, "Move window to workspace " .. slot, function()
+    if slot_workspace(hl.get_active_monitor(), slot) then move() end
+  end)
+  o.rebind("SUPER + SHIFT + ALT + " .. key, "Move window silently to workspace " .. slot, function()
+    if slot_workspace(hl.get_active_monitor(), slot) then move_silently() end
   end)
 end
 
@@ -266,21 +306,22 @@ o.rebind("SUPER + CTRL + TAB", "Former workspace", function()
   local monitor = hl.get_active_monitor()
   local last = hl.get_last_workspace and hl.get_last_workspace()
   local same_monitor = regular(last) and monitor and last.monitor and last.monitor.name == monitor.name
-  transition(same_monitor and last.id or nil, function()
+  -- The former desktop may be gone (Hyprland deletes an empty one): going
+  -- back would create it again.
+  if not (same_monitor and exists(last.id)) then return end
+  transition(last.id, function()
     hl.dispatch(hl.dsp.focus({ workspace = "previous_per_monitor" }))
   end)
 end)
 
--- Ctrl + Super + arrows, like on Windows: the adjacent desktop on the same
--- monitor, without wrapping (on the first or last it does nothing, just like
--- the gesture).
+-- Ctrl + Super + arrows, like on Windows: the adjacent existing desktop on
+-- the same monitor, without wrapping (on the first or last it does nothing,
+-- just like the gesture).
 local function adjacent_slot_transition(step)
-  local monitor = hl.get_active_monitor()
   local workspace = origin_workspace()
   if not regular(workspace) then return end
-  local slot = slot_of(workspace.id) + step
-  local target = slot_workspace(monitor, slot)
-  if target then transition(target, o.workspaces.focus(slot)) end
+  local target = existing_neighbor(workspace.id, step)
+  if target then transition(target, o.workspaces.focus(slot_of(target))) end
 end
 
 o.rebind("SUPER + CTRL + LEFT", "Previous desktop", function() adjacent_slot_transition(-1) end)
@@ -329,10 +370,10 @@ local function swipe_start(event, source)
   swipe.velocity = 0
   swipe.time = event and event.time_ms
   swipe.start_time = swipe.time
-  swipe.previous_slot = slot - 1
-  swipe.next_slot = slot + 1
-  swipe.previous = slot_workspace(monitor, slot - 1) or 0
-  swipe.next = slot_workspace(monitor, slot + 1) or 0
+  swipe.previous = existing_neighbor(workspace.id, -1) or 0
+  swipe.next = existing_neighbor(workspace.id, 1) or 0
+  swipe.previous_slot = swipe.previous ~= 0 and slot_of(swipe.previous) or slot - 1
+  swipe.next_slot = swipe.next ~= 0 and slot_of(swipe.next) or slot + 1
   add_swipe_delta(event)
   if swipe.overview then return end
   emit("start", swipe.token, workspace.id, swipe.previous, swipe.next, border_fields())
