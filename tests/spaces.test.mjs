@@ -174,7 +174,7 @@ test("La vista sigue el escritorio de cada ventana al renumerar escritorios", ()
   assert.deepEqual(spaces.windowsForWorkspace(windows, 3), [])
 })
 
-test("el subrayado sigue al escritorio activo sin reemplazar su número", () => {
+test("el fondo sigue al escritorio activo sin reemplazar su número", () => {
   for (const [slot, label] of [[2, "2"], [10, "0"], [16, "16"]]) {
     assert.deepEqual(plain(spaces.barIndicator(slot, slot, slot)), { label, current: true })
     assert.deepEqual(plain(spaces.barIndicator(slot, slot, 1)), { label, current: false })
