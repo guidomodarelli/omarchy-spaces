@@ -15,6 +15,108 @@ macOS-style desktops for [Omarchy](https://omarchy.org/), as an Omarchy shell pl
 
 It assumes Omarchy's per-monitor workspaces and Hyprland's Lua configuration. Omarchy gives every monitor ten workspace numbers (1-10, 11-20, ...); with a single monitor Spaces lets it use the next six too, so it can have 16 desktops. With several monitors each keeps ten, since the next numbers belong to the next monitor; plugging one in later moves desktops 11-16 onto it.
 
+## Demo
+
+One video per case (the author's own desktops are blurred).
+
+<details>
+<summary>Keyboard switch: Ctrl + Super + Left/Right, Super + number, Super + Tab and Super + Shift + Tab</summary>
+
+https://github.com/user-attachments/assets/c3d5fbf7-0674-4e9d-bbb4-da89a0c09120
+
+</details>
+
+<details>
+<summary>Pressing again while it slides keeps the same strip going to the new destination</summary>
+
+https://github.com/user-attachments/assets/74a9fc98-b4dd-468c-880c-fe577d2bc5e3
+
+</details>
+
+<details>
+<summary>Three fingers sideways: follows the fingers, commits past halfway, springs back when released before</summary>
+
+https://github.com/user-attachments/assets/2f881b94-3f0e-40d0-8631-722105a46ecb
+
+</details>
+
+<details>
+<summary>Mission Control: Ctrl + Super + Up spreads the windows into cards</summary>
+
+https://github.com/user-attachments/assets/884a2d01-5f63-4194-b356-497254ce0b95
+
+</details>
+
+<details>
+<summary>Click a desktop in the bar to go there</summary>
+
+https://github.com/user-attachments/assets/0db07063-361a-4510-8640-dd56f7d6a945
+
+</details>
+
+<details>
+<summary>Drag a window onto another desktop; the other cards close the gap</summary>
+
+https://github.com/user-attachments/assets/b0899de3-25ba-4a9a-8647-f7fba0e044d0
+
+</details>
+
+<details>
+<summary>Switching desktop with Mission Control open keeps it open and slides the cards</summary>
+
+https://github.com/user-attachments/assets/52ec7680-b44c-4892-b8d9-e7bec6eba865
+
+</details>
+
+<details>
+<summary>Remove a desktop (its windows move to its neighbour) and add one with +</summary>
+
+https://github.com/user-attachments/assets/db535e1a-9d57-44cf-9b1a-b4cc273aec26
+
+</details>
+
+<details>
+<summary>Drag a desktop to reorder it, double-click its name to rename it</summary>
+
+https://github.com/user-attachments/assets/90a2365f-31bc-4b25-8929-4ffb95ba4da5
+
+</details>
+
+<details>
+<summary>Picking a desktop in Mission Control zooms it from its thumbnail to the full screen</summary>
+
+https://github.com/user-attachments/assets/87c11a03-a13c-483e-aa43-3071aa9c5122
+
+</details>
+
+<details>
+<summary>Adding a desktop slides it in from the right</summary>
+
+https://github.com/user-attachments/assets/c0109826-2f5b-4d21-8761-d985f07df1a3
+
+</details>
+
+<details>
+<summary>Removing a desktop sinks it into the screen and the others slide into its place</summary>
+
+https://github.com/user-attachments/assets/63f9a3e5-1dbc-404a-8577-e672c1132632
+
+</details>
+
+<details>
+<summary>Up to 16 desktops: the bar shrinks the thumbnails so all of them fit</summary>
+
+https://github.com/user-attachments/assets/49d751af-adc9-4c41-ac42-ede287d46ea8
+
+</details>
+
+<details>
+<summary>The Omarchy bar (enlarged below) highlights each desktop the slide passes, not only the last one</summary>
+
+https://github.com/user-attachments/assets/60d704e6-43f2-4dfc-8d04-efe63328321a
+
+</details>
+
 ## Install
 
 ```bash
