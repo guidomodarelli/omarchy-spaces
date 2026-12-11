@@ -44,6 +44,9 @@ Item {
   property real cancelledGesture: 0
   property int initialIndex: -1
   property int currentIndex: -1
+  property int originWorkspaceId: 0
+  // El índice de una ventana solo tiene sentido dentro de su escritorio.
+  onCurrentWorkspaceIdChanged: if (opened && ownsKeyboard) currentIndex = -1
   property string mode: "grid"
   // Where the opening came from: "keyboard" (Alt + Tab, Alt + `, with Alt
   // held), "touchpad" or "shortcut" (Ctrl + Super + Up arrow). Unless it is
@@ -229,6 +232,7 @@ Item {
    * reveal stays wherever the finger left it.
    */
   function open(animate) {
+    if (!opened || closing) originWorkspaceId = currentWorkspaceId
     if (opened) {
       if (closing) {
         closing = false
@@ -823,6 +827,7 @@ Item {
   // off to one side (a snapshot) and those of the new one come in from the
   // other.
   readonly property string switcherEventName: "omarchy-spaces-switcher"
+  readonly property string desktopIdEventName: "omarchy-spaces-desktop-id"
   readonly property string overviewSwitchEventName: "omarchy-spaces-overview-switch"
   readonly property string swipeDoneFunction: "omarchy_spaces_slide_done"
   readonly property string overviewVisibleGlobal: "omarchy_spaces_overview_visible"
@@ -884,6 +889,11 @@ Item {
     function onRawEvent(event) {
       if (event.name !== "custom") return
       const parts = String(event.data).split(" ")
+      if (parts[0] === root.desktopIdEventName && parts.length === 3) {
+        if (root.opened && root.originWorkspaceId === Number(parts[1]))
+          root.originWorkspaceId = Number(parts[2])
+        return
+      }
       if (parts[0] === root.switcherEventName) {
         if (parts[1] === "mission-control") root.toggleMissionControl()
         else if (parts[1] === "gesture" && parts.length >= 7)
@@ -1011,12 +1021,21 @@ Item {
     Binding { target: panel.contentItem; property: "layer.enabled"; value: root.zoomWorkspaceId > 0 }
 
     Item {
-      focus: true
+      focus: root.renamingSpaceId === 0
       Keys.onPressed: event => {
         if (!root.ownsKeyboard) return
-        if (event.key === Qt.Key_Escape) root.dismiss()
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.select(root.windows[root.currentIndex])
-        else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down || event.key === Qt.Key_Tab) root.moveSelection(1)
+        if (event.key === Qt.Key_Escape) {
+          // Evitar recrear un escritorio eliminado durante la navegación.
+          const origin = root.originWorkspaceId
+          if (origin === root.currentWorkspaceId) root.dismiss()
+          else if (root.spaces.some(space => !space.isNew && space.id === origin)) root.goToSpace(origin)
+          else root.goToSpace(root.currentWorkspaceId)
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+          const selected = root.windows[root.currentIndex]
+          if (selected) root.select(selected)
+          else if (root.currentWorkspaceId !== root.originWorkspaceId) root.goToSpace(root.currentWorkspaceId)
+          else root.dismiss()
+        } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down || event.key === Qt.Key_Tab) root.moveSelection(1)
         else if (event.key === Qt.Key_Left || event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) root.moveSelection(-1)
         else return
         event.accepted = true
