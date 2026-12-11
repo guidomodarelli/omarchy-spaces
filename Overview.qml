@@ -61,7 +61,19 @@ Item {
   readonly property var monitorName: Hyprland.focusedMonitor?.name ?? ""
   readonly property int currentWorkspaceId: workspace?.id ?? 0
   readonly property var spaces: Spaces.spacesFor(Hyprland.workspaces.values.map(item => ({ id: item.id, monitor: item.monitor?.name ?? "" })),
-    targetScreen?.name ?? monitorName, currentWorkspaceId, Spaces.desktopCapacity(Hyprland.monitors.values.length))
+    targetScreen?.name ?? monitorName, currentWorkspaceId, Spaces.desktopCapacity(Hyprland.monitors.values.length),
+    monitorBlocks[targetScreen?.name ?? monitorName] ?? -1)
+  // Block Omarchy assigned to each monitor (connector -> block), the same one
+  // hypr/range.lua uses, so a visiting desktop never moves the bar's range.
+  property var monitorBlocks: ({})
+  FileView {
+    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/monitors/workspaces"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.monitorBlocks = Spaces.monitorBlocks(text())
+    onLoadFailed: root.monitorBlocks = ({})
+  }
 
   // Window being dragged toward a space, where the pointer is (in the panel),
   // which point of the window it was grabbed by (0 to 1) and the bar space

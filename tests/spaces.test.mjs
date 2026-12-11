@@ -141,3 +141,20 @@ test("on a second monitor the range starts at its block and still numbers from 1
   const result = spaces.spacesFor([{ id: 11, monitor: "DP-1" }, { id: 20, monitor: "DP-1" }], "DP-1", 11, 10)
   assert.deepEqual(plain(result).map(space => [space.id, space.slot, space.isNew]), [[11, 1, false], [20, 10, false], [12, 2, true]])
 })
+
+test("the range follows the monitor's own block, not a visiting desktop with a lower number", () => {
+  const workspaces = [1, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map(id => ({ id, monitor: "DP-1" }))
+  const result = plain(spaces.spacesFor(workspaces, "DP-1", 11, 10, 1))
+  assert.deepEqual(result.slice(0, 10).map(space => [space.id, space.slot]),
+    [[11, 1], [12, 2], [13, 3], [14, 4], [15, 5], [16, 6], [17, 7], [18, 8], [19, 9], [20, 10]])
+  assert.equal(result.some(space => space.isNew), false, "With its own block full there is no +")
+  assert.deepEqual(result.at(-1), { id: 1, slot: 1, isNew: false, current: false }, "The visitor goes after its own")
+  const withRoom = plain(spaces.spacesFor([{ id: 1, monitor: "DP-1" }, { id: 11, monitor: "DP-1" }], "DP-1", 11, 10, 1))
+  assert.deepEqual(withRoom.map(space => [space.id, space.isNew]), [[11, false], [12, true], [1, false]])
+})
+
+test("monitorBlocks reads Omarchy's monitor state file", () => {
+  const text = "0\tHDMI-A-1\tSamsung LF27\n1\t\tUnplugged one\n2\tDP-1\tDell U27\n"
+  assert.deepEqual(plain(spaces.monitorBlocks(text)), { "HDMI-A-1": 0, "DP-1": 2 })
+  assert.deepEqual(plain(spaces.monitorBlocks("")), {})
+})
