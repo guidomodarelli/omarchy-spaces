@@ -20,7 +20,7 @@ BarWidget {
   // block of ten per monitor: 1-10, 11-20, and so on (see
   // default/hypr/monitor-workspaces.lua). Each bar shows its own monitor's block,
   // numbered 1-10, and the one that monitor shows, whichever monitor has focus.
-  readonly property int slots: 10
+  readonly property int slots: Spaces.slotsPerMonitor
 
   readonly property var monitor: {
     var window = root.QsWindow.window
@@ -136,51 +136,6 @@ BarWidget {
     if (target !== ids[index]) root.focusWorkspace(target)
   }
 
-  // The workspace each monitor shows carries its layout: a square tiles, a
-  // circle scrolls, and a triangle floats. Clicking it cycles to the next one,
-  // as Super + L does.
-  property string activeMode: "dwindle"
-  property bool modeStale: false
-
-  function modeGlyph(mode) {
-    if (mode === "scrolling") return "󰝥"
-    if (mode === "floating") return "󰔶"
-    return "󱓻"
-  }
-
-  // A layout only changes through the layout commands, which ask for a refresh,
-  // or a config reload, so each workspace's mode is read once and cached rather
-  // than running the script on every workspace switch.
-  property var modeCache: ({})
-  property int modeGeneration: 0
-  property int modeProcWorkspace: -1
-  property int modeProcGeneration: 0
-
-  function showActiveMode() {
-    var mode = root.modeCache[root.activeWorkspaceId()]
-    if (mode !== undefined) root.activeMode = mode
-    else readMode()
-  }
-
-  function readMode() {
-    if (modeProc.running) {
-      root.modeStale = true
-      return
-    }
-    var id = root.activeWorkspaceId()
-    if (id === -1) return
-    root.modeProcWorkspace = id
-    root.modeProcGeneration = root.modeGeneration
-    modeProc.command = ["omarchy-hyprland-workspace-layout-current", String(id)]
-    modeProc.running = true
-  }
-
-  function refresh() {
-    root.modeCache = ({})
-    root.modeGeneration++
-    readMode()
-  }
-
   // The layout commands act on the focused workspace, so a click on another
   // monitor's bar focuses that monitor first.
   function cycleLayout() {
@@ -192,21 +147,10 @@ BarWidget {
     root.bar.run(command)
   }
 
-  Component.onCompleted: refresh()
-  onMonitorChanged: root.showActiveMode()
-
-  // Super + L refreshes only Omarchy's widget (its IPC target), so the layout
-  // is read again on every switch instead of trusting the cache.
-  Connections {
-    target: root.monitor
-    function onActiveWorkspaceChanged() { root.refresh() }
-  }
-
   Connections {
     target: Hyprland
     function onRawEvent(event) {
       var name = event ? String(event.name) : ""
-      if (name === "configreloaded") root.refresh()
       // Quickshell credits every workspace switch to the focused monitor, as
       // the event doesn't say which one switched, and misses the workspace a
       // monitor falls back to when its own is moved away. Moving workspaces
@@ -219,33 +163,6 @@ BarWidget {
         Hyprland.refreshWorkspaces()
       }
     }
-  }
-
-  Process {
-    id: modeProc
-    stdout: StdioCollector {
-      onStreamFinished: {
-        var mode = text.trim()
-        // A read that started before a refresh may predate the change.
-        if (!mode || root.modeProcGeneration !== root.modeGeneration) return
-        root.modeCache[root.modeProcWorkspace] = mode
-        if (root.modeProcWorkspace === root.activeWorkspaceId()) root.activeMode = mode
-      }
-    }
-    onExited: {
-      if (!root.modeStale) return
-      root.modeStale = false
-      // Deferred: the process still reports running while it signals exit.
-      Qt.callLater(root.showActiveMode)
-    }
-  }
-
-  // Super + L and the default layout change the mode without a focus change,
-  // so they ask every bar to read it again.
-  ShellIpc {
-    target: "gmodarelli.spaces.bar"
-
-    function refresh(): void { root.broadcast("refresh") }
   }
 
   readonly property real trailingGap: root.vertical ? 0 : Style.spaceReal(1.5)
@@ -268,7 +185,7 @@ BarWidget {
         required property int modelData
 
         readonly property bool occupied: Spaces.windowsForWorkspace(Hyprland.toplevels.values, modelData).length > 0
-        readonly property bool shown: root.monitor !== null && root.monitor.activeWorkspace !== null && root.monitor.activeWorkspace.id === modelData
+        readonly property var indicator: Spaces.barIndicator(slot, modelData, root.activeWorkspaceId())
         readonly property int slot: root.slotOf(modelData)
         readonly property bool firstGuest: !root.inRange(modelData) && index > 0 && root.inRange(root.workspaceIds()[index - 1])
         required property int index
@@ -278,14 +195,26 @@ BarWidget {
         Layout.topMargin: firstGuest && root.vertical ? Style.space(6) : 0
 
         bar: root.bar
-        text: shown ? root.modeGlyph(root.activeMode) : (slot === root.slots ? "0" : String(slot))
-        opacity: occupied || shown ? 1 : 0.5
+        text: indicator.label
+        opacity: occupied || indicator.current ? 1 : 0.5
         horizontalMargin: 6
         verticalPadding: 6
         fixedWidth: root.vertical ? root.barSize : Style.space(20)
         fixedHeight: root.barSize
+
+        Rectangle {
+          visible: parent.indicator.current
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.bottom: parent.bottom
+          anchors.bottomMargin: Style.space(2)
+          width: Style.space(12)
+          height: Style.space(2)
+          radius: height / 2
+          color: parent.foreground
+        }
+
         onPressed: function() {
-          if (shown) root.cycleLayout()
+          if (indicator.current) root.cycleLayout()
           else root.focusWorkspace(modelData)
         }
         onWheelMoved: function(delta) { root.scrollWorkspaces(delta) }
