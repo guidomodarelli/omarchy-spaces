@@ -158,3 +158,18 @@ test("monitorBlocks reads Omarchy's monitor state file", () => {
   assert.deepEqual(plain(spaces.monitorBlocks(text)), { "HDMI-A-1": 0, "DP-1": 2 })
   assert.deepEqual(plain(spaces.monitorBlocks("")), {})
 })
+
+test("La vista sigue el escritorio de cada ventana al renumerar escritorios", () => {
+  const current = { id: 2 }
+  const neighbor = { id: 3 }
+  const terminal = { workspace: current }
+  const browser = { workspace: neighbor }
+  const windows = [browser, terminal, { workspace: null }]
+
+  assert.deepEqual(spaces.windowsForWorkspace(windows, 2), [terminal])
+  current.id = 1
+  assert.deepEqual(spaces.windowsForWorkspace(windows, 2), [])
+  neighbor.id = 2
+  assert.deepEqual(spaces.windowsForWorkspace(windows, 2), [browser])
+  assert.deepEqual(spaces.windowsForWorkspace(windows, 3), [])
+})

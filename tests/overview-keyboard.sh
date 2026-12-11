@@ -21,11 +21,18 @@ restore() {
   focus_workspace "$origin"
 }
 trap restore EXIT
+wait_for_windows() {
+  local expected_count
+  expected_count=$(hyprctl clients -j | jq --argjson desktop "$1" '[.[] | select(.mapped and .workspace.id == $desktop)] | length')
+  wait_for_state ".workspace == $1 and .windows == $expected_count and (.windowWorkspaces | all(. == $1))"
+}
 for key in Escape Return; do
   overview missionControl
   wait_for_state ".opened and .reveal == 1 and .workspace == $origin"
+  wait_for_windows "$origin"
   focus_workspace "$destination"
   wait_for_state ".opened and .workspace == $destination"
+  wait_for_windows "$destination"
   wtype -k "$key"
   expected=$origin
   if [[ $key == Return ]]; then expected=$destination; fi
