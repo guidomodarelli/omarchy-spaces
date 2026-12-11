@@ -38,7 +38,7 @@ Item {
   property bool opened: false
   readonly property var workspace: Hyprland.focusedMonitor?.activeWorkspace ?? Hyprland.focusedWorkspace
   property var targetScreen: null
-  readonly property var windows: workspace ? workspace.toplevels.values : []
+  readonly property var windows: Spaces.windowsForWorkspace(Hyprland.toplevels.values, currentWorkspaceId)
   property real latestSerial: 0
   property real activeGesture: 0
   property real cancelledGesture: 0
@@ -976,6 +976,7 @@ Item {
       }
       return JSON.stringify({ opened: root.opened, reveal: root.reveal, closing: root.closing, source: root.source, workspace: root.workspace?.lastIpcObject?.id ?? root.workspace?.id,
         mode: root.mode, windows: root.windows.length, selected: root.currentIndex,
+        windowWorkspaces: root.windows.map(window => window.workspace?.id),
         selectedAddress: String(root.windows[root.currentIndex]?.address ?? ""), previews,
         background: root.backgroundPath, backdropReady: backdropImage.status === Image.Ready, backgroundReady: (root.mode === "single" ? singleBackground : windowCards.itemAt(0)?.backgroundImage)?.item?.status === Image.Ready,
         columns: cardGrid.columns, card: [Math.round(cardGrid.cardWidth), Math.round(cardGrid.cardHeight)], placed,
@@ -1210,7 +1211,7 @@ Item {
             // Never wider than the miniature, so the bar also fits with the names alone.
             readonly property real labelWidth: Math.min(spaceLabel.implicitWidth + 28, spacesBar.thumbnailWidth)
             readonly property var spaceWindows: info.isNew ? []
-              : Hyprland.toplevels.values.filter(toplevel => toplevel.workspace?.id === space.modelData.id)
+              : Spaces.windowsForWorkspace(Hyprland.toplevels.values, space.modelData.id)
             readonly property real fullWidth: labelWidth + Math.max(0, spacesBar.thumbnailWidth - labelWidth) * root.spacesReveal
             // A space being removed closes its place, so the others slide over it.
             width: removing ? fullWidth * (1 - root.collapseProgress) : fullWidth
@@ -1899,7 +1900,7 @@ Item {
         Repeater {
           model: ScriptModel {
             values: zoomLayer.visible
-              ? Hyprland.toplevels.values.filter(toplevel => toplevel.workspace?.id === root.zoomWorkspaceId)
+              ? Spaces.windowsForWorkspace(Hyprland.toplevels.values, root.zoomWorkspaceId)
               : []
           }
           delegate: Item {

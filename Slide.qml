@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Io
 import qs.Commons as Commons
+import "lib/spaces.js" as Spaces
 import "lib/strip.js" as Strip
 
 // Draws the desktop switch as on a Mac (see workspace-swipe.lua): the whole
@@ -364,7 +365,7 @@ Item {
     Item {
       id: desktop
       property int workspaceId: 0
-      readonly property var windows: Hyprland.toplevels.values.filter(toplevel => toplevel.workspace?.id === desktop.workspaceId)
+      readonly property var windows: Spaces.windowsForWorkspace(Hyprland.toplevels.values, desktop.workspaceId)
       // The window that will end up focused gets the active border.
       readonly property var focusedWindow: windows.reduce((best, toplevel) => {
         const history = toplevel.lastIpcObject?.focusHistoryID ?? 1e9

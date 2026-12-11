@@ -82,15 +82,6 @@ BarWidget {
     return active > 0 ? root.blockOf(active) : 0
   }
 
-  function workspaceById(id) {
-    var values = Hyprland.workspaces.values
-    for (var i = 0; i < values.length; i++) {
-      if (values[i].id === id) return values[i]
-    }
-
-    return null
-  }
-
   // The first five of the monitor's own, and any of the rest that exist. After
   // them come workspaces that are only visiting: those of a monitor that is
   // unplugged, which had no room to join this one's.
@@ -276,8 +267,7 @@ BarWidget {
       WidgetButton {
         required property int modelData
 
-        readonly property var workspace: root.workspaceById(modelData)
-        readonly property bool occupied: workspace !== null && workspace.toplevels.values.length > 0
+        readonly property bool occupied: Spaces.windowsForWorkspace(Hyprland.toplevels.values, modelData).length > 0
         readonly property bool shown: root.monitor !== null && root.monitor.activeWorkspace !== null && root.monitor.activeWorkspace.id === modelData
         readonly property int slot: root.slotOf(modelData)
         readonly property bool firstGuest: !root.inRange(modelData) && index > 0 && root.inRange(root.workspaceIds()[index - 1])
