@@ -1,24 +1,24 @@
--- Cambiar de escritorio como en la Mac: el escritorio entero (fondo y ventanas)
--- se desliza y el de al lado entra desde el costado, con una franja oscura
--- entre los dos. Hyprland solo desliza las ventanas, con el fondo quieto, así
--- que el deslizamiento lo dibuja workspace-swipe.qml en una capa propia y el
--- cambio de escritorio real se hace al terminar, debajo de esa capa.
+-- Switch desktops like on a Mac: the whole desktop (background and windows)
+-- slides and the neighboring one enters from the side, with a dark strip
+-- between the two. Hyprland only slides the windows, with the background
+-- still, so workspace-swipe.qml draws the slide in its own layer and the real
+-- desktop switch happens at the end, underneath that layer.
 --
--- - Tres dedos a los costados: el escritorio sigue al dedo. Como en la Mac,
---   los dedos a la izquierda traen el escritorio siguiente.
--- - Super + número, Super + Tab, Super + Shift + Tab, Super + Ctrl + Tab y
---   Ctrl + Super + flechas (como en Windows): el mismo deslizamiento hasta el
---   escritorio de destino.
+-- - Three fingers sideways: the desktop follows the finger. As on a Mac,
+--   fingers moving left bring the next desktop.
+-- - Super + number, Super + Tab, Super + Shift + Tab, Super + Ctrl + Tab and
+--   Ctrl + Super + arrows (like on Windows): the same slide to the
+--   destination desktop.
 --
--- - libinput confunde algunos swipes de tres dedos con un pellizco (pinch) y
---   esos nunca llegan al gesto horizontal de Hyprland. El servicio
---   workspace-swipe-pinch/ los lee del touchpad y los manda a
---   workspace_swipe_pinch_function, que los desliza igual que un swipe.
+-- - libinput mistakes some three-finger swipes for a pinch, and those never
+--   reach Hyprland's horizontal gesture. The workspace-swipe-pinch/ service
+--   reads them from the touchpad and sends them to
+--   workspace_swipe_pinch_function, which slides them just like a swipe.
 --
--- Lua decide a qué escritorio se va (con los escritorios por monitor de
--- Omarchy, 1-10 en cada uno) y cambia de escritorio; el QML solo dibuja.
--- Lua -> QML viaja como evento de Hyprland (custom>>...); QML -> Lua, con
--- Hyprland.dispatch de una función que llama a workspace_swipe_done_function.
+-- Lua decides which desktop to go to (with Omarchy's per-monitor desktops,
+-- 1-10 on each) and switches desktops; the QML only draws.
+-- Lua -> QML travels as a Hyprland event (custom>>...); QML -> Lua, with
+-- Hyprland.dispatch of a function that calls workspace_swipe_done_function.
 
 -- The slide layer lives in the gmodarelli.spaces shell plugin (Slide.qml),
 -- which stays loaded inside omarchy-shell.
@@ -34,41 +34,42 @@ local start_pinch_service = 'flock -n "${XDG_RUNTIME_DIR:-/tmp}/omarchy-spaces-s
   .. pinch_service
 
 local swipe_event = "omarchy-spaces-slide"
--- Con la vista de escritorios abierta (workspace-overview.qml), el cambio lo
--- dibuja ella sin cerrarse, como Mission Control: se le avisa con este evento
--- (token desde hasta) y ella llama a workspace_swipe_done_function al tenerlo listo.
+-- With the desktops view open (workspace-overview.qml), it draws the switch
+-- itself without closing, like Mission Control: it is notified with this event
+-- (token from to) and calls workspace_swipe_done_function when it is ready.
 local overview_switch_event = "omarchy-spaces-overview-switch"
--- Global que workspace-overview.qml pone en true al abrirse y en false al cerrarse.
+-- Global that workspace-overview.qml sets to true when opened and false when closed.
 local overview_visible_global = "omarchy_spaces_overview_visible"
--- Debe coincidir con WlrLayershell.namespace en el QML.
+-- Must match WlrLayershell.namespace in the QML.
 local swipe_layer_namespace = "omarchy-spaces-slide"
--- Función global que llama el QML al terminar de deslizarse.
+-- Global function the QML calls when it finishes sliding.
 local workspace_swipe_done_function = "omarchy_spaces_slide_done"
--- Función global que llama el servicio de pinch (workspace_swipe_pinch.py):
--- (fase, dx, dy, time_ms, cancelado), con fase start, update o finish.
+-- Global function the pinch service (workspace_swipe_pinch.py) calls:
+-- (phase, dx, dy, time_ms, cancelled), with phase start, update or finish.
 local workspace_swipe_pinch_function = "omarchy_spaces_slide_pinch"
--- Si el servicio deja de mandar un pinch a medio camino (se cerró), el gesto se
--- cancela pasado este tiempo, para que la capa no quede tapando la pantalla.
+-- If the service stops sending a pinch midway (it exited), the gesture is
+-- cancelled after this time, so the layer does not keep covering the screen.
 local pinch_idle_timeout_ms = 1000
 local slots = (o.workspaces and o.workspaces.slots) or 10
--- Recorrido del dedo, en unidades del gesto, que equivale a un escritorio
--- entero; el de Hyprland (gestures:workspace_swipe_distance) por defecto.
+-- Finger travel, in gesture units, that equals one whole desktop; Hyprland's
+-- default (gestures:workspace_swipe_distance).
 local swipe_distance = 300
--- Al soltar, el cambio se completa si el escritorio pasó la mitad o si el dedo
--- iba rápido (en escritorios por segundo) hacia ese lado.
+-- On release, the switch completes if the desktop passed halfway or if the
+-- finger was moving fast (in desktops per second) toward that side.
 local commit_ratio = 0.5
 local flick_speed = 1.2
 local flick_minimum_offset = 0.05
--- Un gesto que dura menos que esto es un golpe de dedo y, si se movió algo,
--- cambia de escritorio. libinput suele entregar un golpe rápido en uno o dos
--- paquetes con el mismo tiempo, y ahí no se puede medir la velocidad.
+-- A gesture shorter than this is a finger flick and, if it moved at all,
+-- switches desktops. libinput usually delivers a quick flick in one or two
+-- packets with the same timestamp, so speed cannot be measured.
 local flick_max_duration_ms = 150
--- Si el QML no avisa que terminó (no está corriendo o falló), se cambia de
--- escritorio igual pasado este tiempo, para que el atajo nunca se pierda.
+-- If the QML does not report that it finished (it is not running or failed),
+-- the desktop is switched anyway after this time, so the shortcut is never
+-- lost.
 local fallback_ms = 1500
 
 local serial = 0
--- Cambio de escritorio esperando que el QML termine de deslizarse.
+-- Desktop switch waiting for the QML to finish sliding.
 local pending
 
 local fallback_timer = hl.timer(function()
@@ -92,7 +93,7 @@ local function wait_for_done(token, commit)
   fallback_timer:set_enabled(true)
 end
 
--- Termina en el acto un cambio que se estaba dibujando, antes de empezar otro.
+-- Immediately finishes a switch that was being drawn, before starting another.
 local function flush_pending()
   if not pending then return end
   fallback_timer:set_enabled(false)
@@ -109,7 +110,7 @@ _G[workspace_swipe_done_function] = function(token)
   commit()
 end
 
--- Primer color de un borde de Hyprland (0xAARRGGBB) como color de QML (#AARRGGBB).
+-- First color of a Hyprland border (0xAARRGGBB) as a QML color (#AARRGGBB).
 local function border_color(option)
   local gradient = hl.get_config(option)
   local color = type(gradient) == "table" and gradient.colors and gradient.colors[1]
@@ -118,7 +119,7 @@ local function border_color(option)
   return (color:gsub("^0[xX]", "#"))
 end
 
--- Lo que el QML necesita para dibujar los bordes de las ventanas.
+-- What the QML needs to draw the window borders.
 local function border_fields()
   return border_color("general.col.active_border"), border_color("general.col.inactive_border"),
     tonumber(hl.get_config("general.border_size")) or 0
@@ -128,7 +129,7 @@ local function regular(workspace) return workspace and workspace.id and workspac
 
 local function slot_of(id) return (id - 1) % slots + 1 end
 
--- Escritorio del lugar slot en el monitor activo, como Super + número.
+-- Desktop at position slot on the active monitor, like Super + number.
 local function slot_workspace(monitor, slot)
   if not monitor or slot < 1 or slot > slots then return nil end
   return o.workspaces.workspace_id(monitor, slot)
@@ -138,10 +139,10 @@ local function focus_workspace(id)
   return function() hl.dispatch(hl.dsp.focus({ workspace = tostring(id) })) end
 end
 
--- Escritorio desde el que cuentan los atajos relativos (flechas, Tab): el
--- destino del deslizamiento en curso, si lo hay. Hyprland cambia de escritorio
--- recién al terminar, y contar desde el que todavía muestra haría que la
--- segunda tecla rápida apunte al mismo destino que la primera y se pierda.
+-- Desktop that relative shortcuts (arrows, Tab) count from: the destination
+-- of the slide in progress, if any. Hyprland only switches desktops at the
+-- end, and counting from the one it still shows would make a quick second key
+-- target the same destination as the first and get lost.
 local function origin_workspace()
   local workspace = hl.get_active_workspace()
   if pending and (pending.keyboard or pending.overview) and pending.target and regular(workspace) then
@@ -150,15 +151,16 @@ local function origin_workspace()
   return workspace
 end
 
---- Atajos de teclado ---------------------------------------------------------
+--- Keyboard shortcuts --------------------------------------------------------
 
--- Desliza hasta target_id y después corre commit, el cambio de escritorio real.
--- Sin destino conocido, o si es el escritorio actual, cambia en el acto. Si
--- otro atajo todavía se está deslizando, la misma tira sigue de largo hasta el
--- nuevo destino (como en la Mac) en lugar de cortar y empezar de nuevo.
--- Con la vista de escritorios abierta, el cambio lo dibuja ella (sin la capa
--- de deslizamiento a pantalla completa). Cada atajo encadenado termina el
--- anterior y pide el suyo.
+-- Slides to target_id and then runs commit, the real desktop switch.
+-- With no known destination, or if it is the current desktop, it switches
+-- immediately. If another shortcut is still sliding, the same strip keeps going
+-- to the new destination (like on a Mac) instead of cutting off and starting
+-- over.
+-- With the desktops view open, it draws the switch itself (without the
+-- full-screen slide layer). Each chained shortcut finishes the previous one and
+-- requests its own.
 local function overview_transition(target_id, commit)
   flush_pending()
   local workspace = hl.get_active_workspace()
@@ -200,8 +202,8 @@ local function transition(target_id, commit)
   emit("animate", serial, workspace.id, target_id, border_fields())
 end
 
--- Escritorio abierto vecino en el monitor activo, como m+1 y m-1 de Hyprland,
--- que dan la vuelta al llegar al último.
+-- Neighboring open desktop on the active monitor, like Hyprland's m+1 and m-1,
+-- which wrap around at the last one.
 local function monitor_neighbor(step)
   local monitor = hl.get_active_monitor()
   local current = origin_workspace()
@@ -220,14 +222,14 @@ local function monitor_neighbor(step)
 end
 
 for slot = 1, slots do
-  -- Las mismas teclas que Omarchy (por keycode, para cualquier distribución).
+  -- The same keys as Omarchy (by keycode, for any keyboard layout).
   o.rebind("SUPER + code:" .. (slot + 9), "Switch to workspace " .. slot, function()
     transition(slot_workspace(hl.get_active_monitor(), slot), o.workspaces.focus(slot))
   end)
 end
 
--- Con el destino calculado, el cambio va a ese escritorio y no a m+1 o m-1:
--- encadenado, m+1 contaría desde el que Hyprland todavía muestra.
+-- With the destination computed, the switch goes to that desktop and not to
+-- m+1 or m-1: chained, m+1 would count from the one Hyprland still shows.
 local function monitor_neighbor_transition(step, relative)
   local target = monitor_neighbor(step)
   transition(target, target and focus_workspace(target)
@@ -245,9 +247,9 @@ o.rebind("SUPER + CTRL + TAB", "Former workspace", function()
   end)
 end)
 
--- Ctrl + Super + flechas, como en Windows: el escritorio de al lado del mismo
--- monitor, sin dar la vuelta (en el primero o el último no hace nada, igual que
--- el gesto).
+-- Ctrl + Super + arrows, like on Windows: the adjacent desktop on the same
+-- monitor, without wrapping (on the first or last it does nothing, just like
+-- the gesture).
 local function adjacent_slot_transition(step)
   local monitor = hl.get_active_monitor()
   local workspace = origin_workspace()
@@ -259,19 +261,19 @@ end
 
 o.rebind("SUPER + CTRL + LEFT", "Previous desktop", function() adjacent_slot_transition(-1) end)
 o.rebind("SUPER + CTRL + RIGHT", "Next desktop", function() adjacent_slot_transition(1) end)
--- Omarchy usaba Ctrl + Super + flechas para moverse entre las ventanas de un
--- grupo: pasa a Ctrl + Super + Alt + flechas.
+-- Omarchy used Ctrl + Super + arrows to move between the windows of a group:
+-- that becomes Ctrl + Super + Alt + arrows.
 o.bind("SUPER + CTRL + ALT + LEFT", "Move grouped window focus left", hl.dsp.group.prev())
 o.bind("SUPER + CTRL + ALT + RIGHT", "Move grouped window focus right", hl.dsp.group.next())
 
---- Gesto de tres dedos -------------------------------------------------------
+--- Three-finger gesture ------------------------------------------------------
 
--- source: "swipe" (gesto de Hyprland) o "pinch" (servicio de pinch).
+-- source: "swipe" (Hyprland gesture) or "pinch" (pinch service).
 local swipe = { active = false }
 
 local function swipe_offset() return swipe.travel / swipe_distance end
 
--- Los dedos a la izquierda (delta.x negativo) avanzan al escritorio siguiente.
+-- Fingers moving left (negative delta.x) advance to the next desktop.
 local function add_swipe_delta(event)
   local delta = event and event.delta
   if not (delta and delta.x) then return end
@@ -285,7 +287,7 @@ local function add_swipe_delta(event)
   swipe.time = time or swipe.time
 end
 
--- Hyprland llama a los tres con el evento solo: source queda en "swipe".
+-- Hyprland calls all three with the event only: source stays "swipe".
 local function swipe_start(event, source)
   flush_pending()
   local monitor = hl.get_active_monitor()
@@ -293,7 +295,7 @@ local function swipe_start(event, source)
   swipe.active = regular(workspace) and monitor ~= nil
   if not swipe.active then return end
   swipe.source = source or "swipe"
-  -- Con la vista abierta no se dibuja la capa: al soltar, la vista cambia sola.
+  -- With the view open the layer is not drawn: on release, the view switches by itself.
   swipe.overview = overview_visible()
   swipe.vertical_travel = 0
   local slot = slot_of(workspace.id)
@@ -330,8 +332,8 @@ local function swipe_finish(event, source)
   local finish_time = (event and event.time_ms) or swipe.time
   local quick = finish_time and swipe.start_time and finish_time - swipe.start_time <= flick_max_duration_ms
   local flicked = math.abs(offset) >= flick_minimum_offset and (swipe.velocity * direction >= flick_speed or quick)
-  -- Un pinch solo cuenta si fue sobre todo horizontal: un pellizco de verdad
-  -- no debe cambiar de escritorio.
+  -- A pinch only counts if it was mostly horizontal: a real pinch must not
+  -- switch desktops.
   local sideways = swipe.source ~= "pinch" or math.abs(swipe.vertical_travel) < math.abs(swipe.travel)
   local commit = target ~= 0 and sideways and not (event and event.cancelled)
     and (math.abs(offset) >= commit_ratio or flicked)
@@ -343,7 +345,7 @@ local function swipe_finish(event, source)
   emit("finish", swipe.token, commit and target or 0)
 end
 
--- Reemplaza los gestos de Omarchy, que cambiaban de golpe al soltar.
+-- Replaces Omarchy's gestures, which switched abruptly on release.
 for _, direction in ipairs({ "left", "right" }) do
   hl.gesture({ fingers = 3, direction = direction, action = "unset" })
 end
@@ -353,7 +355,7 @@ hl.gesture({
   action = { start = swipe_start, update = swipe_update, finish = swipe_finish },
 })
 
---- Swipes que libinput tomó como pinch ------------------------------------
+--- Swipes that libinput took as a pinch ----------------------------------
 
 local pinch_watchdog = hl.timer(function()
   swipe_finish({ cancelled = true }, "pinch")
@@ -368,8 +370,9 @@ _G[workspace_swipe_pinch_function] = function(phase, dx, dy, time_ms, cancelled)
     cancelled = cancelled == true,
   }
   if phase == "start" then
-    -- El libinput del servicio y el de Hyprland lo clasificaron distinto: si
-    -- Hyprland ya lo sigue como swipe, ese gana y el pinch se descarta.
+    -- The service's libinput and Hyprland's classified it differently: if
+    -- Hyprland already tracks it as a swipe, that wins and the pinch is
+    -- discarded.
     if swipe.active and swipe.source == "swipe" then return end
     swipe_start(event, "pinch")
   elseif phase == "update" then
@@ -381,12 +384,12 @@ _G[workspace_swipe_pinch_function] = function(phase, dx, dy, time_ms, cancelled)
   else
     return
   end
-  -- set_enabled(true) vuelve a contar desde cero.
+  -- set_enabled(true) restarts the count from zero.
   if swipe.active and swipe.source == "pinch" then pinch_watchdog:set_enabled(true) end
 end
 
--- Sin animación de capa: tiene que aparecer y desaparecer en el mismo cuadro
--- que el escritorio real, al que tapa exacto.
+-- No layer animation: it must appear and disappear in the same frame as the
+-- real desktop, which it covers exactly.
 hl.layer_rule({ match = { namespace = "^" .. swipe_layer_namespace .. "$" }, no_anim = true, animation = "none" })
 
 local function start_pinch_helper() hl.exec_cmd(start_pinch_service) end

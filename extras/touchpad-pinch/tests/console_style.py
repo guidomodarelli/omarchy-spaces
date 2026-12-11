@@ -1,19 +1,19 @@
 """
-Capacidades de la terminal y medidas de texto, compartidas por los CLIs de system-config (`emu`, `me`).
+Terminal capabilities and text measurements, shared by the system-config CLIs (`emu`, `me`).
 
-Precedencia del color, por stream (stdout y stderr se deciden por separado):
-  1. Modo agente (Claude Code, Codex, Hermes o `<TOOL>_AGENT=1`) → texto plano, aunque haya terminal y `FORCE_COLOR`.
-  2. `NO_COLOR` no vacía o `TERM=dumb`      → texto plano, aunque esté `FORCE_COLOR`.
-  3. `FORCE_COLOR=0` o `false`              → texto plano.
-  4. Otro `FORCE_COLOR` (1, 2, 3 u otro)    → color (16, 256, truecolor; 16 si no es 1-3), aun sin terminal o en CI.
-  5. `CI` definida (distinta de 0 y false)  → texto plano.
-  6. El stream no es una terminal          → texto plano.
-  7. Si no: truecolor con `COLORTERM=truecolor|24bit`, 256 si `TERM` dice 256 (Terminal.app), 16 en el resto.
-La animación (spinner, `\\r`) necesita además que el stream sea una terminal: con `FORCE_COLOR` por pipe, hay color pero
-no animación.
+Color precedence, per stream (stdout and stderr are decided separately):
+  1. Agent mode (Claude Code, Codex, Hermes or `<TOOL>_AGENT=1`) → plain text, even with a terminal and `FORCE_COLOR`.
+  2. Non-empty `NO_COLOR` or `TERM=dumb`    → plain text, even with `FORCE_COLOR`.
+  3. `FORCE_COLOR=0` or `false`             → plain text.
+  4. Any other `FORCE_COLOR` (1, 2, 3 or other) → color (16, 256, truecolor; 16 if not 1-3), even without a terminal or in CI.
+  5. `CI` defined (other than 0 and false)  → plain text.
+  6. The stream is not a terminal           → plain text.
+  7. Otherwise: truecolor with `COLORTERM=truecolor|24bit`, 256 if `TERM` says 256 (Terminal.app), 16 for the rest.
+Animation (spinner, `\\r`) also needs the stream to be a terminal: with `FORCE_COLOR` over a pipe there is color but
+no animation.
 
-Ancho: tablas, recuadros y la ayuda miden como máximo MAXIMUM_LAYOUT_COLUMNS, o el ancho de la terminal si es menor.
-Se mide sobre el stream donde se dibuja (stderr para la interfaz), con respaldo a `COLUMNS` y a 80.
+Width: tables, boxes and help are at most MAXIMUM_LAYOUT_COLUMNS wide, or the terminal width if smaller.
+It is measured on the stream being drawn to (stderr for the interface), falling back to `COLUMNS` and then 80.
 """
 import io
 import os
@@ -39,8 +39,8 @@ MAXIMUM_LAYOUT_COLUMNS = 80
 FALLBACK_COLUMNS = 80
 COLUMNS_ENVIRONMENT_VARIABLE = "COLUMNS"
 
-# Señales de agente: (variable, valor esperado) o None si alcanza con que no esté vacía. Vistas en sesiones reales el
-# 2026-11-13 (AI_AGENT y CLAUDECODE en Claude Code; CODEX_* en `codex exec`); HERMES_AGENT, sin verificar.
+# Agent signals: (variable, expected value), or None if it is enough for it to be non-empty. Seen in real sessions on
+# 2026-11-13 (AI_AGENT and CLAUDECODE in Claude Code; CODEX_* in `codex exec`); HERMES_AGENT, unverified.
 AGENT_ENVIRONMENT_SIGNALS = (
 	("AI_AGENT", None),
 	("CLAUDECODE", "1"),
@@ -52,13 +52,13 @@ AGENT_ENVIRONMENT_SIGNALS = (
 ANSI_RESET = "\033[0m"
 ANSI_ESCAPE_PATTERN = re.compile(r"(\033\[[0-9;?]*[A-Za-z])")
 WIDE_EAST_ASIAN_WIDTHS = ("W", "F")
-# Desde acá, los pictogramas (emojis) ocupan dos columnas aunque Unicode no los marque como anchos.
+# From here on, pictograms (emojis) take two columns even if Unicode does not mark them as wide.
 EMOJI_FIRST_CODE_POINT = 0x1F300
-# Unión de emojis y selectores de variante: no ocupan columnas propias.
+# Emoji joiner and variation selectors: they take no columns of their own.
 ZERO_WIDTH_CHARACTERS = frozenset({"‍", "︎", "️"})
 ELLIPSIS = "…"
 
-# Los 16 colores básicos (xterm) y sus códigos SGR de primer plano, para elegir el más cercano.
+# The 16 basic (xterm) colors and their foreground SGR codes, to pick the closest one.
 BASIC_COLORS = (
 	((0, 0, 0), 30), ((205, 0, 0), 31), ((0, 205, 0), 32), ((205, 205, 0), 33),
 	((0, 0, 238), 34), ((205, 0, 205), 35), ((0, 205, 205), 36), ((229, 229, 229), 37),
@@ -70,15 +70,15 @@ CUBE_FIRST_INDEX = 16
 GRAY_FIRST_INDEX = 232
 GRAY_STEPS = 24
 
-# Recuadros: el resumen.
+# Boxes: the summary.
 BOX_TOP_LEFT, BOX_TOP_RIGHT, BOX_BOTTOM_LEFT, BOX_BOTTOM_RIGHT = "╭", "╮", "╰", "╯"
 BOX_HORIZONTAL, BOX_VERTICAL = "─", "│"
-# Borde, espacio, contenido, espacio, borde: lo que el recuadro suma alrededor del contenido.
+# Border, space, content, space, border: what the box adds around the content.
 BOX_FRAME_COLUMNS = 4
 VERSION_PREFIX = "v"
 SUMMARY_LABEL_GAP = 2
 
-# Roles que reciben los pintores de `render_launcher` y `render_summary_box`.
+# Roles received by the painters of `render_launcher` and `render_summary_box`.
 ROLE_BORDER = "border"
 ROLE_NAME = "name"
 ROLE_VERSION = "version"
@@ -86,13 +86,13 @@ ROLE_TEXT = "text"
 ROLE_TITLE = "title"
 ROLE_LABEL = "label"
 
-# Roles propios del lanzador: la versión de la línea de meta (acento en negrita) y la descripción (atenuada).
+# Launcher-specific roles: the version in the meta line (bold accent) and the description (dimmed).
 ROLE_LAUNCHER_VERSION = "launcher-version"
 ROLE_DESCRIPTION = "description"
 
 Painter = Callable[[str, str], str]
 
-# Lanzador: el nombre en letras de bloque de 2 filas, del mismo ancho por carácter y sin distinguir mayúsculas.
+# Launcher: the name in 2-row block letters, with the same width per character and case-insensitive.
 LAUNCHER_FONT = {
 	"a": ("▄▀█", "█▀█"), "b": ("█▄▄", "█▄█"), "c": ("█▀▀", "█▄▄"), "d": ("█▀▄", "█▄▀"), "e": ("█▀▀", "██▄"),
 	"f": ("█▀▀", "█▀ "), "g": ("█▀▀", "█▄█"), "h": ("█ █", "█▀█"), "i": ("█", "█"), "j": ("  █", "█▄█"),
@@ -105,14 +105,14 @@ LAUNCHER_FONT = {
 }
 LAUNCHER_LETTER_GAP = " "
 LAUNCHER_ROW_COUNT = 2
-# La fila de abajo va corrida dos columnas en la diagonal: el degradé y el brillo caen inclinados.
+# The bottom row is shifted two columns along the diagonal: the gradient and the shine fall slanted.
 LAUNCHER_ROW_SHIFT = 2
 LAUNCHER_META_SEPARATOR = "·"
 WordmarkPainter = Callable[[Sequence[str]], List[str]]
 
 
-# Comillas del comando para copiar: simples en POSIX (dejan el valor literal) y dobles en Windows, donde cmd.exe no
-# entiende las simples. En Windows, un argumento solo con estos caracteres va sin comillas.
+# Quotes for the copyable command: single in POSIX (they keep the value literal) and double on Windows, where cmd.exe
+# does not understand single ones. On Windows, an argument with only these characters goes unquoted.
 WINDOWS_PLATFORM = "win32"
 WINDOWS_SAFE_ARGUMENT_PATTERN = re.compile(r"^[A-Za-z0-9_\-.,/:\\=@+%~]+$")
 WINDOWS_QUOTE = '"'
@@ -120,7 +120,7 @@ WINDOWS_ESCAPED_QUOTE = '\\"'
 
 
 def quote_argument(argument: str, platform: str = sys.platform) -> str:
-	"""Un argumento listo para pegar en la terminal de la plataforma."""
+	"""An argument ready to paste into the platform's terminal."""
 	if platform != WINDOWS_PLATFORM:
 		return shlex.quote(argument)
 	if argument and WINDOWS_SAFE_ARGUMENT_PATTERN.match(argument):
@@ -137,7 +137,7 @@ def plain_painter(text: str, role: str) -> str:
 
 
 def is_agent_session(environment: Mapping[str, str] = os.environ, override_variable: Optional[str] = None) -> bool:
-	"""Bajo un agente no se pregunta ni se decora. `<TOOL>_AGENT=1` lo fuerza y `=0` lo apaga, aunque haya señales."""
+	"""Under an agent there are no prompts or decoration. `<TOOL>_AGENT=1` forces it and `=0` turns it off, even with signals."""
 	if override_variable:
 		override = environment.get(override_variable, "").strip().lower()
 		if override in FALSE_VALUES:
@@ -152,7 +152,7 @@ def is_agent_session(environment: Mapping[str, str] = os.environ, override_varia
 
 
 def color_depth(stream, environment: Mapping[str, str] = os.environ, agent_override_variable: Optional[str] = None) -> int:
-	"""Profundidad de color del stream: 1 (texto plano), 4, 8 o 24 bits. Ver la precedencia arriba."""
+	"""Color depth of the stream: 1 (plain text), 4, 8 or 24 bits. See the precedence above."""
 	if is_agent_session(environment, agent_override_variable):
 		return DEPTH_PLAIN
 	if environment.get("NO_COLOR") or environment.get("TERM") == "dumb":
@@ -176,12 +176,12 @@ def color_depth(stream, environment: Mapping[str, str] = os.environ, agent_overr
 def is_terminal(stream) -> bool:
 	try:
 		return hasattr(stream, "isatty") and stream.isatty()
-	except ValueError:  # stream cerrado
+	except ValueError:  # closed stream
 		return False
 
 
 def terminal_columns(stream, environment: Mapping[str, str] = os.environ) -> int:
-	"""Columnas del stream donde se dibuja. `shutil.get_terminal_size()` mira stdout: con `tool > archivo` daría 80."""
+	"""Columns of the stream being drawn to. `shutil.get_terminal_size()` looks at stdout: with `tool > file` it would give 80."""
 	try:
 		return os.get_terminal_size(stream.fileno()).columns
 	except (AttributeError, OSError, ValueError, io.UnsupportedOperation):
@@ -191,7 +191,7 @@ def terminal_columns(stream, environment: Mapping[str, str] = os.environ) -> int
 
 
 def layout_width(stream, environment: Mapping[str, str] = os.environ) -> int:
-	"""Ancho de tablas, recuadros y ayuda: el de la terminal, hasta MAXIMUM_LAYOUT_COLUMNS."""
+	"""Width of tables, boxes and help: the terminal's, up to MAXIMUM_LAYOUT_COLUMNS."""
 	return min(terminal_columns(stream, environment), MAXIMUM_LAYOUT_COLUMNS)
 
 
@@ -210,7 +210,7 @@ def _ansi256(color: Sequence[int]) -> int:
 
 
 def foreground(color: Sequence[int], depth: int) -> str:
-	"""Parámetro SGR de primer plano para esa profundidad (sin `\\033[` ni `m`)."""
+	"""Foreground SGR parameter for that depth (without `\\033[` or `m`)."""
 	if depth >= DEPTH_TRUECOLOR:
 		return f"38;2;{color[0]};{color[1]};{color[2]}"
 	if depth >= DEPTH_256:
@@ -235,8 +235,8 @@ def visible_width(text: str) -> int:
 
 
 def slice_visible(text: str, width: int) -> str:
-	"""Prefijo que entra en `width` columnas, con al menos un carácter. Los escapes miden 0 y van enteros; si se cortó
-	un texto pintado, cierra el color."""
+	"""Prefix that fits in `width` columns, with at least one character. Escapes measure 0 and go whole; if painted
+	text was cut, it closes the color."""
 	used, prefix, has_escapes, was_cut = 0, "", False, False
 	for part in ANSI_ESCAPE_PATTERN.split(text):
 		if ANSI_ESCAPE_PATTERN.fullmatch(part):
@@ -257,15 +257,15 @@ def slice_visible(text: str, width: int) -> str:
 
 
 def truncate_visible(text: str, width: int) -> str:
-	"""Corta a `width` columnas con `…`. Solo para lo decorativo (spinner, menú): un dato se parte, no se corta."""
+	"""Cuts to `width` columns with `…`. Only for decorative content (spinner, menu): data is wrapped, not cut."""
 	if visible_width(text) <= width:
 		return text
 	return slice_visible(text, max(width - 1, 1)) + ELLIPSIS
 
 
 def wrap_visible(text: str, width: int) -> List[str]:
-	"""Parte en palabras en líneas de hasta `width` columnas. Una palabra más ancha que la línea (una ruta, un ID) va
-	sola y entera en su renglón, aunque se pase: partirla rompería el copiado. No pierde nada."""
+	"""Wraps words into lines of up to `width` columns. A word wider than the line (a path, an ID) goes alone and whole
+	on its own line, even if it overflows: splitting it would break copying. Nothing is lost."""
 	width = max(width, 1)
 	lines: List[str] = []
 	line = ""
@@ -286,8 +286,8 @@ def longest_word_width(text: str) -> int:
 
 
 def fit_column_widths(natural_widths: Sequence[int], minimum_widths: Sequence[int], available_width: int) -> List[int]:
-	"""Achica primero las columnas más anchas, sin bajar del mínimo de cada una (su palabra más larga). Si la suma
-	sigue pasándose de `available_width`, la tabla no entra y hay que apilarla."""
+	"""Shrinks the widest columns first, without going below each one's minimum (its longest word). If the sum still
+	exceeds `available_width`, the table does not fit and must be stacked."""
 	widths = list(natural_widths)
 	excess = sum(widths) - available_width
 	for column in sorted(range(len(widths)), key=lambda index: widths[index], reverse=True):
@@ -300,7 +300,7 @@ def fit_column_widths(natural_widths: Sequence[int], minimum_widths: Sequence[in
 
 
 def wrap_rows(rows: Sequence[Tuple[str, str]], width: int) -> List[str]:
-	"""Filas `etiqueta  valor` alineadas; un valor largo sigue en la línea de abajo, bajo el valor. Para resúmenes."""
+	"""Aligned `label  value` rows; a long value continues on the line below, under the value. For summaries."""
 	label_width = max(visible_width(label) for label, _ in rows)
 	value_width = max(width - label_width - SUMMARY_LABEL_GAP, 1)
 	lines = []
@@ -312,7 +312,7 @@ def wrap_rows(rows: Sequence[Tuple[str, str]], width: int) -> List[str]:
 
 
 def _box_row(content: str, inner_width: int, paint: Painter) -> str:
-	"""Una fila con borde. Si el contenido no entra (un dato que no se parte), va entero y sin borde."""
+	"""A row with a border. If the content does not fit (data that cannot be wrapped), it goes whole and borderless."""
 	if visible_width(content) > inner_width:
 		return content
 	padding = " " * (inner_width - visible_width(content))
@@ -320,13 +320,13 @@ def _box_row(content: str, inner_width: int, paint: Painter) -> str:
 
 
 def render_summary_box(title: str, rows: Sequence[Tuple[str, str]], maximum_width: int, paint: Painter = plain_painter) -> List[str]:
-	"""Recuadro con el título en el borde y filas `etiqueta  valor`. Un valor largo sigue debajo; uno que no se puede
-	partir (una ruta) va entero en su renglón, sin borde."""
+	"""Box with the title on the border and `label  value` rows. A long value continues below; one that cannot be
+	wrapped (a path) goes whole on its own line, without a border."""
 	natural = max(visible_width(line) for line in wrap_rows(rows, 10 ** 6))
 	title_width = visible_width(title) + 2
 	inner_width = max(min(max(natural, title_width), maximum_width - BOX_FRAME_COLUMNS), title_width)
 	lines = wrap_rows(rows, inner_width)
-	# `╭─ título ─…─╮` mide lo mismo que las filas: inner_width más el marco.
+	# `╭─ title ─…─╮` measures the same as the rows: inner_width plus the frame.
 	top_fill = BOX_HORIZONTAL * max(inner_width - title_width + 1, 1)
 	top = paint(f"{BOX_TOP_LEFT}{BOX_HORIZONTAL} ", ROLE_BORDER) + paint(title, ROLE_TITLE) + paint(f" {top_fill}{BOX_TOP_RIGHT}", ROLE_BORDER)
 	output = [top]
@@ -341,7 +341,7 @@ def render_summary_box(title: str, rows: Sequence[Tuple[str, str]], maximum_widt
 # ---------- lanzador ----------
 
 def wordmark_rows(name: str) -> Optional[List[str]]:
-	"""Las 2 filas del nombre en letras de bloque, o None si algún carácter no está en la fuente."""
+	"""The 2 rows of the name in block letters, or None if any character is not in the font."""
 	glyphs = [LAUNCHER_FONT.get(character) for character in name.lower()]
 	if not glyphs or None in glyphs:
 		return None
@@ -349,7 +349,7 @@ def wordmark_rows(name: str) -> Optional[List[str]]:
 
 
 def wordmark_last_diagonal(rows: Sequence[str]) -> int:
-	"""La última diagonal del wordmark (columna más el corrimiento de su fila): el recorrido del degradé y del brillo."""
+	"""The wordmark's last diagonal (column plus its row shift): the travel of the gradient and the shine."""
 	return max(len(rows[0]) - 1 + LAUNCHER_ROW_SHIFT * (len(rows) - 1), 1)
 
 
@@ -358,7 +358,7 @@ def mix_colors(start: Sequence[int], end: Sequence[int], ratio: float) -> Color:
 
 
 def gradient_color(stops: Sequence[Color], ratio: float) -> Color:
-	"""El color en `ratio` (0 a 1) de un degradé con varias paradas."""
+	"""The color at `ratio` (0 to 1) of a multi-stop gradient."""
 	if len(stops) < 2:
 		return tuple(stops[0])
 	position = min(max(ratio, 0.0), 1.0) * (len(stops) - 1)
@@ -368,8 +368,8 @@ def gradient_color(stops: Sequence[Color], ratio: float) -> Color:
 
 def paint_wordmark(rows: Sequence[str], stops: Sequence[Color], accent: Color, depth: int, band_center: Optional[float] = None, highlight: Optional[Color] = None, band_columns: int = 7) -> List[str]:
 	"""
-	El wordmark pintado. Con 24 bits, degradé en diagonal y, con `band_center`, la franja del brillo aclara las celdas
-	cercanas a esa diagonal. Con menos profundidad, el acento en negrita. Con profundidad 1, sin escapes.
+	The painted wordmark. With 24 bits, a diagonal gradient and, with `band_center`, the shine band lightens the cells
+	near that diagonal. With less depth, the bold accent. With depth 1, no escapes.
 	"""
 	if depth <= DEPTH_PLAIN:
 		return list(rows)
@@ -395,10 +395,10 @@ def paint_wordmark(rows: Sequence[str], stops: Sequence[Color], accent: Color, d
 
 def render_launcher(name: str, version: str, description: Sequence[str], maximum_width: int, paint: Painter = plain_painter, wordmark_painter: Optional[WordmarkPainter] = None) -> Tuple[List[str], Optional[List[str]]]:
 	"""
-	Lanzador: el nombre como wordmark de 2 filas y, debajo, la línea de meta (versión, `·` y qué hace, partida al ancho);
-	cada línea más de `description` sigue alineada debajo. Sin `wordmark_painter` (sin color), texto plano:
-	`nombre v1.2.0` y la descripción debajo. Si el wordmark no entra o el nombre trae un carácter que la fuente no
-	tiene, el nombre va en una línea con la versión al lado. Devuelve (líneas, filas del wordmark o None).
+	Launcher: the name as a 2-row wordmark and, below it, the meta line (version, `·` and what it does, wrapped to the
+	width); each further line of `description` stays aligned below. Without `wordmark_painter` (no color), plain text:
+	`name v1.2.0` and the description below. If the wordmark does not fit or the name has a character the font does
+	not have, the name goes on one line with the version beside it. Returns (lines, wordmark rows or None).
 	"""
 	width = max(min(maximum_width, MAXIMUM_LAYOUT_COLUMNS), 1)
 	version_label = f"{VERSION_PREFIX}{version}"
@@ -408,7 +408,7 @@ def render_launcher(name: str, version: str, description: Sequence[str], maximum
 	if not rows or visible_width(rows[0]) > width:
 		title = f"{paint(name, ROLE_NAME)} {paint(version_label, ROLE_VERSION)}"
 		return [title, *(paint(part, ROLE_DESCRIPTION) for line in description for part in wrap_visible(line, width))], None
-	# La descripción sigue a la versión; si se parte, sus renglones quedan alineados debajo de su primera palabra.
+	# The description follows the version; if it wraps, its lines stay aligned below its first word.
 	prefix_width = visible_width(version_label) + len(LAUNCHER_META_SEPARATOR) + 2
 	first_prefix = f"{paint(version_label, ROLE_LAUNCHER_VERSION)} {paint(LAUNCHER_META_SEPARATOR, ROLE_LABEL)} "
 	meta_lines = []

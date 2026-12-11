@@ -1,4 +1,4 @@
-"""Tests del reenvío de pinch. Correr con:
+"""Tests for pinch forwarding. Run with:
 python3 -m unittest discover -v -s configs/omarchy/workspace-swipe-pinch/tests
 """
 
@@ -71,7 +71,7 @@ class PinchSwipeForwarderTests(unittest.TestCase):
                          [("start", False), ("finish", True), ("start", False)])
 
     def test_measured_misclassified_swipes_pass_the_scale_limit(self) -> None:
-        # Escalas extremas medidas en swipes reales que libinput tomó como pinch.
+        # Extreme scales measured on real swipes that libinput read as a pinch.
         for scale in (0.81, 0.83, 1.09):
             with self.subTest(scale=scale):
                 phases = feed(PinchSwipeForwarder(), [

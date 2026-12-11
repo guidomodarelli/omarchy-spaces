@@ -1,4 +1,4 @@
-"""Habla con Hyprland por su socket de control (el mismo que usa hyprctl)."""
+"""Talks to Hyprland over its control socket (the one hyprctl uses)."""
 
 from __future__ import annotations
 
@@ -16,26 +16,26 @@ from constants import (
     PHASES,
 )
 
-# Lo que más se lee de una respuesta; las de dispatch son cortas.
+# The most that is read from a response; dispatch responses are short.
 RESPONSE_LIMIT_BYTES = 65536
-# Largo máximo de una respuesta inesperada dentro de un mensaje de error.
+# Maximum length of an unexpected response inside an error message.
 ERROR_RESPONSE_PREVIEW = 200
 
 
 class HyprlandUnavailableError(RuntimeError):
-    """Hyprland no está corriendo (no hay socket o no acepta conexiones)."""
+    """Hyprland is not running (no socket, or it does not accept connections)."""
 
 
 class HyprlandRequestError(RuntimeError):
-    """Hyprland respondió algo distinto de lo esperado a un pedido."""
+    """Hyprland answered a request with something other than expected."""
 
 
 def control_socket_path(environment: Mapping[str, str] | None = None) -> Path:
-    """Ruta del socket de control de la instancia de Hyprland actual.
+    """Path of the current Hyprland instance's control socket.
 
     Raises:
-        HyprlandUnavailableError: Falta XDG_RUNTIME_DIR o
-            HYPRLAND_INSTANCE_SIGNATURE (no se corre dentro de Hyprland).
+        HyprlandUnavailableError: XDG_RUNTIME_DIR or
+            HYPRLAND_INSTANCE_SIGNATURE is missing (not running inside Hyprland).
     """
     environment = os.environ if environment is None else environment
     runtime_directory = environment.get("XDG_RUNTIME_DIR")
@@ -44,30 +44,30 @@ def control_socket_path(environment: Mapping[str, str] | None = None) -> Path:
         missing = [name for name, value in (("XDG_RUNTIME_DIR", runtime_directory),
                                             ("HYPRLAND_INSTANCE_SIGNATURE", signature)) if not value]
         raise HyprlandUnavailableError(
-            f"hyprland_client:control_socket_path failed: faltan las variables {', '.join(missing)}; "
-            "el servicio tiene que arrancar desde Hyprland (workspace-swipe.lua)")
+            f"hyprland_client:control_socket_path failed: missing variables {', '.join(missing)}; "
+            "the service must be started from Hyprland (workspace-swipe.lua)")
     return Path(runtime_directory) / "hypr" / signature / ".socket.sock"
 
 
 def build_pinch_call(phase: str, dx: float, dy: float, time_ms: int, cancelled: bool) -> str:
-    """Arma la función Lua que Hyprland ejecuta para una fase del pinch.
+    """Builds the Lua function Hyprland runs for a pinch phase.
 
-    Solo lleva números validados y una fase de una lista fija, así no se puede
-    inyectar código en el dispatch.
+    It carries only validated numbers and a phase from a fixed list, so code
+    cannot be injected into the dispatch.
 
     Raises:
-        ValueError: Fase desconocida o números no finitos.
+        ValueError: Unknown phase or non-finite numbers.
     """
     if phase not in PHASES:
-        raise ValueError(f"hyprland_client:build_pinch_call failed: fase desconocida {phase!r}; se esperaba una de {PHASES}")
+        raise ValueError(f"hyprland_client:build_pinch_call failed: unknown phase {phase!r}; expected one of {PHASES}")
     if not (math.isfinite(dx) and math.isfinite(dy)):
-        raise ValueError(f"hyprland_client:build_pinch_call failed: delta no finito (dx={dx!r}, dy={dy!r})")
+        raise ValueError(f"hyprland_client:build_pinch_call failed: non-finite delta (dx={dx!r}, dy={dy!r})")
     lua_cancelled = "true" if cancelled else "false"
     return (f"function() {LUA_PINCH_FUNCTION}('{phase}', {dx:.4f}, {dy:.4f}, {int(time_ms)}, {lua_cancelled}) end")
 
 
 class HyprlandClient:
-    """Cliente del socket de control: una conexión por pedido, como hyprctl."""
+    """Control socket client: one connection per request, like hyprctl."""
 
     def __init__(self, socket_path: Path, timeout_seconds: float = HYPRLAND_SOCKET_TIMEOUT_SECONDS) -> None:
         self._socket_path = socket_path
@@ -78,15 +78,15 @@ class HyprlandClient:
         return self._socket_path
 
     def is_alive(self) -> bool:
-        """Si el socket de Hyprland sigue existiendo."""
+        """Whether Hyprland's socket still exists."""
         return self._socket_path.exists()
 
     def request(self, command: str) -> bytes:
-        """Manda un comando (por ejemplo "dispatch ...") y devuelve la respuesta.
+        """Sends a command (for example "dispatch ...") and returns the response.
 
         Raises:
-            HyprlandUnavailableError: El socket no existe o rechaza la conexión.
-            HyprlandRequestError: Error de E/S o tiempo agotado durante el pedido.
+            HyprlandUnavailableError: The socket does not exist or refuses the connection.
+            HyprlandRequestError: I/O error or timeout during the request.
         """
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
@@ -104,32 +104,32 @@ class HyprlandClient:
                 return b"".join(chunks)
         except (FileNotFoundError, ConnectionRefusedError) as error:
             raise HyprlandUnavailableError(
-                f"HyprlandClient:request failed: no se pudo conectar a {self._socket_path} ({error.strerror})") from error
+                f"HyprlandClient:request failed: could not connect to {self._socket_path} ({error.strerror})") from error
         except OSError as error:
             command_name = command.split(" ", 1)[0]
             raise HyprlandRequestError(
-                f"HyprlandClient:request failed: comando {command_name} en {self._socket_path}: {error}") from error
+                f"HyprlandClient:request failed: command {command_name} on {self._socket_path}: {error}") from error
 
     def dispatch(self, expression: str) -> None:
-        """Ejecuta un dispatch y exige la respuesta "ok".
+        """Runs a dispatch and requires an "ok" response.
 
         Raises:
-            HyprlandUnavailableError, HyprlandRequestError: Ver request.
+            HyprlandUnavailableError, HyprlandRequestError: See request.
         """
         response = self.request(f"dispatch {expression}")
         if response.strip() != HYPRLAND_OK_RESPONSE:
             preview = response[:ERROR_RESPONSE_PREVIEW].decode("utf-8", "replace")
-            raise HyprlandRequestError(f"HyprlandClient:dispatch failed: Hyprland respondió {preview!r}")
+            raise HyprlandRequestError(f"HyprlandClient:dispatch failed: Hyprland responded {preview!r}")
 
     def send_pinch_phase(self, phase: str, dx: float, dy: float, time_ms: int, cancelled: bool) -> None:
-        """Manda una fase del pinch a workspace-swipe.lua."""
+        """Sends a pinch phase to workspace-swipe.lua."""
         self.dispatch(build_pinch_call(phase, dx, dy, time_ms, cancelled))
 
     def get_float_option(self, name: str) -> float:
-        """Valor numérico de una opción de Hyprland (como hyprctl getoption).
+        """Numeric value of a Hyprland option (like hyprctl getoption).
 
         Raises:
-            HyprlandRequestError: La opción no existe o no es numérica.
+            HyprlandRequestError: The option does not exist or is not numeric.
         """
         response = self.request(f"j/getoption {name}")
         try:
@@ -138,4 +138,4 @@ class HyprlandClient:
         except (ValueError, KeyError, TypeError) as error:
             preview = response[:ERROR_RESPONSE_PREVIEW].decode("utf-8", "replace")
             raise HyprlandRequestError(
-                f"HyprlandClient:get_float_option failed: opción {name}, respuesta {preview!r}") from error
+                f"HyprlandClient:get_float_option failed: option {name}, response {preview!r}") from error

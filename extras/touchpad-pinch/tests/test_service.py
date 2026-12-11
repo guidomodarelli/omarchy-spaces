@@ -1,4 +1,4 @@
-"""Tests del servicio completo: fuente de pinch -> reenvío -> socket de Hyprland."""
+"""Tests for the whole service: pinch source -> forwarding -> Hyprland socket."""
 
 from __future__ import annotations
 
@@ -19,11 +19,11 @@ SCRIPT = SERVICE_DIRECTORY / "workspace_swipe_pinch.py"
 
 
 class ScriptedPinchSource:
-    """Fuente de pinch que entrega tandas preparadas (borde propio del servicio)."""
+    """Pinch source that delivers prepared batches (the service's own boundary)."""
 
     def __init__(self, batches: list[list[PinchEvent]]) -> None:
         self._batches = list(batches)
-        # Pipes reales para que run() tenga qué esperar con selectors.
+        # Real pipes so run() has something to wait on with selectors.
         self._libinput_read, self.libinput_write = os.pipe()
         self._udev_read, self.udev_write = os.pipe()
         self.udev_events = 0
@@ -93,14 +93,14 @@ class PinchSwipeServiceTests(unittest.TestCase):
                          ["start", "update", "finish"])
 
     def test_a_lua_error_is_logged_and_the_rest_still_goes(self) -> None:
-        self.responses["'start'"] = "error: algo falló en Lua".encode()
+        self.responses["'start'"] = "error: something failed in Lua".encode()
         source = ScriptedPinchSource([[PinchEvent(GESTURE_BEGIN, 3), PinchEvent(GESTURE_UPDATE, 3, dx=5),
                                        PinchEvent(GESTURE_END, 3)]])
         with self.assertLogs("workspace_swipe_pinch", level="ERROR") as logs:
             sent = PinchSwipeService(source, self.client).forward_pending_gestures()
         self.assertEqual(sent, 1)
-        self.assertIn("fase start", logs.output[0])
-        self.assertIn("algo falló en Lua", logs.output[0])
+        self.assertIn("phase start", logs.output[0])
+        self.assertIn("something failed in Lua", logs.output[0])
 
     def test_hyprland_gone_propagates(self) -> None:
         self.fake.close()
@@ -126,13 +126,13 @@ class PinchSwipeServiceTests(unittest.TestCase):
         runner.join(timeout=5)
         service.close()
         source.close()
-        self.assertFalse(runner.is_alive(), "run() debe terminar cuando el socket de Hyprland desaparece")
+        self.assertFalse(runner.is_alive(), "run() must end when the Hyprland socket disappears")
         self.assertEqual(result, [0])
         self.assertEqual(source.udev_events, 1)
 
     def test_stop_ends_run_immediately(self) -> None:
         source = ScriptedPinchSource([])
-        # Espera larga a propósito: stop() tiene que despertar el select, no esperar el chequeo.
+        # Deliberately long wait: stop() must wake the select, not wait for the check.
         service = PinchSwipeService(source, self.client, alive_check_seconds=60)
         import threading
         runner = threading.Thread(target=service.run)
@@ -144,8 +144,8 @@ class PinchSwipeServiceTests(unittest.TestCase):
         elapsed = time.monotonic() - stopped
         service.close()
         source.close()
-        self.assertFalse(runner.is_alive(), "stop() debe cortar el loop")
-        self.assertLess(elapsed, 0.5, f"stop() tardó {elapsed:.2f} s")
+        self.assertFalse(runner.is_alive(), "stop() must break the loop")
+        self.assertLess(elapsed, 0.5, f"stop() took {elapsed:.2f} s")
 
     def test_two_finger_pinches_never_reach_hyprland(self) -> None:
         source = ScriptedPinchSource([[PinchEvent(GESTURE_BEGIN, 2), PinchEvent(GESTURE_UPDATE, 2, dx=50),
@@ -156,12 +156,12 @@ class PinchSwipeServiceTests(unittest.TestCase):
 
 class LogFilePathTests(unittest.TestCase):
     def test_uses_xdg_state_home(self) -> None:
-        self.assertEqual(log_file_path({"XDG_STATE_HOME": "/tmp/estado"}),
-                         Path("/tmp/estado/omarchy-spaces/workspace-swipe-pinch.log"))
+        self.assertEqual(log_file_path({"XDG_STATE_HOME": "/tmp/state"}),
+                         Path("/tmp/state/omarchy-spaces/workspace-swipe-pinch.log"))
 
 
 class ScriptProcessTests(unittest.TestCase):
-    """El script real, como lo arranca workspace-swipe.lua (python3 -I)."""
+    """The real script, as workspace-swipe.lua starts it (python3 -I)."""
 
     def run_script(self, environment: dict[str, str], timeout: float = 20) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-I", str(SCRIPT)], env=environment, capture_output=True,
@@ -177,37 +177,37 @@ class ScriptProcessTests(unittest.TestCase):
             self.assertIn("HYPRLAND_INSTANCE_SIGNATURE", log)
 
     def test_starts_reads_sensitivity_and_stops_on_sigterm(self) -> None:
-        """Con un Hyprland falso: arranca, lee la sensibilidad y termina limpio con SIGTERM."""
+        """With a fake Hyprland: starts, reads the sensitivity and exits cleanly on SIGTERM."""
         fake = FakeHyprlandSocket(lambda request: b'{"option": "input:sensitivity", "float": 0.0, "set": true }'
                                   if request.startswith(b"j/getoption") else b"ok")
         runtime = Path(fake.path).parent
-        signature_directory = runtime / "hypr" / "firma"
+        signature_directory = runtime / "hypr" / "signature"
         signature_directory.mkdir(parents=True)
         (signature_directory / ".socket.sock").symlink_to(fake.path)
         with tempfile.TemporaryDirectory() as state:
             environment = {"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": state,
-                           "XDG_RUNTIME_DIR": str(runtime), "HYPRLAND_INSTANCE_SIGNATURE": "firma"}
+                           "XDG_RUNTIME_DIR": str(runtime), "HYPRLAND_INSTANCE_SIGNATURE": "signature"}
             process = subprocess.Popen([sys.executable, "-I", str(SCRIPT)], env=environment,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             try:
                 log = Path(state, "omarchy-spaces", "workspace-swipe-pinch.log")
                 deadline = time.monotonic() + 10
-                while time.monotonic() < deadline and not (log.exists() and "Escuchando" in log.read_text()):
+                while time.monotonic() < deadline and not (log.exists() and "Listening" in log.read_text()):
                     if process.poll() is not None:
                         break
                     time.sleep(0.1)
                 if process.poll() is not None:
-                    # Sin permiso sobre el touchpad sale con 2 y un mensaje claro: también es válido.
+                    # Without permission on the touchpad it exits with 2 and a clear message: also valid.
                     self.assertEqual(process.returncode, 2, process.stderr.read())
-                    self.assertIn("regla udev", log.read_text())
-                    self.skipTest("sin permiso sobre el touchpad: se verificó el error, no el cierre por señal")
+                    self.assertIn("udev rule", log.read_text())
+                    self.skipTest("no permission on the touchpad: the error was verified, not the signal shutdown")
                 self.assertIn(b"j/getoption input:sensitivity", fake.requests)
-                self.assertIsNone(process.poll(), "el servicio debe seguir corriendo hasta la señal")
+                self.assertIsNone(process.poll(), "the service must keep running until the signal")
                 signal_sent = time.monotonic()
                 process.send_signal(15)
                 self.assertEqual(process.wait(timeout=10), 0)
-                self.assertLess(time.monotonic() - signal_sent, 1.0, "SIGTERM debe cerrar el servicio en el acto")
-                self.assertIn("Señal de cierre recibida", log.read_text(encoding="utf-8"))
+                self.assertLess(time.monotonic() - signal_sent, 1.0, "SIGTERM must shut the service down immediately")
+                self.assertIn("Shutdown signal received", log.read_text(encoding="utf-8"))
             finally:
                 if process.poll() is None:
                     process.kill()

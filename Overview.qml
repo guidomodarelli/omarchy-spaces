@@ -8,22 +8,23 @@ import qs.Commons as Commons
 import "lib/spaces.js" as Spaces
 import "lib/layout.js" as Layout
 
-// Selector de ventanas del escritorio, con las ventanas en la posición y el
-// tamaño que tienen en pantalla para reconocerlas por dónde están. Dos modos:
-// grid (Alt + Tab o tres dedos hacia arriba), una tarjeta por ventana con el
-// monitor en miniatura, y single (Alt + `), una sola ventana a la vez.
-// En los dos modos, como Mission Control, la ventana sale de su lugar en
-// pantalla y se desliza hasta su tarjeta o la miniatura (reveal va de 0 a 1), y
-// al elegir vuelve a su lugar. En single, cambiar de ventana es un fundido.
+// Window picker for the current space. Windows are drawn at the position and
+// size they have on screen, so they can be recognized by where they are. Two
+// modes: grid (Alt + Tab or three fingers up), one card per window with a
+// miniature of the monitor, and single (Alt + `), one window at a time.
+// In both modes, like Mission Control, the window leaves its place on screen
+// and slides to its card or the miniature (reveal goes from 0 to 1), and on
+// selection it returns to its place. In single, switching windows is a
+// crossfade.
 //
-// En grid, arriba está la barra de escritorios de Mission Control: los nombres
-// de los escritorios, que se agrandan a miniaturas al acercar el mouse al borde
-// de arriba, con un segundo deslizamiento de tres dedos hacia arriba, al
-// arrastrar una ventana o al abrir con Ctrl + Super + flecha arriba. Clic en un
-// escritorio va a él; soltar una ventana encima la manda ahí; el "+" agrega un
-// escritorio, la "x" de cada uno lo quita, arrastrar un escritorio sobre otro
-// lo lleva a ese lugar y doble clic en el nombre lo renombra
-// (workspace-desktops.lua, que guarda los nombres en namesFile).
+// In grid, the Mission Control spaces bar is at the top: the space names,
+// which grow into miniatures when the mouse nears the top edge, on a second
+// three-finger swipe up, when dragging a window, or when opened with
+// Ctrl + Super + Up arrow. Clicking a space goes to it; dropping a window on
+// it sends the window there; the "+" adds a space, the "x" on each one
+// removes it, dragging a space onto another moves it to that position and
+// double-clicking the name renames it (workspace-desktops.lua, which stores
+// the names in namesFile).
 Item {
   id: root
 
@@ -44,79 +45,80 @@ Item {
   property int initialIndex: -1
   property int currentIndex: -1
   property string mode: "grid"
-  // De dónde vino la apertura: "keyboard" (Alt + Tab, Alt + `, con Alt
-  // apretado), "touchpad" o "shortcut" (Ctrl + Super + flecha arriba). Fuera de
-  // "keyboard" el selector toma el teclado para Escape, flechas y Enter.
+  // Where the opening came from: "keyboard" (Alt + Tab, Alt + `, with Alt
+  // held), "touchpad" or "shortcut" (Ctrl + Super + Up arrow). Unless it is
+  // "keyboard", the picker takes the keyboard for Escape, arrows and Enter.
   property string source: "keyboard"
   readonly property bool ownsKeyboard: source !== "keyboard"
 
-  // Barra de escritorios: false muestra solo los nombres y true las miniaturas.
+  // Spaces bar: false shows only the names and true shows the miniatures.
   property bool spacesExpanded: false
   property real spacesReveal: spacesExpanded ? 1 : 0
   Behavior on spacesReveal { NumberAnimation { duration: Commons.Style.duration(root.spacesDuration); easing.type: Easing.OutCubic } }
   readonly property int spacesDuration: 260
-  // Deslizamiento hacia arriba con la grilla ya abierta: agranda la barra.
+  // Upward swipe with the grid already open: enlarges the bar.
   property bool spacesSwipe: false
   readonly property var monitorName: Hyprland.focusedMonitor?.name ?? ""
   readonly property int currentWorkspaceId: workspace?.id ?? 0
   readonly property var spaces: Spaces.spacesFor(Hyprland.workspaces.values.map(item => ({ id: item.id, monitor: item.monitor?.name ?? "" })),
     targetScreen?.name ?? monitorName, currentWorkspaceId)
 
-  // Ventana que se está arrastrando hacia un escritorio, dónde está el puntero
-  // (en el panel), de qué punto de la ventana se la tomó (0 a 1) y el
-  // escritorio de la barra que tiene debajo (0 si ninguno).
+  // Window being dragged toward a space, where the pointer is (in the panel),
+  // which point of the window it was grabbed by (0 to 1) and the bar space
+  // under it (0 if none).
   property var draggedWindow: null
   property point dragPoint: Qt.point(0, 0)
   property point dragGrab: Qt.point(0.5, 0.5)
-  // Tamaño de la ventana al empezar a arrastrarla: su tarjeta sale de la
-  // grilla y deja de ser la referencia.
+  // Size of the window when the drag started: its card leaves the grid and
+  // stops being the reference.
   property size dragSize: Qt.size(1, 1)
-  // Ventana que vuelve a su tarjeta después de soltarla fuera de un escritorio.
+  // Window returning to its card after being dropped outside a space.
   property var returningWindow: null
   property int dropTargetId: 0
-  // Ventana soltada sobre otro escritorio: oculta hasta que Hyprland la saca
-  // de este, para que no vuelva un instante a su tarjeta.
+  // Window dropped on another space: hidden until Hyprland takes it out of
+  // this one, so it does not flash back to its card.
   property var droppedWindow: null
   onWindowsChanged: if (droppedWindow && !windows.includes(droppedWindow)) droppedWindow = null
-  // Movimiento mínimo, en píxeles, para que apretar una tarjeta sea arrastrar.
+  // Minimum movement, in pixels, for pressing a card to count as a drag.
   readonly property int dragThreshold: 8
-  // Encima de un escritorio la ventana se achica, como en la Mac.
+  // Over a space the window shrinks, as on the Mac.
   readonly property real dragScale: dropTargetId ? 0.45 : 0.85
 
-  // Escritorio de la barra que se está arrastrando para reordenarlo, cuánto se
-  // corrió del lugar donde se lo tomó y el escritorio cuyo lugar va a tomar.
+  // Bar space being dragged to reorder it, how far it moved from where it was
+  // grabbed and the space whose place it will take.
   property int draggedSpaceId: 0
   property real spaceDragOffset: 0
   property int spaceDropId: 0
   readonly property int draggedSpaceIndex: spaces.findIndex(item => item.id === draggedSpaceId)
   readonly property int spaceDropIndex: spaces.findIndex(item => item.id === spaceDropId)
-  // Soltado, el escritorio termina de ir a su lugar mientras Hyprland lo
-  // reordena; la barra se rearma cuando llegan los escritorios nuevos.
+  // Once dropped, the space finishes sliding to its place while Hyprland
+  // reorders it; the bar is rebuilt when the new spaces arrive.
   property bool spacesSettling: false
   readonly property int spacesSpacing: 18
-  // Al reordenar, Hyprland cambia varios números seguidos y la barra se rearma
-  // con miniaturas que tienen que volver a capturarse: mientras tanto se
-  // muestra una foto de la barra ya ordenada (frozenSpaces), que se va cuando
-  // las miniaturas nuevas están listas.
+  // When reordering, Hyprland changes several numbers in a row and the bar is
+  // rebuilt with miniatures that have to be captured again: meanwhile a
+  // snapshot of the already-reordered bar is shown (frozenSpaces), which goes
+  // away when the new miniatures are ready.
   property url frozenSpaces: ""
-  // Tiempo para que el escritorio soltado termine de deslizarse a su lugar
-  // antes de sacar la foto, y para que las miniaturas nuevas se capturen.
+  // Time for the dropped space to finish sliding to its place before the
+  // snapshot is taken, and for the new miniatures to be captured.
   readonly property int spacesSlideMs: 170
-  // La foto se va cuando todas las miniaturas tienen sus capturas y su fondo
-  // (se revisa cada spacesReadyPollMs, hasta spacesReadyMaxMs), fundiéndose en
-  // spacesUnfreezeMs para que cualquier diferencia no se vea de golpe.
+  // The snapshot goes away when all the miniatures have their captures and
+  // their background (checked every spacesReadyPollMs, up to spacesReadyMaxMs),
+  // fading out over spacesUnfreezeMs so any difference does not show abruptly.
   readonly property int spacesReadyPollMs: 30
   readonly property int spacesReadyMaxMs: 700
   readonly property int spacesUnfreezeMs: 120
   property real frozenOpacity: 1
   property bool spacesUnfreezing: false
-  // Las animaciones de la barra, apagadas mientras se rearma debajo de la foto.
+  // The bar animations, turned off while it is rebuilt under the snapshot.
   property bool spacesAnimated: true
   /**
-   * Llegaron los escritorios reordenados: el arrastre se limpia ya, debajo de
-   * la foto y sin animar. El escritorio arrastrado se identifica por su número,
-   * que Hyprland acaba de cambiar, así que dejarlo hasta sacar la foto movería
-   * a otro escritorio y lo haría volver a su lugar con animación.
+   * The reordered spaces arrived: the drag is cleared right away, under the
+   * snapshot and without animation. The dragged space is identified by its
+   * number, which Hyprland just changed, so leaving it until the snapshot is
+   * removed would move another space and make it return to its place with
+   * animation.
    */
   onSpacesChanged: if (spacesSettling && frozenSpaces.toString()) {
     spacesAnimated = false
@@ -126,9 +128,9 @@ Item {
     unfreezeTimer.restart()
   }
 
-  // Escritorio cuyo nombre se está editando (0 si ninguno).
+  // Space whose name is being edited (0 if none).
   property int renamingSpaceId: 0
-  // Nombres propios de los escritorios (id -> nombre), de workspace-desktops.lua.
+  // Custom space names (id -> name), from workspace-desktops.lua.
   readonly property string namesFile: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy-spaces/desktop-names"
   property var spaceNames: ({})
 
@@ -142,47 +144,46 @@ Item {
     onLoadFailed: root.spaceNames = ({})
   }
 
-  // Al ir a otro escritorio el selector se desvanece en lugar de devolver las
-  // ventanas a su lugar, que ya no es el que se ve.
+  // When going to another space the picker fades out instead of returning the
+  // windows to their place, which is no longer the one being shown.
   property real fade: 1
 
-  // Avance de la transición de la grilla: 0 deja cada ventana en su lugar real
-  // de la pantalla y 1 en su tarjeta. Con el touchpad sigue al dedo.
+  // Progress of the grid transition: 0 leaves each window at its real place on
+  // screen and 1 at its card. With the touchpad it follows the finger.
   property real reveal: 0
-  // La grilla vuelve a 0 antes de cerrarse.
+  // The grid goes back to 0 before closing.
   property bool closing: false
-  // Deslizando hacia abajo con la grilla abierta, que la cierra con el dedo.
+  // Swiping down with the grid open, which closes it with the finger.
   property bool swipeClosing: false
-  // Deslizamiento que no le toca al selector (arriba con la grilla ya abierta).
+  // Swipe that is not for the picker (up with the grid already open).
   property bool swipeIgnored: false
-  // Duración de una transición completa, como Mission Control.
+  // Duration of a full transition, like Mission Control.
   readonly property int revealDuration: 380
-  // En single, el fundido entre una ventana y la siguiente, y el tamaño desde
-  // el que crece la nueva.
+  // In single, the crossfade between one window and the next, and the size
+  // the new one grows from.
   readonly property int singleSwitchDuration: 220
   readonly property real singleSwitchScale: 0.94
-  // Avance mínimo del dedo para que la grilla quede abierta (o se cierre) al
-  // soltar; por debajo vuelve a como estaba.
+  // Minimum finger travel for the grid to stay open (or close) on release;
+  // below it, it goes back to how it was.
   readonly property real swipeCommitProgress: 0.25
-  // Debe coincidir con swipe_event de workspace-overview.lua.
+  // Must match swipe_event in workspace-overview.lua.
   readonly property string swipeEventName: "omarchy-spaces-overview"
 
-  // Lado mínimo, en píxeles de la miniatura, de una ventana muy chica, para
-  // que se pueda ver y clickear.
+  // Minimum side, in miniature pixels, of a very small window, so it can be
+  // seen and clicked.
   readonly property int minimumWindowSide: 36
 
-  // Fondo de escritorio actual de Omarchy: un enlace que Omarchy cambia al
-  // elegir otro fondo o tema. Se resuelve al abrir el selector para mostrar
-  // siempre el fondo vigente detrás de las ventanas.
+  // Current Omarchy desktop background: a link that Omarchy changes when
+  // another background or theme is chosen. It is resolved when the picker
+  // opens so the current background is always shown behind the windows.
   readonly property string backgroundLink: Quickshell.env("HOME") + "/.local/state/omarchy/current/background"
-  // Extensiones de fondos animados, que Image no puede dibujar: con ellos
-  // queda el color liso.
+  // Extensions of animated backgrounds, which Image cannot draw: with them
+  // the plain color remains.
   readonly property var videoExtensions: ["mp4", "webm", "mkv", "mov", "avi", "m4v"]
   property string backgroundPath: ""
   readonly property url backgroundSource: backgroundPath ? "file://" + backgroundPath.split("/").map(encodeURIComponent).join("/") : ""
-  // Un solo tamaño de decodificación para todas las miniaturas, para que
-  // compartan la misma imagen en la caché de Qt en lugar de decodificar una
-  // por tarjeta.
+  // A single decode size for all the miniatures, so they share the same image
+  // in the Qt cache instead of decoding one per card.
   readonly property size backgroundDecodeSize: Qt.size(Math.round((targetScreen?.width ?? 1920) * 0.5),
     Math.round((targetScreen?.height ?? 1080) * 0.5))
 
@@ -205,9 +206,9 @@ Item {
   Component.onCompleted: refreshBackground()
 
   /**
-   * Abre el selector, o retoma uno que se estaba cerrando. Con animate, la
-   * grilla arranca con las ventanas en su lugar y se despliega sola; sin él,
-   * reveal queda donde lo deje el dedo.
+   * Opens the picker, or resumes one that was closing. With animate, the grid
+   * starts with the windows in their place and unfolds by itself; without it,
+   * reveal stays wherever the finger left it.
    */
   function open(animate) {
     if (opened) {
@@ -237,13 +238,13 @@ Item {
   function animateReveal(target) {
     revealAnimation.stop()
     revealAnimation.to = target
-    // Un tramo parcial (el dedo soltó a mitad) tarda lo proporcional.
+    // A partial stretch (the finger let go midway) takes proportionally less.
     revealAnimation.duration = Commons.Style.duration(Math.max(120, revealDuration * Math.abs(target - reveal)))
     revealAnimation.start()
   }
 
-  // Cierra devolviendo cada ventana a su lugar; un selector que todavía no se
-  // desplegó se cierra en el acto.
+  // Closes by returning each window to its place; a picker that has not
+  // unfolded yet closes immediately.
   function close() {
     if (!opened) return
     if (reveal <= 0) {
@@ -271,18 +272,18 @@ Item {
     if (!window || !root.windows.includes(window)) return
     const address = String(window.address || "").replace(/^0x/, "")
     if (!/^[0-9a-f]+$/i.test(address)) return
-    // La elegida vuelve a su lugar por encima de las demás.
+    // The chosen one returns to its place above the others.
     root.currentIndex = root.windows.indexOf(window)
-    // Primero se suelta el teclado (dismiss pasa a closing): mientras la capa
-    // lo tiene en exclusiva, Hyprland ignora cualquier cambio de foco.
+    // The keyboard is released first (dismiss goes to closing): while the
+    // layer holds it exclusively, Hyprland ignores any focus change.
     root.dismiss()
     pendingFocus.start(address)
   }
 
   /**
-   * Enfoca la ventana elegida apenas Hyprland lo acepta: la capa suelta el
-   * teclado en su próximo commit, no en el acto, así que reintenta cada
-   * intervalo hasta ver la ventana activa o agotar los intentos.
+   * Focuses the chosen window as soon as Hyprland accepts it: the layer
+   * releases the keyboard on its next commit, not immediately, so it retries
+   * every interval until the window is active or the attempts run out.
    */
   Timer {
     id: pendingFocus
@@ -309,7 +310,7 @@ Item {
         return
       }
       if (attempts >= maximumAttempts) {
-        console.warn("workspace-overview: Hyprland no enfocó la ventana 0x" + address + " tras " + attempts + " intentos")
+        console.warn("workspace-overview: Hyprland did not focus window 0x" + address + " after " + attempts + " attempts")
         stop()
         return
       }
@@ -319,9 +320,9 @@ Item {
     }
   }
 
-  // Cerrar con el mouse sale también del submap del selector: Hyprland no
-  // dispara el atajo de soltar Alt después de un clic, y sin esto el próximo
-  // Alt + Tab seguiría el gesto ya cancelado.
+  // Closing with the mouse also leaves the picker submap: Hyprland does not
+  // fire the Alt-release shortcut after a click, and without this the next
+  // Alt + Tab would follow the already cancelled gesture.
   function dismiss() {
     cancelledGesture = activeGesture
     close()
@@ -333,17 +334,18 @@ Item {
   }
 
   /**
-   * Tres dedos en el touchpad (workspace-overview.lua). direction "up" abre la
-   * grilla siguiendo al dedo y "down" la cierra; progress es el avance del
-   * dedo en esa dirección, de 0 a 1. Al soltar, la grilla termina de abrirse o
-   * de cerrarse si el dedo pasó swipeCommitProgress, y si no vuelve atrás.
+   * Three fingers on the touchpad (workspace-overview.lua). direction "up"
+   * opens the grid following the finger and "down" closes it; progress is the
+   * finger travel in that direction, from 0 to 1. On release, the grid
+   * finishes opening or closing if the finger passed swipeCommitProgress, and
+   * otherwise goes back.
    */
   function handleSwipe(direction, phase, progress) {
     if (phase === "start") {
       swipeClosing = direction === "down" && opened && mode === "grid"
       swipeIgnored = direction === "up" ? opened && !closing : !swipeClosing
-      // Otro deslizamiento hacia arriba con la grilla abierta agranda la barra
-      // de escritorios, como en la Mac.
+      // Another upward swipe with the grid open enlarges the spaces bar, as on
+      // the Mac.
       spacesSwipe = swipeIgnored && direction === "up" && mode === "grid"
       if (swipeIgnored) return
       revealAnimation.stop()
@@ -366,7 +368,8 @@ Item {
       reveal = swipeClosing ? 1 - progress : progress
       return
     }
-    // Abrir y cerrar se confirman igual; si no se confirma, vuelve a como estaba.
+    // Opening and closing are confirmed the same way; if not confirmed, it goes
+    // back to how it was.
     const committed = phase === "finish" && progress >= swipeCommitProgress
     const keepOpen = swipeClosing ? !committed : committed
     if (keepOpen) animateReveal(1)
@@ -374,9 +377,8 @@ Item {
   }
 
   /**
-   * Ctrl + Super + flecha arriba: abre la grilla con la barra de escritorios
-   * ya agrandada, o la cierra si está abierta, como Ctrl + flecha arriba en
-   * la Mac.
+   * Ctrl + Super + Up arrow: opens the grid with the spaces bar already
+   * enlarged, or closes it if open, like Ctrl + Up arrow on the Mac.
    */
   function toggleMissionControl() {
     if (opened && !closing) {
@@ -408,14 +410,14 @@ Item {
     spacesExpanded = true
   }
 
-  // Lugar de cada escritorio de la barra, en coordenadas del panel.
+  // Place of each bar space, in panel coordinates.
   function spaceBoxes() {
     const boxes = []
     for (let index = 0; index < spaceItems.count; index++) {
       const item = spaceItems.itemAt(index)
       if (!item) continue
-      // Lugar en la fila, sin el corrimiento del arrastre: así el destino no
-      // cambia mientras los escritorios se abren paso.
+      // Place in the row, without the drag offset: this way the target does not
+      // change while the spaces make way.
       const corner = spacesRow.mapToItem(flyingLayer, item.x, item.y)
       boxes.push({ id: item.modelData.id, x: corner.x, y: corner.y, width: item.width, height: item.height })
     }
@@ -428,14 +430,15 @@ Item {
   }
 
   /**
-   * Suelta la ventana arrastrada: encima de otro escritorio la manda ahí sin
-   * seguirla; encima del "+", a un escritorio nuevo. Si no, vuelve a su tarjeta.
+   * Drops the dragged window: over another space it sends it there without
+   * following it; over the "+", to a new space. Otherwise it returns to its
+   * card.
    */
   function endDrag() {
     const window = draggedWindow
     const space = spaces.find(item => item.id === dropTargetId)
     if (!window || !space || space.id === currentWorkspaceId) {
-      // Vuelve a la grilla: las demás le hacen lugar y ella se desliza al suyo.
+      // Returns to the grid: the others make room for it and it slides to its own.
       returningWindow = window
       returnTimer.restart()
       resetDrag()
@@ -446,7 +449,7 @@ Item {
       ? Spaces.addDesktopCommand(targetScreen?.name ?? monitorName, window.address)
       : Spaces.moveWindowCommand(window.address, space.id)
     if (!command) {
-      console.warn("workspace-overview: no se pudo mover la ventana " + window.address + " al escritorio " + space.id)
+      console.warn("workspace-overview: could not move window " + window.address + " to space " + space.id)
       return
     }
     droppedWindow = window
@@ -462,14 +465,14 @@ Item {
     onTriggered: root.returningWindow = null
   }
 
-  // Si Hyprland no la mueve, la ventana soltada vuelve a verse.
+  // If Hyprland does not move it, the dropped window becomes visible again.
   Timer {
     id: droppedTimer
     interval: 800
     onTriggered: root.droppedWindow = null
   }
 
-  // El "+" agrega un escritorio vacío al final, sin ir a él, como en la Mac.
+  // The "+" adds an empty space at the end, without going to it, as on the Mac.
   function addSpace() {
     Hyprland.dispatch(Spaces.addDesktopCommand(targetScreen?.name ?? monitorName, ""))
     Hyprland.refreshWorkspaces()
@@ -491,8 +494,8 @@ Item {
   }
 
   /**
-   * Suelta un escritorio arrastrado: si quedó sobre otro, se desliza hasta ese
-   * lugar y Hyprland lo reordena; si no, vuelve al suyo.
+   * Drops a dragged space: if it ended up over another, it slides to that
+   * place and Hyprland reorders it; otherwise it returns to its own.
    */
   function endSpaceDrag() {
     const command = Spaces.moveDesktopCommand(draggedSpaceId, spaceDropId)
@@ -508,7 +511,7 @@ Item {
     commitTimer.restart()
   }
 
-  // Con el escritorio ya en su lugar, congela la barra y pide el reordenado.
+  // With the space already in place, freezes the bar and requests the reorder.
   Timer {
     id: commitTimer
     property string command: ""
@@ -531,8 +534,8 @@ Item {
     return true
   }
 
-  // La barra nueva ya se armó: espera a que se capturen las miniaturas y
-  // después funde la foto.
+  // The new bar is already built: waits for the miniatures to be captured and
+  // then fades out the snapshot.
   Timer {
     id: unfreezeTimer
     property int elapsed: 0
@@ -558,7 +561,8 @@ Item {
     onFinished: root.finishSpaceDrag()
   }
 
-  // Si Hyprland no reordena (o no avisa), la barra vuelve a como estaba.
+  // If Hyprland does not reorder (or does not report), the bar goes back to how
+  // it was.
   Timer {
     id: settleTimer
     interval: 800
@@ -566,7 +570,7 @@ Item {
   }
 
   function startRename(workspaceId) {
-    // Para escribir el nombre el selector necesita el teclado.
+    // To type the name the picker needs the keyboard.
     source = "shortcut"
     renamingSpaceId = workspaceId
   }
@@ -579,7 +583,7 @@ Item {
   }
 
   function updateSpaceDrag(point) {
-    // El arrastrado está debajo del puntero: cuenta el que queda abajo de él.
+    // The dragged one is under the pointer: count the one below it.
     const target = Spaces.spaceAt(spaceBoxes().filter(box => box.id !== draggedSpaceId), point.x, point.y)
     const space = spaces.find(item => item.id === target)
     spaceDropId = space && !space.isNew && target !== draggedSpaceId ? target : 0
@@ -594,9 +598,9 @@ Item {
   }
 
   /**
-   * Va a un escritorio de la barra: el selector suelta el teclado, se
-   * desvanece y Hyprland muestra el escritorio (reintenta como pendingFocus,
-   * porque mientras la capa tiene el teclado Hyprland puede ignorar el cambio).
+   * Goes to a bar space: the picker releases the keyboard, fades out and
+   * Hyprland shows the space (retries like pendingFocus, because while the
+   * layer holds the keyboard Hyprland may ignore the change).
    */
   function goToSpace(workspaceId) {
     if (!(workspaceId > 0)) return
@@ -645,7 +649,7 @@ Item {
         return
       }
       if (attempts >= maximumAttempts) {
-        console.warn("workspace-overview: Hyprland no mostró el escritorio " + workspaceId + " tras " + attempts + " intentos")
+        console.warn("workspace-overview: Hyprland did not show space " + workspaceId + " after " + attempts + " attempts")
         stop()
         return
       }
@@ -654,9 +658,10 @@ Item {
     }
   }
 
-  // Cambio de escritorio con la vista abierta (workspace-swipe.lua): como en
-  // Mission Control, la vista no se cierra; las ventanas del escritorio que se
-  // va salen hacia un costado (una foto) y las del nuevo entran desde el otro.
+  // Space switch with the view open (workspace-swipe.lua): as in Mission
+  // Control, the view does not close; the windows of the outgoing space slide
+  // off to one side (a snapshot) and those of the new one come in from the
+  // other.
   readonly property string switcherEventName: "omarchy-spaces-switcher"
   readonly property string overviewSwitchEventName: "omarchy-spaces-overview-switch"
   readonly property string swipeDoneFunction: "omarchy_spaces_slide_done"
@@ -664,9 +669,9 @@ Item {
   readonly property bool handlesSwitches: opened && !closing
   onHandlesSwitchesChanged: Hyprland.dispatch("function() " + overviewVisibleGlobal + " = " + handlesSwitches + " end")
   readonly property int switchMs: 320
-  // Parte del ancho que se corren las ventanas al cambiar.
+  // Fraction of the width the windows shift when switching.
   readonly property real switchShift: 0.25
-  // 1: el nuevo está a la derecha (las ventanas se van a la izquierda).
+  // 1: the new one is on the right (the windows go off to the left).
   property int switchDirection: 1
   property real switchProgress: 1
   property url outgoingCards: ""
@@ -692,7 +697,7 @@ Item {
     Hyprland.dispatch("function() " + swipeDoneFunction + "(" + token + ") end")
   }
 
-  /** Foto de las ventanas actuales, después el cambio real y el deslizamiento. */
+  /** Snapshot of the current windows, then the real switch and the slide. */
   function beginSwitch(token, fromId, toId) {
     if (!handlesSwitches || mode !== "grid" || reveal < 1) {
       finishSwitch(token)
@@ -735,7 +740,7 @@ Item {
     }
   }
 
-  // Abierta desde el touchpad no hay Alt que soltar: el teclado elige.
+  // Opened from the touchpad there is no Alt to release: the keyboard picks.
   function moveSelection(offset) {
     const count = windows.length
     if (!count) return
@@ -743,9 +748,9 @@ Item {
   }
 
   /**
-   * Geometría de una ventana relativa al monitor, en píxeles lógicos, a partir
-   * de `at` y `size` de `hyprctl clients`. Devuelve null si Hyprland todavía
-   * no la informó.
+   * Geometry of a window relative to the monitor, in logical pixels, from
+   * `at` and `size` of `hyprctl clients`. Returns null if Hyprland has not
+   * reported it yet.
    */
   function geometryOf(window) {
     const details = window?.lastIpcObject
@@ -762,24 +767,24 @@ Item {
       root.latestSerial = serial
       if (identifier !== root.activeGesture) {
         root.activeGesture = identifier
-        // Un selector ya abierto (por ejemplo, desde el touchpad) se reusa:
-        // Tab avanza desde la ventana que tiene marcada, sin cerrarlo y
-        // volverlo a abrir. Pasa a manejarlo el teclado, así que suelta el
-        // teclado que había tomado para Escape, flechas y Enter.
+        // An already open picker (for example, from the touchpad) is reused:
+        // Tab advances from the window it has marked, without closing it and
+        // reopening it. The keyboard takes over, so it releases the keyboard
+        // it had taken for Escape, arrows and Enter.
         const reuse = root.opened && !root.closing && root.currentIndex >= 0
         root.source = "keyboard"
         if (!root.opened) root.mode = mode === "single" ? "single" : "grid"
         root.initialIndex = reuse ? root.currentIndex : root.activeWindowIndex()
       }
       const count = root.windows.length
-      // steps es negativo al recorrer hacia atrás (Alt + Shift + Tab).
+      // steps is negative when going backwards (Alt + Shift + Tab).
       const index = count ? ((root.initialIndex + steps) % count + count) % count : -1
       if (finish) {
         if (index >= 0) root.select(root.windows[index])
         else root.close()
       } else {
         root.open(true)
-        // Uno que quedó a medio abrir (el dedo soltó a mitad) termina de abrirse.
+        // One left half open (the finger let go midway) finishes opening.
         if (root.reveal < 1 && !revealAnimation.running) root.animateReveal(1)
         root.currentIndex = index
       }
@@ -809,9 +814,9 @@ Item {
     }
   }
 
-  // El fondo de escritorio dentro de un monitor en miniatura, recortado para
-  // cubrirlo igual que en pantalla. Sin fondo resuelto queda el color liso del
-  // monitor.
+  // The desktop background inside a miniature monitor, cropped to cover it
+  // the same way as on screen. With no resolved background the monitor's
+  // plain color remains.
   Component {
     id: desktopBackground
     Image {
@@ -832,13 +837,13 @@ Item {
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    // Abierto desde el touchpad toma el teclado para Escape, flechas y Enter;
-    // con Alt + Tab lo maneja Hyprland, así que no lo toma.
+    // Opened from the touchpad it takes the keyboard for Escape, arrows and
+    // Enter; with Alt + Tab Hyprland handles it, so it does not take it.
     WlrLayershell.keyboardFocus: root.opened && root.ownsKeyboard && !root.closing
       ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-spaces-overview"
 
-    // Al ir a otro escritorio desde la barra, todo se desvanece junto.
+    // When going to another space from the bar, everything fades out together.
     Binding { target: panel.contentItem; property: "opacity"; value: root.fade }
 
     Item {
@@ -854,11 +859,10 @@ Item {
       }
     }
 
-    // Detrás del selector, el fondo de escritorio difuminado en lugar de las
-    // ventanas reales, con un velo oscuro para que se lean las tarjetas. Sin
-    // fondo resuelto queda solo el velo, más opaco, sobre el escritorio. En
-    // grid aparece junto con la grilla, así al principio se ven las ventanas
-    // reales.
+    // Behind the picker, the blurred desktop background instead of the real
+    // windows, with a dark veil so the cards are legible. With no resolved
+    // background only the veil remains, more opaque, over the desktop. In grid
+    // it appears together with the grid, so at first the real windows show.
     Item {
       anchors.fill: parent
       opacity: root.reveal
@@ -885,7 +889,7 @@ Item {
     }
     MouseArea { anchors.fill: parent; onClicked: root.dismiss() }
 
-    // Barra de escritorios de Mission Control (solo en grid).
+    // Mission Control spaces bar (grid only).
     Item {
       id: spacesBar
       visible: root.mode === "grid"
@@ -893,8 +897,8 @@ Item {
       readonly property real screenWidth: Math.max(1, root.targetScreen?.width ?? 1)
       readonly property real screenHeight: Math.max(1, root.targetScreen?.height ?? 1)
       readonly property real thumbnailHeight: Math.round(Math.min(150, panel.height * 0.13))
-      // En píxeles enteros, para que la foto de la barra (frozenSpaces) y la
-      // barra real se dibujen igual de nítidas.
+      // In whole pixels, so the bar snapshot (frozenSpaces) and the real bar
+      // are drawn equally sharp.
       readonly property real thumbnailWidth: Math.round(thumbnailHeight * screenWidth / screenHeight)
       readonly property real labelHeight: 30
       readonly property real thumbnailGap: 8
@@ -903,8 +907,8 @@ Item {
       width: panel.width
       height: labelHeight + (thumbnailHeight + thumbnailGap) * root.spacesReveal
 
-      // Acercar el mouse al borde de arriba agranda la barra. No toma clics:
-      // pasan a los escritorios o, fuera de ellos, cierran el selector.
+      // Moving the mouse near the top edge enlarges the bar. It takes no clicks:
+      // they go to the spaces or, outside them, close the picker.
       MouseArea {
         anchors { left: parent.left; right: parent.right; top: parent.top }
         anchors.topMargin: -spacesBar.y
@@ -914,8 +918,9 @@ Item {
         onContainsMouseChanged: if (containsMouse && root.opened && !root.closing) root.spacesExpanded = true
       }
 
-      // La foto de la barra mientras Hyprland reordena (ver frozenSpaces).
-      // Sin interpolar: en una posición entera se ve igual que la barra real.
+      // The bar snapshot while Hyprland reorders (see frozenSpaces).
+      // Not interpolated: at a whole-pixel position it looks the same as the
+      // real bar.
       Image {
         x: spacesRow.x
         y: spacesRow.y
@@ -936,7 +941,7 @@ Item {
 
         Repeater {
           id: spaceItems
-          // Por id: un cambio en los escritorios no rearma la barra entera.
+          // By id: a change in the spaces does not rebuild the whole bar.
           model: ScriptModel {
             values: root.opened ? root.spaces : []
             objectProp: "id"
@@ -946,15 +951,15 @@ Item {
             id: space
             required property var modelData
             required property int index
-            // Los datos vigentes del escritorio (el modelo conserva el objeto
-            // con el que se creó la entrada).
+            // The current data of the space (the model keeps the object the entry
+            // was created with).
             readonly property var info: root.spaces.find(item => item.id === modelData.id) ?? modelData
             readonly property bool current: modelData.id === root.currentWorkspaceId
             readonly property bool dropTarget: (!!root.draggedWindow && root.dropTargetId === modelData.id)
               || (root.draggedSpaceId > 0 && root.spaceDropId === modelData.id && !root.spacesSettling)
             readonly property bool draggedSpace: root.draggedSpaceId === modelData.id
 
-            // Lista para mostrarse: el fondo cargado y cada ventana capturada.
+            // Ready to be shown: the background loaded and each window captured.
             function thumbnailReady() {
               if (info.isNew || root.spacesReveal <= 0) return true
               const background = thumbnailBackground.item
@@ -965,9 +970,9 @@ Item {
               }
               return true
             }
-            // Arrastrado, sigue al puntero por encima de los demás.
+            // While dragged, it follows the pointer above the others.
             z: draggedSpace ? 10 : 0
-            // Mientras se arrastra otro, los del medio le abren paso.
+            // While another is dragged, the ones in between make way for it.
             readonly property real reorderOffset: Spaces.reorderShift(index, root.draggedSpaceIndex, root.spaceDropIndex)
               * ((spaceItems.itemAt(root.draggedSpaceIndex)?.width ?? 0) + root.spacesSpacing)
             transform: Translate {
@@ -983,11 +988,11 @@ Item {
             width: labelWidth + Math.max(0, spacesBar.thumbnailWidth - labelWidth) * root.spacesReveal
             height: spacesBar.height
 
-            // Clic va al escritorio (o agrega uno, en el "+"); arrastrarlo
-            // sobre otro lo lleva a ese lugar.
-            // Las posiciones van en coordenadas del panel, que no se mueve: el
-            // escritorio arrastrado sí se mueve, y medir contra él haría que se
-            // quede atrás del puntero.
+            // Click goes to the space (or adds one, on the "+"); dragging it over
+            // another moves it to that place.
+            // Positions are in panel coordinates, which do not move: the dragged
+            // space does move, and measuring against it would make it lag behind
+            // the pointer.
             MouseArea {
               id: spacePointer
               property real pressX: 0
@@ -1032,7 +1037,7 @@ Item {
               }
             }
 
-            // El escritorio en miniatura: el fondo y sus ventanas en su lugar.
+            // The space as a miniature: the background and its windows in place.
             Rectangle {
               id: thumbnail
               visible: root.spacesReveal > 0
@@ -1042,8 +1047,8 @@ Item {
               height: Math.round(spacesBar.thumbnailHeight * (0.6 + 0.4 * root.spacesReveal))
               radius: 8
               color: space.info.isNew ? "#26313e" : "#141a22"
-              // El borde va en frameBorder, por encima de las ventanas: una
-              // maximizada no lo tapa.
+              // The border goes in frameBorder, above the windows: a maximized
+              // one does not cover it.
               readonly property int frameWidth: space.dropTarget || space.current ? 3 : 1
               clip: true
               scale: space.dropTarget ? 1.06 : 1
@@ -1061,7 +1066,7 @@ Item {
 
               Repeater {
                 id: miniWindows
-                // Por ventana: mover una no vuelve a capturar las demás.
+                // Per window: moving one does not recapture the others.
                 model: ScriptModel { values: root.spacesReveal > 0 ? space.spaceWindows : [] }
                 delegate: Item {
                   id: miniWindow
@@ -1069,8 +1074,8 @@ Item {
                   readonly property bool captured: miniCapture.hasContent
                   readonly property var area: root.geometryOf(modelData)
                   readonly property real ratio: thumbnail.width / spacesBar.screenWidth
-                  // La que se arrastra, o la que se soltó hasta que Hyprland la
-                  // mueve, no se ve en el escritorio de origen.
+                  // The one being dragged, or the one dropped until Hyprland moves
+                  // it, is not shown in the origin space.
                   visible: !!area && modelData !== root.draggedWindow && modelData !== root.droppedWindow
                   x: (area?.x ?? 0) * ratio
                   y: (area?.y ?? 0) * ratio
@@ -1084,8 +1089,8 @@ Item {
                     captureSource: miniWindow.modelData.wayland ?? null
                     live: false
                     constraintSize: Qt.size(Math.max(1, miniWindow.width * 2), Math.max(1, miniWindow.height * 2))
-                    // Si la barra se rearmó antes de capturar, esta miniatura ya
-                    // no existe (root queda indefinido) y no hay nada que hacer.
+                    // If the bar was rebuilt before capturing, this miniature no
+                    // longer exists (root is undefined) and there is nothing to do.
                     Component.onCompleted: Qt.callLater(function() {
                       if (typeof root !== "undefined" && root.opened && miniCapture.captureSource) miniCapture.captureFrame()
                     })
@@ -1113,7 +1118,8 @@ Item {
               }
             }
 
-            // Quitar el escritorio, como la "x" de la Mac. Con uno solo no se puede.
+            // Remove the space, like the "x" on the Mac. With only one it cannot be
+            // removed.
             Rectangle {
               visible: !space.info.isNew && root.spacesReveal >= 1 && spacePointer.containsMouse || removePointer.containsMouse
               enabled: visible && root.spaces.filter(item => !item.isNew).length > 1
@@ -1146,7 +1152,7 @@ Item {
               }
             }
 
-            // El nombre: solo, con la barra chica, o debajo de la miniatura.
+            // The name: alone, with the small bar, or below the miniature.
             Rectangle {
               anchors.horizontalCenter: parent.horizontalCenter
               y: (spacesBar.thumbnailHeight + spacesBar.thumbnailGap) * root.spacesReveal
@@ -1170,8 +1176,8 @@ Item {
                 textFormat: Text.PlainText
               }
 
-              // Doble clic en el nombre lo edita; un clic va al escritorio,
-              // después de esperar que no sea un doble clic.
+              // Double click on the name edits it; a click goes to the space,
+              // after waiting to make sure it is not a double click.
               MouseArea {
                 anchors.fill: parent
                 enabled: !space.info.isNew && !nameEditor.visible
@@ -1219,8 +1225,8 @@ Item {
       }
     }
 
-    // Sin título, como en la Mac: solo marca el margen y el arranque de la
-    // grilla, debajo de la barra de escritorios.
+    // No title, as on the Mac: it only marks the margin and the start of the
+    // grid, below the spaces bar.
     Text {
       id: heading
       visible: false
@@ -1234,8 +1240,8 @@ Item {
       textFormat: Text.PlainText
     }
 
-    // Modo single (Alt + `): una ventana a la vez, en su lugar. La miniatura y
-    // el título aparecen con reveal; la ventana va aparte, en flyingLayer.
+    // Single mode (Alt + `): one window at a time, in its place. The miniature
+    // and the title appear with reveal; the window goes apart, in flyingLayer.
     Column {
       id: singleColumn
       visible: root.mode === "single"
@@ -1243,7 +1249,7 @@ Item {
       anchors.centerIn: parent
       spacing: 18
 
-      // El monitor en miniatura, con su misma proporción.
+      // The monitor as a miniature, with the same proportions.
       Rectangle {
         id: singleMap
         readonly property real screenWidth: Math.max(1, root.targetScreen?.width ?? 1)
@@ -1263,8 +1269,8 @@ Item {
           id: singleCards
           model: ScriptModel { values: root.opened ? root.windows : [] }
 
-          // Lugar de la ventana en la miniatura: el destino de singleWindow, y
-          // donde se hace clic para elegirla.
+          // Place of the window in the miniature: the destination of
+          // singleWindow, and where to click to choose it.
           delegate: Item {
             id: card
             required property var modelData
@@ -1289,10 +1295,10 @@ Item {
               onClicked: root.select(card.modelData)
             }
 
-            // La ventana en vuelo: con reveal 0 tapa justo a la ventana real y
-            // con reveal 1 queda en la miniatura. Se ve solo la marcada; al
-            // cambiar de ventana, la anterior se desvanece y la nueva aparece
-            // con un leve zoom.
+            // The flying window: with reveal 0 it covers the real window exactly
+            // and with reveal 1 it sits in the miniature. Only the marked one is
+            // seen; when switching windows, the previous one fades out and the
+            // new one appears with a slight zoom.
             Rectangle {
               id: singleWindow
               parent: flyingLayer
@@ -1314,7 +1320,7 @@ Item {
               Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(root.singleSwitchDuration); easing.type: Easing.OutCubic } }
               Behavior on scale { NumberAnimation { duration: Commons.Style.duration(root.singleSwitchDuration); easing.type: Easing.OutCubic } }
               radius: 6 * root.reveal
-              // Sin captura todavía deja ver la ventana real de abajo.
+              // With no capture yet, the real window underneath shows through.
               color: preview.hasContent ? "transparent" : Qt.rgba(0.149, 0.192, 0.243, root.reveal)
 
               ScreencopyView {
@@ -1322,7 +1328,7 @@ Item {
                 anchors { fill: parent; margins: singleWindow.frameWidth * root.reveal }
                 captureSource: card.modelData.wayland ?? null
                 live: false
-                // Con la resolución de la ventana real, nítida al principio y al final.
+                // At the real window's resolution, sharp at the start and the end.
                 constraintSize: Qt.size(singleWindow.startWidth, singleWindow.startHeight)
                 Component.onCompleted: Qt.callLater(function() {
                   if (root.opened && preview.captureSource) preview.captureFrame()
@@ -1342,7 +1348,7 @@ Item {
         }
       }
 
-      // Título de la ventana marcada.
+      // Title of the marked window.
       Text {
         width: singleMap.width
         horizontalAlignment: Text.AlignHCenter
@@ -1354,11 +1360,11 @@ Item {
       }
     }
 
-    // Modo grid (Alt + Tab): una tarjeta por ventana, del tamaño más grande que
-    // entra (lib/layout.js). Cada tarjeta se ubica en su lugar y
-    // se desliza hasta el nuevo cuando la grilla cambia: la ventana que se
-    // arrastra a otro escritorio sale de la grilla al empezar a arrastrarla, y
-    // las demás ocupan su espacio con una sola animación cada una.
+    // Grid mode (Alt + Tab): one card per window, at the largest size that
+    // fits (lib/layout.js). Each card is placed in its slot and slides to the
+    // new one when the grid changes: the window dragged to another space
+    // leaves the grid as soon as the drag starts, and the others take its
+    // space with a single animation each.
     Item {
       id: cardGrid
       visible: root.mode === "grid"
@@ -1373,8 +1379,8 @@ Item {
       readonly property real availableWidth: panel.width - 2 * heading.x
       readonly property real gridTop: heading.y + 12
       readonly property real availableHeight: panel.height - gridTop - heading.y
-      // Ventanas fuera de la grilla: la que se arrastra y la que se soltó en
-      // otro escritorio (hasta que Hyprland la mueve).
+      // Windows outside the grid: the one being dragged and the one dropped on
+      // another space (until Hyprland moves it).
       readonly property var excludedWindows: [root.draggedWindow, root.droppedWindow].filter(window => !!window)
       readonly property var positions: Layout.slotPositions(root.windows, excludedWindows)
       readonly property int placedCount: positions.filter(position => position >= 0).length
@@ -1383,7 +1389,8 @@ Item {
       readonly property int columns: size.columns
       readonly property real cardWidth: size.width
       readonly property real cardHeight: size.height
-      // Solo con la grilla abierta: al abrir y cerrar, las ventanas ya vuelan.
+      // Only with the grid open: when opening and closing, the windows already
+      // fly.
       readonly property bool relayoutAnimated: root.reveal >= 1 && !root.closing
       readonly property int relayoutMs: 320
 
@@ -1393,7 +1400,7 @@ Item {
 
       Repeater {
         id: windowCards
-        // Por ventana: si una se va a otro escritorio, las demás no se rearman.
+        // Per window: if one goes to another space, the others are not rebuilt.
         model: ScriptModel { values: root.opened ? root.windows : [] }
 
         delegate: Column {
@@ -1404,8 +1411,8 @@ Item {
           readonly property bool previewReady: preview.hasContent
           readonly property alias backgroundImage: cardBackground
           readonly property var area: root.geometryOf(modelData)
-          // Lugar en la grilla, o -1 si la ventana está afuera (arrastrada o
-          // soltada en otro escritorio): ahí conserva el último.
+          // Place in the grid, or -1 if the window is outside (dragged or
+          // dropped on another space): there it keeps the last one.
           readonly property int slotPosition: cardGrid.positions[index] ?? -1
           readonly property var targetSlot: slotPosition >= 0 ? cardGrid.slotAt(slotPosition) : null
           readonly property bool placed: slotPosition >= 0
@@ -1413,13 +1420,13 @@ Item {
           readonly property real cardHeight: cardWidth * cardGrid.screenHeight / cardGrid.screenWidth
           readonly property real ratio: cardWidth / cardGrid.screenWidth
 
-          // Lee el lugar en el momento y no targetSlot: al sacar una ventana,
-          // el tamaño nuevo de la grilla puede llegar antes que su lugar -1, y
-          // la tarjeta saldría hacia el lugar viejo con el tamaño nuevo (en
-          // diagonal, a otra fila).
+          // Reads the slot at that moment and not targetSlot: when a window is
+          // taken out, the grid's new size can arrive before its slot -1, and
+          // the card would head to the old slot with the new size (diagonally,
+          // to another row).
           function applySlot() {
             const position = cardGrid.positions[index] ?? -1
-            // Fuera de la grilla se queda quieta donde estaba.
+            // Outside the grid it stays still where it was.
             if (position < 0) return
             const slot = cardGrid.slotAt(position)
             x = slot.x
@@ -1443,18 +1450,18 @@ Item {
           readonly property var windowBox: [Math.round(windowFrame.x), Math.round(windowFrame.y),
             Math.round(windowFrame.width), Math.round(windowFrame.height)]
           spacing: 6
-          // El monitor en miniatura y el título aparecen con la grilla; la
-          // ventana va aparte, en flyingLayer. Fuera de la grilla (arrastrada
-          // o soltada en otro escritorio) se desvanece.
+          // The miniature monitor and the title appear with the grid; the
+          // window goes apart, in flyingLayer. Outside the grid (dragged or
+          // dropped on another space) it fades out.
           property real placedOpacity: placed ? 1 : 0
           Behavior on placedOpacity {
             enabled: cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
           }
           opacity: placedOpacity * root.reveal
-          // Al salir de la grilla se achica y se desvanece, como si se fuera al
-          // fondo: la primera corriéndose a la derecha, la última a la izquierda
-          // y una del medio (o la única) en su lugar.
+          // When leaving the grid it shrinks and fades out, as if going to the
+          // back: the first one shifting right, the last one left, and one in
+          // the middle (or the only one) in place.
           property int exitDirection: 0
           readonly property real exitProgress: 1 - placedOpacity
           readonly property real exitShift: 0.25
@@ -1470,7 +1477,7 @@ Item {
             Translate { x: card.exitDirection * card.exitShift * card.width * card.exitProgress }
           ]
 
-          // El monitor en miniatura, con la ventana en su lugar.
+          // The miniature monitor, with the window in its place.
           Rectangle {
             id: desktop
             width: card.cardWidth
@@ -1483,7 +1490,7 @@ Item {
 
             Loader { id: cardBackground; anchors { fill: parent; margins: desktop.border.width } sourceComponent: desktopBackground }
 
-            // Lugar de la ventana dentro de su tarjeta: el destino de flyingWindow.
+            // Place of the window within its card: the destination of flyingWindow.
             Item {
               id: windowFrame
               width: Math.min(desktop.width, Math.max(root.minimumWindowSide, (card.area?.width ?? cardGrid.screenWidth / 2) * card.ratio))
@@ -1492,8 +1499,8 @@ Item {
               y: Math.max(0, Math.min(desktop.height - height, card.area ? card.area.y * card.ratio : (desktop.height - height) / 2))
             }
 
-            // Clic elige la ventana; arrastrarla hasta un escritorio de la barra
-            // la manda ahí.
+            // Click chooses the window; dragging it onto a bar space sends it
+            // there.
             MouseArea {
               id: pointer
               property point pressPoint: Qt.point(0, 0)
@@ -1532,9 +1539,9 @@ Item {
             }
           }
 
-          // La ventana en vuelo: con reveal 0 tapa justo a la ventana real y con
-          // reveal 1 queda en windowFrame. Vive en flyingLayer, fuera de la
-          // tarjeta, para no desvanecerse ni recortarse con ella.
+          // The flying window: with reveal 0 it covers the real window exactly
+          // and with reveal 1 it sits in windowFrame. It lives in flyingLayer,
+          // outside the card, so it does not fade or get clipped with it.
           Rectangle {
             id: flyingWindow
             parent: flyingLayer
@@ -1546,13 +1553,13 @@ Item {
             readonly property real startWidth: card.area ? card.area.width : windowFrame.width
             readonly property real startHeight: card.area ? card.area.height : windowFrame.height
             readonly property int frameWidth: 2
-            // Arrastrada, sigue al puntero desde el punto donde se la tomó.
+            // Dragged, it follows the pointer from the point where it was grabbed.
             readonly property bool dragged: root.draggedWindow === card.modelData
             property real dragFactor: dragged ? root.dragScale : 1
             Behavior on dragFactor { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
             readonly property real dragWidth: root.dragSize.width * dragFactor
             readonly property real dragHeight: root.dragSize.height * dragFactor
-            // Soltada fuera de un escritorio, vuelve deslizándose a su tarjeta.
+            // Dropped outside a space, it slides back to its card.
             readonly property bool returning: root.returningWindow === card.modelData
             Behavior on x { enabled: flyingWindow.returning; NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic } }
             Behavior on y { enabled: flyingWindow.returning; NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic } }
@@ -1562,13 +1569,14 @@ Item {
             y: dragged ? root.dragPoint.y - root.dragGrab.y * dragHeight : startY + (targetY - startY) * root.reveal
             width: dragged ? dragWidth : startWidth + (windowFrame.width - startWidth) * root.reveal
             height: dragged ? dragHeight : startHeight + (windowFrame.height - startHeight) * root.reveal
-            // Apiladas como en pantalla (la enfocada más reciente arriba), y la
-            // elegida por encima mientras vuelve a su lugar.
+            // Stacked as on screen (the most recently focused on top), and the
+            // chosen one above while it returns to its place.
             z: dragged ? 2000 : (card.selected && root.closing ? 1000 : 500 - (card.modelData.lastIpcObject?.focusHistoryID ?? 0))
-            // Sin lugar conocido no hay de dónde salir: aparece con la grilla.
+            // With no known place there is nowhere to come from: it appears with
+            // the grid.
             opacity: card.area ? 1 : root.reveal
             radius: 4 * root.reveal
-            // Sin captura todavía deja ver la ventana real de abajo.
+            // With no capture yet, the real window underneath shows through.
             color: preview.hasContent ? "transparent" : Qt.rgba(0.149, 0.192, 0.243, root.reveal)
 
             ScreencopyView {
@@ -1576,8 +1584,8 @@ Item {
               anchors { fill: parent; margins: flyingWindow.frameWidth * root.reveal }
               captureSource: card.modelData.wayland ?? null
               live: false
-              // Con la resolución de la ventana real, para que se vea nítida en
-              // su lugar al principio y al final de la transición.
+              // At the real window's resolution, so it looks sharp in its place
+              // at the start and the end of the transition.
               constraintSize: Qt.size(flyingWindow.startWidth, flyingWindow.startHeight)
               Component.onCompleted: Qt.callLater(function() {
                 if (root.opened && preview.captureSource) preview.captureFrame()
@@ -1609,8 +1617,8 @@ Item {
       }
     }
 
-    // Por encima de las tarjetas, las ventanas en vuelo de la grilla. No toma
-    // el mouse: los clics llegan a las tarjetas de abajo.
+    // Above the cards, the grid's flying windows. It takes no mouse: clicks
+    // reach the cards below.
     Item {
       id: flyingLayer
       anchors.fill: parent
@@ -1618,7 +1626,7 @@ Item {
       transform: Translate { x: root.incomingX }
     }
 
-    // Las ventanas del escritorio que se va, al cambiar con la vista abierta.
+    // The windows of the outgoing space, when switching with the view open.
     Item {
       id: outgoingLayer
       anchors.fill: parent

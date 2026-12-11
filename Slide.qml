@@ -6,44 +6,46 @@ import Quickshell.Io
 import qs.Commons as Commons
 import "lib/strip.js" as Strip
 
-// Dibuja el cambio de escritorio como en la Mac (ver workspace-swipe.lua): el
-// escritorio actual entero, fondo incluido, se desliza y entra el de al lado
-// con una franja oscura entre los dos. Debajo de la barra, que queda quieta.
+// Draws the desktop switch as on a Mac (see workspace-swipe.lua): the whole
+// current desktop, wallpaper included, slides out and the neighboring one comes
+// in with a dark strip between the two. It sits below the bar, which stays still.
 //
-// El escritorio actual es una captura de la pantalla, tomada antes de mostrar
-// nada (la capa arranca transparente), así el primer cuadro es idéntico a lo
-// que se ve. El escritorio de al lado se arma con el fondo y una captura de
-// cada una de sus ventanas en su lugar. Hyprland cambia de escritorio recién
-// al final, debajo de esta capa, y la capa se va cuando ya lo hizo.
+// The current desktop is a screenshot of the screen, taken before showing
+// anything (the layer starts transparent), so the first frame is identical to
+// what is on screen. The neighboring desktop is built from the wallpaper and a
+// capture of each of its windows in place. Hyprland only switches desktops at
+// the end, underneath this layer, and the layer goes away once it has.
 Item {
   id: root
 
-  // Debe coincidir con swipe_event y workspace_swipe_done_function del Lua.
+  // Must match swipe_event and workspace_swipe_done_function in the Lua.
   readonly property string eventName: "omarchy-spaces-slide"
   readonly property string doneFunction: "omarchy_spaces_slide_done"
 
   property bool active: false
   property int token: 0
-  // Escritorio capturado, en el lugar 0 de la tira.
+  // Captured desktop, at slot 0 of the strip.
   property int currentId: 0
-  // Escritorios de la tira fuera del lugar 0 (position, workspaceId). Es un
-  // ListModel para que encadenar swipes no vuelva a crear ni a capturar los
-  // escritorios que ya estaban.
+  // Desktops of the strip outside slot 0 (position, workspaceId). It is a
+  // ListModel so that chaining swipes does not recreate or recapture the
+  // desktops that were already there.
   ListModel { id: stripDesktops }
-  // Lugar de la tira donde empezó el gesto en curso: 0, o el destino del
-  // swipe anterior si el nuevo empezó mientras la tira todavía se movía.
+  // Slot of the strip where the current gesture started: 0, or the destination
+  // of the previous swipe if the new one started while the strip was still
+  // moving.
   property int originIndex: 0
-  // Lugar de la tira donde termina el deslizamiento.
+  // Slot of the strip where the slide ends.
   property int targetIndex: 0
-  // Posición visible de la tira: 0 es el escritorio capturado, 1 el de la
-  // derecha entero y -1 el de la izquierda. La mueve el resorte hacia goal.
+  // Visible position of the strip: 0 is the captured desktop, 1 the one on the
+  // right fully shown and -1 the one on the left. The spring moves it toward
+  // goal.
   property real offset: 0
   property real velocity: 0
   property real goal: 0
   property bool springMoving: false
-  // Destino confirmado, esperando que Hyprland cambie de escritorio.
+  // Confirmed destination, waiting for Hyprland to switch desktops.
   property int committedId: 0
-  // El gesto empezó y el dedo sigue apoyado.
+  // The gesture has started and the finger is still down.
   property bool following: false
   property var targetScreen: null
   property var targetMonitor: null
@@ -51,31 +53,31 @@ Item {
   property color inactiveBorderColor: "transparent"
   property int borderSize: 0
 
-  // Franja oscura entre escritorios, como en la Mac.
+  // Dark strip between desktops, as on a Mac.
   readonly property int desktopGap: 48
   readonly property color gapColor: "#0b0d10"
-  // Resorte con amortiguación crítica (sin rebote), en radianes por segundo.
-  // Con el dedo apoyado sigue al dedo de cerca pero suaviza los saltos: un
-  // golpe rápido que recorre varios escritorios en 50 ms se ve deslizarse.
-  // Al soltar es más blando, conserva la velocidad que traía y aterriza en
-  // ~0,6 s, como en la Mac, por rápido que haya sido el gesto.
+  // Critically damped spring (no bounce), in radians per second.
+  // While the finger is down it follows it closely but smooths out jumps: a
+  // quick flick that crosses several desktops in 50 ms is seen sliding.
+  // On release it is softer, keeps the velocity it had and lands in ~0.6 s, as
+  // on a Mac, no matter how fast the gesture was.
   readonly property real followStiffness: 26
   readonly property real settleStiffness: 11
   readonly property real restDistance: 0.002
   readonly property real restVelocity: 0.02
-  // Paso de integración, para que un cuadro largo no desestabilice el resorte.
+  // Integration step, so that one long frame does not destabilize the spring.
   readonly property real springStep: 0.004
-  // Sin escritorio hacia ese lado, la tira se resiste y no pasa de esto.
+  // With no desktop on that side, the strip resists and goes no further than this.
   readonly property real edgeResistance: 0.06
-  // Si Hyprland no informa el cambio de escritorio, la capa se va igual.
+  // If Hyprland does not report the desktop change, the layer goes away anyway.
   readonly property int hideTimeoutMs: 600
 
-  // Zona de la barra (reservada arriba del monitor), que no se desliza.
+  // Bar area (reserved at the top of the monitor), which does not slide.
   readonly property int topInset: targetMonitor?.lastIpcObject?.reserved?.[1] ?? 0
   readonly property bool captureReady: currentCapture.hasContent
 
-  // Fondo de escritorio actual de Omarchy, el mismo que usa el selector de
-  // ventanas. Los fondos animados (video) quedan como color liso.
+  // Current Omarchy desktop wallpaper, the same one the window picker uses.
+  // Animated wallpapers (video) fall back to a flat color.
   readonly property string backgroundLink: Quickshell.env("HOME") + "/.local/state/omarchy/current/background"
   readonly property var videoExtensions: ["mp4", "webm", "mkv", "mov", "avi", "m4v"]
   property string backgroundPath: ""
@@ -102,15 +104,15 @@ Item {
     return -1
   }
 
-  // Escritorio que se ve en el lugar position de la tira (0 si no hay).
+  // Desktop shown at slot position of the strip (0 if none).
   function workspaceAt(position) {
     if (position === 0) return currentId
     const row = stripRow(position)
     return row < 0 ? 0 : stripDesktops.get(row).workspaceId
   }
 
-  // Pone el escritorio workspaceId en el lugar position (0 lo saca). El lugar
-  // 0 es la captura y no se cambia: devuelve false si no coincide.
+  // Puts desktop workspaceId at slot position (0 removes it). Slot 0 is the
+  // capture and cannot be changed: returns false if it does not match.
   function placeDesktop(position, workspaceId) {
     if (position === 0) return workspaceId === currentId
     const row = stripRow(position)
@@ -130,8 +132,8 @@ Item {
     borderSize = Number(fields[2]) || 0
   }
 
-  // Prepara la capa sobre el monitor activo y captura la pantalla tal como está.
-  // fields: token actual anterior siguiente bordes...
+  // Sets up the layer over the active monitor and captures the screen as it is.
+  // fields: token current previous next borders...
   function begin(fields) {
     hideNow()
     token = Number(fields[0])
@@ -157,16 +159,17 @@ Item {
   }
 
   /**
-   * Un swipe nuevo mientras la tira todavía se mueve hacia donde arranca el
-   * gesto: sigue en la misma tira, desde donde está y con su velocidad, en
-   * lugar de cortar y volver a capturar la pantalla. Devuelve false si la
-   * tira no sirve (otro escritorio de partida) y hay que empezar de cero.
+   * A new swipe while the strip is still moving toward where the gesture
+   * starts: it continues on the same strip, from where it is and with its
+   * velocity, instead of cutting off and recapturing the screen. Returns false
+   * if the strip is not usable (a different starting desktop) and a fresh start
+   * is needed.
    */
   function continueStrip(fields) {
     const startId = Number(fields[1])
     if (!active || !captureReady || following || workspaceAt(targetIndex) !== startId) return false
     const base = targetIndex
-    // El lugar 0 es la captura: si cae como vecino, tiene que coincidir.
+    // Slot 0 is the capture: if it lands as a neighbor, it must match.
     if ((base - 1 === 0 && Number(fields[2]) !== currentId) || (base + 1 === 0 && Number(fields[3]) !== currentId)) return false
     hideTimer.stop()
     token = Number(fields[0])
@@ -187,7 +190,7 @@ Item {
     committedId = 0
   }
 
-  // Sin escritorio hacia ese lado, la tira apenas se mueve.
+  // With no desktop on that side, the strip barely moves.
   function resisted(value) {
     if (value > 0 && !workspaceAt(originIndex + 1)) return Math.min(value * 0.2, edgeResistance)
     if (value < 0 && !workspaceAt(originIndex - 1)) return Math.max(value * 0.2, -edgeResistance)
@@ -199,7 +202,7 @@ Item {
     springMoving = true
   }
 
-  // Avanza el resorte dt segundos; al quedar quieto sin dedo, termina.
+  // Advances the spring dt seconds; once at rest with no finger down, it finishes.
   function stepSpring(dt) {
     // Animations turned off (omarchy toggle animations): land in one frame.
     if (Commons.Style.duration(100) === 0 && !following) {
@@ -227,17 +230,17 @@ Item {
   }
 
   FrameAnimation {
-    // Hasta tener la captura no se mueve: así arranca desde la pantalla real.
+    // It does not move until the capture is ready: this way it starts from the real screen.
     running: root.active && root.springMoving && root.captureReady
     onTriggered: root.stepSpring(frameTime)
   }
 
   /**
-   * Un atajo repetido mientras la tira se desliza: la tira sigue de largo
-   * hasta el nuevo destino, sin cortar ni volver a capturar la pantalla, con
-   * los escritorios en orden (ver Strip.extendTarget). Nunca descarta el
-   * destino: Lua cambia a ese escritorio cuando la tira termina, y si la tira
-   * aterrizara en otro, el cambio sería un salto sin animación.
+   * A repeated shortcut while the strip is sliding: the strip keeps going to
+   * the new destination, without cutting off or recapturing the screen, with
+   * the desktops in order (see Strip.extendTarget). It never discards the
+   * destination: Lua switches to that desktop when the strip ends, and if the
+   * strip landed on another one, the switch would be a jump with no animation.
    */
   function extend(eventToken, destinationId) {
     if (eventToken !== token || !active || !committedId || following || destinationId === committedId) return
@@ -252,16 +255,16 @@ Item {
     moveTo(index)
   }
 
-  // Termina el deslizamiento: con destino, pide a Lua el cambio de escritorio y
-  // espera a que Hyprland lo haga; sin destino, la capa se va.
+  // Ends the slide: with a destination, asks Lua to switch desktops and waits
+  // for Hyprland to do it; with no destination, the layer goes away.
   function settle() {
     if (!committedId) {
       hideNow()
       return
     }
-    // Siempre se avisa a Lua, aunque no haya que cambiar (se volvió al
-    // escritorio de partida): si no, el próximo atajo seguiría esta tira ya
-    // cerrada en lugar de empezar una nueva.
+    // Lua is always notified, even if there is nothing to switch (we went back
+    // to the starting desktop): otherwise the next shortcut would follow this
+    // already closed strip instead of starting a new one.
     Hyprland.dispatch("function() " + doneFunction + "(" + token + ") end")
     if (shownWorkspaceId === committedId) {
       hideNow()
@@ -270,9 +273,9 @@ Item {
     hideTimer.restart()
   }
 
-  // La capa se va en cuanto Hyprland muestra el escritorio de destino, si la
-  // tira ya llegó (un swipe encadenado cambia de escritorio con la tira en
-  // movimiento, y ahí la capa sigue).
+  // The layer goes away as soon as Hyprland shows the destination desktop, if
+  // the strip has already arrived (a chained swipe switches desktops while the
+  // strip is moving, and then the layer stays).
   readonly property int shownWorkspaceId: targetMonitor?.activeWorkspace?.id ?? 0
   onShownWorkspaceIdChanged: if (active && committedId && shownWorkspaceId === committedId
     && !(springMoving && captureReady)) hideNow()
@@ -290,8 +293,8 @@ Item {
       return
     }
     if (phase === "animate") {
-      // animate token desde hasta bordes...: el destino va del lado que
-      // corresponde según su número.
+      // animate token from to borders...: the destination goes on the side that
+      // corresponds to its number.
       const from = Number(fields[1])
       const to = Number(fields[2])
       const forward = to > from
@@ -333,14 +336,14 @@ Item {
     }
   }
 
-  // Un escritorio que no se ve: el fondo y cada ventana en su lugar, con su borde.
+  // A desktop that is not visible: the wallpaper and each window in place, with its border.
   Component {
     id: composedDesktop
     Item {
       id: desktop
       property int workspaceId: 0
       readonly property var windows: Hyprland.toplevels.values.filter(toplevel => toplevel.workspace?.id === desktop.workspaceId)
-      // La ventana que va a quedar enfocada lleva el borde activo.
+      // The window that will end up focused gets the active border.
       readonly property var focusedWindow: windows.reduce((best, toplevel) => {
         const history = toplevel.lastIpcObject?.focusHistoryID ?? 1e9
         return !best || history < (best.lastIpcObject?.focusHistoryID ?? 1e9) ? toplevel : best
@@ -370,7 +373,7 @@ Item {
           y: known ? details.at[1] - (root.targetScreen?.y ?? 0) - root.topInset - root.borderSize : 0
           width: known ? details.size[0] + 2 * root.borderSize : 0
           height: known ? details.size[1] + 2 * root.borderSize : 0
-          // Las flotantes arriba de las demás y, entre iguales, la enfocada más reciente.
+          // Floating windows on top of the others and, among equals, the most recently focused.
           z: (details?.floating ? 10000 : 0) - (details?.focusHistoryID ?? 0)
           color: modelData === desktop.focusedWindow ? root.activeBorderColor : root.inactiveBorderColor
 
@@ -399,8 +402,8 @@ Item {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-spaces-slide"
 
-    // Debajo de la barra. Hasta tener la captura no se dibuja nada, así se
-    // sigue viendo la pantalla real.
+    // Below the bar. Nothing is drawn until the capture is ready, so the real
+    // screen stays visible.
     Item {
       id: viewport
       y: root.topInset
@@ -418,7 +421,7 @@ Item {
         width: viewport.width
         height: viewport.height
 
-        // Escritorio actual: la pantalla capturada, sin la barra.
+        // Current desktop: the captured screen, without the bar.
         Item {
           width: viewport.width
           height: viewport.height

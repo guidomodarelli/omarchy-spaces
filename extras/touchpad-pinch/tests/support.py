@@ -1,4 +1,4 @@
-"""Dobles compartidos de los tests: un Hyprland falso por socket Unix real."""
+"""Test doubles shared across tests: a fake Hyprland over a real Unix socket."""
 
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ if str(SERVICE_DIRECTORY) not in sys.path:
 
 
 class FakeHyprlandSocket:
-    """Servidor Unix que responde como el socket de control de Hyprland.
+    """Unix server that answers like Hyprland's control socket.
 
-    Guarda cada pedido recibido en requests. respond decide la respuesta; por
-    defecto "ok" a todo.
+    Stores every request received in requests. respond decides the response;
+    by default "ok" to everything.
     """
 
     def __init__(self, respond: Callable[[bytes], bytes] | None = None) -> None:
@@ -46,7 +46,7 @@ class FakeHyprlandSocket:
                 connection.sendall(self._respond(request))
 
     def dispatches(self) -> list[str]:
-        """Los pedidos de dispatch, sin el prefijo."""
+        """The dispatch requests, without the prefix."""
         with self._lock:
             return [request.decode()[len("dispatch "):] for request in self.requests if request.startswith(b"dispatch ")]
 

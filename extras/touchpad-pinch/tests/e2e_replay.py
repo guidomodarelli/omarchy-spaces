@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Prueba de punta a punta del swipe de escritorio con gestos reales grabados.
+"""End-to-end test of the desktop swipe using real recorded gestures.
 
-Reproduce una grabación de libinput record (por defecto
-fixtures/swipes-tres-dedos.yml.xz) con libinput replay, que crea un touchpad
-virtual idéntico. Mientras tanto escucha la clasificación de libinput y los
-eventos de workspace-swipe.lua en Hyprland, y verifica que cada gesto
-horizontal de tres dedos, también los que libinput toma como pinch, haya
-movido la tira y cambiado de escritorio cuando correspondía.
+Replays a libinput record recording (by default
+fixtures/three-finger-swipes.yml.xz) with libinput replay, which creates an
+identical virtual touchpad. Meanwhile it listens to libinput's classification
+and to workspace-swipe.lua's events in Hyprland, and checks that every
+horizontal three-finger gesture, including those libinput reads as a pinch,
+moved the strip and switched desktops when it should have.
 
-Necesita: una sesión de Hyprland con workspace-swipe.lua y el servicio
-workspace_swipe_pinch.py corriendo, libinput-tools, la regla udev de los
-touchpads y root para libinput replay (lo pide con pkexec). Mueve los
-escritorios de la pantalla mientras dura (~1 minuto). No es parte de unittest.
+Requires: a Hyprland session with workspace-swipe.lua and the
+workspace_swipe_pinch.py service running, libinput-tools, the touchpad udev
+rule, and root for libinput replay (requested with pkexec). It moves the
+screen's desktops while it runs (~1 minute). It is not part of unittest.
 
-Uso: python3 -I e2e_replay.py [grabacion.yml[.xz]] [--dump resultado.json]
-Con --dump guarda cada gesto y cada swipe de Lua, para analizar una falla.
-Sale con 0 si todo salió bien, 1 si algún gesto falló y 2 si no pudo correr.
+Usage: python3 -I e2e_replay.py [recording.yml[.xz]] [--dump result.json]
+With --dump it saves every gesture and every Lua swipe, to analyze a failure.
+Exits with 0 if everything went well, 1 if any gesture failed and 2 if it
+could not run.
 """
 
 from __future__ import annotations
@@ -41,19 +42,19 @@ sys.path.insert(0, str(TESTS_DIRECTORY.parent))
 import console_style  # noqa: E402
 from constants import PINCH_SCALE_LIMIT  # noqa: E402
 
-DEFAULT_RECORDING = TESTS_DIRECTORY / "fixtures" / "swipes-tres-dedos.yml.xz"
+DEFAULT_RECORDING = TESTS_DIRECTORY / "fixtures" / "three-finger-swipes.yml.xz"
 SWIPE_EVENT = "omarchy-spaces-slide"
 START_WORKSPACE_SLOT = 5
-# Recorrido (unidades del gesto) desde el que un swipe hacia un escritorio que
-# existe tiene que cambiar sí o sí: la mitad de un escritorio (300 unidades).
+# Travel (gesture units) from which a swipe toward an existing desktop must
+# commit for sure: half a desktop (300 units).
 MUST_COMMIT_TRAVEL = 150
-# Un start de Lua pertenece al último gesto que empezó en libinput antes que
-# él (con este margen por la latencia entre los dos listeners) y como mucho
-# MATCH_MAXIMUM_DELAY_SECONDS después.
+# A Lua start belongs to the last gesture that began in libinput before it
+# (with this margin for the latency between the two listeners) and at most
+# MATCH_MAXIMUM_DELAY_SECONDS after.
 MATCH_TOLERANCE_SECONDS = 0.05
 MATCH_MAXIMUM_DELAY_SECONDS = 0.3
-# Un gesto con menos recorrido que esto puede no llegar a empezar un swipe en
-# Hyprland (umbral de libinput y de Hyprland): si no empezó, no es falla.
+# A gesture with less travel than this may never start a swipe in Hyprland
+# (libinput and Hyprland threshold): if it did not start, it is not a failure.
 MINIMUM_SWIPE_TRAVEL = 50
 SETTLE_SECONDS = 2.0
 PINCH_SERVICE_PATTERN = "workspace_swipe_pinch.py"
@@ -135,8 +136,8 @@ def listen_hyprland(collected: Collected, stop: threading.Event, replay_started:
                     collected.swipes[parts[2]].target = int(parts[3])
 
 
-# libinput debug-events agrega un contador antes del tiempo cuando el evento se
-# repite ("GESTURE_SWIPE_UPDATE      2  +5.780s"): es opcional.
+# libinput debug-events adds a counter before the time when the event repeats
+# ("GESTURE_SWIPE_UPDATE      2  +5.780s"): it is optional.
 GESTURE_LINE = re.compile(r"^\s*-?(?P<node>event\d+)\s+GESTURE_(?P<kind>SWIPE|PINCH)_(?P<stage>BEGIN|UPDATE|END)"
                           r"\s+(?:\d+\s+)?\+[\d.]+s\s+(?P<fingers>\d+)(?P<rest>.*)$")
 DELTA = re.compile(r"(-?[\d.]+)/\s*(-?[\d.]+) \(")
@@ -145,7 +146,7 @@ SCALE = re.compile(r"unaccelerated\)\s+([\d.]+) @")
 
 @dataclass(frozen=True)
 class GestureLine:
-    """Una línea de gesto de libinput debug-events, ya interpretada."""
+    """A libinput debug-events gesture line, already parsed."""
 
     node: str
     kind: str
@@ -158,7 +159,7 @@ class GestureLine:
 
 
 def parse_gesture_line(line: str) -> GestureLine | None:
-    """Interpreta una línea de gesto de libinput debug-events; None si no es una."""
+    """Parses a libinput debug-events gesture line; None if it is not one."""
     match = GESTURE_LINE.match(line)
     if not match:
         return None
@@ -207,19 +208,19 @@ def open_recording(path: Path, directory: Path) -> Path:
 def check_requirements() -> list[str]:
     problems = []
     if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        problems.append("no hay una sesión de Hyprland (falta HYPRLAND_INSTANCE_SIGNATURE)")
+        problems.append("no Hyprland session (HYPRLAND_INSTANCE_SIGNATURE is missing)")
     for command in ("libinput", "pkexec", "hyprctl", "stdbuf"):
         if not shutil.which(command):
-            problems.append(f"falta el comando {command}")
+            problems.append(f"missing command {command}")
     running = subprocess.run(["pgrep", "-f", PINCH_SERVICE_PATTERN], capture_output=True, text=True)
     if running.returncode != 0:
-        problems.append("el servicio workspace_swipe_pinch.py no está corriendo (recargar Hyprland lo arranca)")
+        problems.append("the workspace_swipe_pinch.py service is not running (reloading Hyprland starts it)")
     return problems
 
 
 def evaluate(collected: Collected) -> tuple[dict[str, int], list[str]]:
-    """Empareja cada gesto con el swipe de Lua y devuelve totales y fallas."""
-    totals = {"swipe": 0, "pinch rescatado": 0, "pellizco real ignorado": 0, "vertical": 0, "borde": 0, "mínimo": 0}
+    """Pairs each gesture with the Lua swipe and returns totals and failures."""
+    totals = {"swipe": 0, "rescued pinch": 0, "real pinch ignored": 0, "vertical": 0, "edge": 0, "minimum": 0}
     failures: list[str] = []
     gestures = sorted(collected.gestures, key=lambda gesture: gesture.begin)
     owners: dict[int, LuaSwipe] = {}
@@ -236,25 +237,25 @@ def evaluate(collected: Collected) -> tuple[dict[str, int], list[str]]:
             continue
         match = owners.get(index)
         if gesture.kind == "PINCH" and gesture.scale_deviation > PINCH_SCALE_LIMIT:
-            totals["pellizco real ignorado"] += 1
+            totals["real pinch ignored"] += 1
             if match and match.target:
-                failures.append(f"un pellizco real ({label}) cambió de escritorio")
+                failures.append(f"a real pinch ({label}) switched desktops")
             continue
         if match is None:
             if abs(gesture.dx) < MINIMUM_SWIPE_TRAVEL:
-                totals["mínimo"] += 1
+                totals["minimum"] += 1
             else:
-                failures.append(f"{label}: Lua no recibió el gesto")
+                failures.append(f"{label}: Lua did not receive the gesture")
             continue
         neighbor = match.previous if gesture.dx > 0 else match.following
         if not neighbor:
-            totals["borde"] += 1
+            totals["edge"] += 1
             if match.target:
-                failures.append(f"{label}: cambió de escritorio desde el borde ({match.current})")
+                failures.append(f"{label}: switched desktops from the edge ({match.current})")
             continue
-        totals["pinch rescatado" if gesture.kind == "PINCH" else "swipe"] += 1
+        totals["rescued pinch" if gesture.kind == "PINCH" else "swipe"] += 1
         if abs(gesture.dx) >= MUST_COMMIT_TRAVEL and not gesture.cancelled and match.target != neighbor:
-            failures.append(f"{label}: desde {match.current} tenía que ir a {neighbor} y fue a {match.target}")
+            failures.append(f"{label}: from {match.current} it should have gone to {neighbor} and went to {match.target}")
     return totals, failures
 
 
@@ -265,18 +266,18 @@ def main(arguments: list[str]) -> int:
         dump_path = Path(arguments[position + 1])
         del arguments[position:position + 2]
     recording = Path(arguments[0]) if arguments else DEFAULT_RECORDING
-    print(paint("Prueba de punta a punta: swipe de escritorio con gestos reales", "step"))
+    print(paint("End-to-end test: desktop swipe with real gestures", "step"))
     total_steps = 4
 
-    step(1, total_steps, "Requisitos")
-    problems = check_requirements() + ([] if recording.exists() else [f"no existe la grabación {recording}"])
+    step(1, total_steps, "Requirements")
+    problems = check_requirements() + ([] if recording.exists() else [f"recording {recording} does not exist"])
     if problems:
         for problem in problems:
             say("fail", problem)
         return EXIT_CANNOT_RUN
-    say("ok", f"grabación {recording.name}")
+    say("ok", f"recording {recording.name}")
 
-    step(2, total_steps, "Escuchar libinput y Hyprland")
+    step(2, total_steps, "Listen to libinput and Hyprland")
     collected, stop, replay_started = Collected(), threading.Event(), threading.Event()
     with tempfile.TemporaryDirectory(prefix="e2e-swipe-") as directory:
         replay_file = open_recording(recording, Path(directory))
@@ -289,9 +290,9 @@ def main(arguments: list[str]) -> int:
         time.sleep(1.0)
         subprocess.run(["hyprctl", "dispatch", f"function() o.workspaces.focus({START_WORKSPACE_SLOT})() end"],
                        capture_output=True, check=False)
-        say("ok", f"escuchando; escritorio de partida {START_WORKSPACE_SLOT}")
+        say("ok", f"listening; starting desktop {START_WORKSPACE_SLOT}")
 
-        step(3, total_steps, "Reproducir los gestos (pide la contraseña con pkexec)")
+        step(3, total_steps, "Replay the gestures (asks for the password via pkexec)")
         replay_started.set()
         started = time.monotonic()
         result = subprocess.run(["pkexec", "libinput", "replay", "--replay-after", "1", "--once", str(replay_file)],
@@ -301,28 +302,28 @@ def main(arguments: list[str]) -> int:
         listener.terminate()
         listener.wait(timeout=5)
         if result.returncode != 0:
-            say("fail", f"libinput replay salió con {result.returncode}: {result.stderr.strip()[-300:]}")
+            say("fail", f"libinput replay exited with {result.returncode}: {result.stderr.strip()[-300:]}")
             return EXIT_CANNOT_RUN
-        say("ok", f"reproducción terminada en {time.monotonic() - started:.0f} s; "
-                  f"{len(collected.gestures)} gestos de tres dedos, {len(collected.swipes)} swipes en Lua")
+        say("ok", f"replay finished in {time.monotonic() - started:.0f} s; "
+                  f"{len(collected.gestures)} three-finger gestures, {len(collected.swipes)} swipes in Lua")
 
-    step(4, total_steps, "Verificar")
+    step(4, total_steps, "Verify")
     if not collected.gestures:
-        say("fail", "no se vio ningún gesto en el touchpad virtual")
+        say("fail", "no gesture was seen on the virtual touchpad")
         return EXIT_FAILED
     totals, failures = evaluate(collected)
     if dump_path:
         dump_path.write_text(json.dumps({"gestures": [asdict(gesture) for gesture in collected.gestures],
                                          "swipes": [asdict(swipe) for swipe in collected.swipes.values()]}, indent=1))
-        say("ok", f"detalle guardado en {dump_path}")
+        say("ok", f"details saved to {dump_path}")
     for name, count in totals.items():
         say("ok", f"{name}: {count}")
     for failure in failures:
         say("fail", failure)
     if failures:
-        print(paint(f"Falló: {len(failures)} gestos no hicieron lo esperado.", "fail"))
+        print(paint(f"Failed: {len(failures)} gestures did not do what was expected.", "fail"))
         return EXIT_FAILED
-    print(paint("Todo bien: cada gesto horizontal de tres dedos movió el escritorio como correspondía.", "ok"))
+    print(paint("All good: every horizontal three-finger gesture moved the desktop as it should have.", "ok"))
     return EXIT_OK
 
 
