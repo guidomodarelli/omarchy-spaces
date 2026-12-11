@@ -202,15 +202,12 @@ BarWidget {
         fixedWidth: root.vertical ? root.barSize : Style.space(20)
         fixedHeight: root.barSize
 
-        Rectangle {
-          visible: parent.indicator.current
-          anchors.horizontalCenter: parent.horizontalCenter
-          anchors.bottom: parent.bottom
-          anchors.bottomMargin: Style.space(2)
-          width: Style.space(12)
-          height: Style.space(2)
-          radius: height / 2
-          color: parent.foreground
+        DesktopHighlight {
+          z: -1
+          current: parent.indicator.current
+          anchors.centerIn: parent
+          width: Math.min(parent.width, Style.space(20))
+          height: parent.height - Style.space(4)
         }
 
         onPressed: function() {
