@@ -716,7 +716,7 @@ Item {
 
   // Zoom from a bar miniature to the whole screen when choosing a space.
   // Slow and soft like Mission Control's.
-  readonly property int spaceZoomMs: 550
+  readonly property int spaceZoomMs: 420
   // After switching, Hyprland fades the space's windows in (its fadeIn
   // animation). The view waits for that before fading out: otherwise the
   // half-shown space flickers through it.
