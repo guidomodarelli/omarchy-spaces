@@ -44,6 +44,9 @@ Item {
   property real cancelledGesture: 0
   property int initialIndex: -1
   property int currentIndex: -1
+  property int originWorkspaceId: 0
+  // El índice de una ventana solo tiene sentido dentro de su escritorio.
+  onCurrentWorkspaceIdChanged: if (opened && ownsKeyboard) currentIndex = -1
   property string mode: "grid"
   // Where the opening came from: "keyboard" (Alt + Tab, Alt + `, with Alt
   // held), "touchpad" or "shortcut" (Ctrl + Super + Up arrow). Unless it is
@@ -229,6 +232,7 @@ Item {
    * reveal stays wherever the finger left it.
    */
   function open(animate) {
+    if (!opened || closing) originWorkspaceId = currentWorkspaceId
     if (opened) {
       if (closing) {
         closing = false
@@ -1011,12 +1015,21 @@ Item {
     Binding { target: panel.contentItem; property: "layer.enabled"; value: root.zoomWorkspaceId > 0 }
 
     Item {
-      focus: true
+      focus: root.renamingSpaceId === 0
       Keys.onPressed: event => {
         if (!root.ownsKeyboard) return
-        if (event.key === Qt.Key_Escape) root.dismiss()
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.select(root.windows[root.currentIndex])
-        else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down || event.key === Qt.Key_Tab) root.moveSelection(1)
+        if (event.key === Qt.Key_Escape) {
+          // Evitar recrear un escritorio eliminado durante la navegación.
+          const origin = root.originWorkspaceId
+          if (origin !== root.currentWorkspaceId && root.spaces.some(space => !space.isNew && space.id === origin))
+            root.goToSpace(origin)
+          else root.dismiss()
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+          const selected = root.windows[root.currentIndex]
+          if (selected) root.select(selected)
+          else if (root.currentWorkspaceId !== root.originWorkspaceId) root.goToSpace(root.currentWorkspaceId)
+          else root.dismiss()
+        } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down || event.key === Qt.Key_Tab) root.moveSelection(1)
         else if (event.key === Qt.Key_Left || event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) root.moveSelection(-1)
         else return
         event.accepted = true
