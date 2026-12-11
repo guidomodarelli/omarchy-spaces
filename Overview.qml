@@ -690,6 +690,9 @@ Item {
     // fills the screen; Hyprland switches once it does, under the same image.
     const from = spaceThumbnailRect(workspaceId)
     if (from && Commons.Style.duration(spaceZoomMs) > 0) {
+      // The order and place of the windows in the zoom come from Hyprland's
+      // latest data, not what it reported when the view opened.
+      Hyprland.refreshToplevels()
       zoomFrom = from
       zoomWorkspaceId = workspaceId
       zoomAnimation.restart()
@@ -700,7 +703,15 @@ Item {
   }
 
   // Zoom from a bar miniature to the whole screen when choosing a space.
-  readonly property int spaceZoomMs: 300
+  // Slow and soft like Mission Control's.
+  readonly property int spaceZoomMs: 550
+  // After switching, Hyprland fades the space's windows in (its fadeIn
+  // animation). The view waits for that before fading out: otherwise the
+  // half-shown space flickers through it.
+  readonly property int spaceZoomSettleMs: 220
+  // A gentle start and a long, soft landing (CSS "ease"), closer to Mission
+  // Control than the shell's quick ease-out.
+  readonly property var spaceZoomCurve: [0.25, 0.1, 0.25, 1.0, 1.0, 1.0]
   // Space growing, its miniature's place in the panel, and how far it has grown
   // (0 at the miniature, 1 filling the screen).
   property int zoomWorkspaceId: 0
@@ -709,7 +720,13 @@ Item {
 
   /** After a zoom, fades the view once Hyprland is showing the chosen space. */
   function revealSwitchedSpace() {
-    if (zoomWorkspaceId > 0 && !fadeAnimation.running) fadeAnimation.start()
+    if (zoomWorkspaceId > 0 && !fadeAnimation.running) zoomSettleTimer.restart()
+  }
+
+  Timer {
+    id: zoomSettleTimer
+    interval: root.spaceZoomSettleMs
+    onTriggered: if (root.zoomWorkspaceId > 0 && !fadeAnimation.running) fadeAnimation.start()
   }
 
   /** Place of a space's miniature in the panel, or null if it is not shown. */
@@ -732,7 +749,8 @@ Item {
     from: 0
     to: 1
     duration: Commons.Style.duration(root.spaceZoomMs)
-    easing.type: Easing.OutCubic
+    easing.type: Easing.Bezier
+    easing.bezierCurve: root.spaceZoomCurve
     // The view fades once Hyprland shows the space (pendingWorkspace), so the
     // full-size image is never replaced by the space being left.
     onFinished: pendingWorkspace.start(root.zoomWorkspaceId)
@@ -975,6 +993,10 @@ Item {
 
     // When going to another space from the bar, everything fades out together.
     Binding { target: panel.contentItem; property: "opacity"; value: root.fade }
+    // Item opacity applies to each child on its own, so fading the view after
+    // a zoom would let the dark veil under the zoomed space show through it
+    // (a flicker). Drawn as one layer meanwhile, it fades as a single image.
+    Binding { target: panel.contentItem; property: "layer.enabled"; value: root.zoomWorkspaceId > 0 }
 
     Item {
       focus: true
