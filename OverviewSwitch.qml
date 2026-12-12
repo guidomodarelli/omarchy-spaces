@@ -6,6 +6,7 @@ Item {
   id: transition
   required property int duration
   readonly property alias contentLayer: incoming
+  readonly property alias windowLayer: windows
   readonly property real shift: width * 0.25
   property int direction: 1
   property real progress: 1
@@ -61,6 +62,14 @@ Item {
     anchors.fill: parent
     opacity: transition.progress
     transform: Translate { x: transition.direction * transition.shift * (1 - transition.progress) }
+
+    // La grilla se agrega a incoming desde Overview.qml. Un orden explícito
+    // mantiene las ventanas sobre el fondo aunque Qt agregue la grilla al final.
+    Item {
+      id: windows
+      anchors.fill: parent
+      z: 1
+    }
   }
 
   Image {

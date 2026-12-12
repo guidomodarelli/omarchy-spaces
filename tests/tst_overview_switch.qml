@@ -24,14 +24,50 @@ TestCase {
     color: "red"
   }
 
+  Rectangle {
+    id: preview
+    parent: slide.windowLayer
+    anchors.centerIn: parent
+    width: 80
+    height: 40
+    color: "yellow"
+    visible: false
+  }
+
   SignalSpy { id: commits; target: slide; signalName: "committed" }
 
   function init() {
     slide.cancel()
+    preview.visible = false
     desktop.color = "red"
     slide.duration = 400
     commits.clear()
     waitForRendering(slide)
+  }
+
+  // Al fundir las capas, el redondeo del render puede variar un nivel
+  // de 8 bits por canal, incluso si el color esperado tiene canales en cero.
+  function compareBlendedPixel(actual, expected) {
+    for (const channel of ["r", "g", "b", "a"]) {
+      const difference = Math.abs(Math.round(actual[channel] * 255) - Math.round(expected[channel] * 255))
+      verify(difference <= 1, "Canal " + channel + " de " + actual + ", se esperaba " + expected)
+    }
+  }
+
+  function test_windowAboveDesktop() {
+    preview.visible = true
+    waitForRendering(slide)
+    const picture = grabImage(slide)
+    compare(picture.pixel(5, 5), desktop.color)
+    compare(picture.pixel(picture.width / 2, picture.height / 2), preview.color)
+
+    slide.begin(1, 1)
+    tryVerify(() => slide.progress > 0 && slide.progress < 1)
+    compare(preview.mapToItem(desktop, 0, 0).x, (desktop.width - preview.width) / 2)
+    tryVerify(() => slide.progress === 1)
+    const settled = grabImage(slide)
+    compareBlendedPixel(settled.pixel(5, 5), desktop.color)
+    compareBlendedPixel(settled.pixel(settled.width / 2, settled.height / 2), preview.color)
   }
 
   function test_chain_data() {

@@ -437,7 +437,7 @@ Item {
       if (!item) continue
       // Place in the row, without the drag offset: this way the target does not
       // change while the spaces make way.
-      const corner = spacesRow.mapToItem(flyingLayer, item.x, item.y)
+      const corner = spacesRow.mapToItem(horizontalSwitch.windowLayer, item.x, item.y)
       boxes.push({ id: item.modelData.id, x: corner.x, y: corner.y, width: item.width, height: item.height })
     }
     return boxes
@@ -1104,13 +1104,13 @@ Item {
               enabled: !space.removing
               onPressed: mouse => {
                 root.beginGridInput()
-                pressX = spacePointer.mapToItem(flyingLayer, mouse.x, mouse.y).x
+                pressX = spacePointer.mapToItem(horizontalSwitch.windowLayer, mouse.x, mouse.y).x
                 dragging = false
                 dragged = false
               }
               onPositionChanged: mouse => {
                 if (!pressed || space.info.isNew) return
-                const point = spacePointer.mapToItem(flyingLayer, mouse.x, mouse.y)
+                const point = spacePointer.mapToItem(horizontalSwitch.windowLayer, mouse.x, mouse.y)
                 if (!dragging && Math.abs(point.x - pressX) > root.dragThreshold) {
                   dragging = true
                   root.draggedSpaceId = space.modelData.id
@@ -1332,7 +1332,7 @@ Item {
     }
 
     // Single mode (Alt + `): one window at a time, in its place. The miniature
-    // and the title appear with reveal; the window goes apart, in flyingLayer.
+    // and the title appear with reveal; the window goes apart, in horizontalSwitch.windowLayer.
     Column {
       id: singleColumn
       visible: root.mode === "single"
@@ -1392,7 +1392,7 @@ Item {
             // new one appears with a slight zoom.
             Rectangle {
               id: singleWindow
-              parent: flyingLayer
+              parent: horizontalSwitch.windowLayer
               visible: root.mode === "single" && opacity > 0
               readonly property real targetX: singleColumn.x + singleMap.x + card.x
               readonly property real targetY: singleColumn.y + singleMap.y + card.y
@@ -1544,7 +1544,7 @@ Item {
             Math.round(windowFrame.width), Math.round(windowFrame.height)]
           spacing: 6
           // The miniature monitor and the title appear with the grid; the
-          // window goes apart, in flyingLayer. Outside the grid (dragged or
+          // window goes apart, in horizontalSwitch.windowLayer. Outside the grid (dragged or
           // dropped on another space) it fades out.
           property real placedOpacity: placed ? 1 : 0
           Behavior on placedOpacity {
@@ -1617,7 +1617,7 @@ Item {
                   root.beginDrag(card.modelData, Qt.point(grab.x / Math.max(1, windowFrame.width), grab.y / Math.max(1, windowFrame.height)),
                     Qt.size(windowFrame.width, windowFrame.height))
                 }
-                if (dragging) root.updateDrag(pointer.mapToItem(flyingLayer, mouse.x, mouse.y))
+                if (dragging) root.updateDrag(pointer.mapToItem(horizontalSwitch.windowLayer, mouse.x, mouse.y))
               }
               onReleased: {
                 dragged = dragging
@@ -1634,11 +1634,11 @@ Item {
           }
 
           // The flying window: with reveal 0 it covers the real window exactly
-          // and with reveal 1 it sits in windowFrame. It lives in flyingLayer,
+          // and with reveal 1 it sits in windowFrame. It lives in horizontalSwitch.windowLayer,
           // outside the card, so it does not fade or get clipped with it.
           Rectangle {
             id: flyingWindow
-            parent: flyingLayer
+            parent: horizontalSwitch.windowLayer
             visible: root.mode === "grid" && card.modelData !== root.droppedWindow
             readonly property real targetX: cardGrid.x + card.x + desktop.x + windowFrame.x
             readonly property real targetY: cardGrid.y + card.y + desktop.y + windowFrame.y
@@ -1705,14 +1705,6 @@ Item {
           }
         }
       }
-    }
-
-    // Above the cards, the grid's flying windows. It takes no mouse: clicks
-    // reach the cards below.
-    Item {
-      id: flyingLayer
-      parent: horizontalSwitch.contentLayer
-      anchors.fill: parent
     }
 
     // The chosen space growing from its miniature to the whole screen, drawn at
