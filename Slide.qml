@@ -313,6 +313,14 @@ Item {
     onTriggered: root.hideNow()
   }
 
+  // Sin una captura no hay cuadros del resorte. Liberar la capa y confirmar
+  // el destino aun si el monitor se desconecta durante el desplazamiento.
+  Timer {
+    interval: root.hideTimeoutMs
+    running: root.active && !root.following && !root.captureReady
+    onTriggered: root.interrupt()
+  }
+
   function handleEvent(phase, fields) {
     if (phase === "start") {
       if (!continueStrip(fields)) begin(fields)

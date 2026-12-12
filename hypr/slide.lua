@@ -200,7 +200,7 @@ end
 -- target the same destination as the first and get lost.
 local function origin_workspace()
   local workspace = hl.get_active_workspace()
-  if pending and (pending.keyboard or pending.overview) and pending.target and regular(workspace) then
+  if pending and pending.target and regular(workspace) then
     return { id = pending.target, monitor = workspace.monitor }
   end
   return workspace
@@ -225,7 +225,6 @@ local function overview_transition(target_id, commit)
   end
   serial = serial + 1
   wait_for_done(serial, commit)
-  pending.overview = true
   pending.target = target_id
   hl.dispatch(hl.dsp.event(overview_switch_event .. " " .. serial .. " " .. workspace.id .. " " .. target_id))
 end
