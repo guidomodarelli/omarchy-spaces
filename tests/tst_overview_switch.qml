@@ -45,6 +45,15 @@ TestCase {
     waitForRendering(slide)
   }
 
+  // Al fundir las capas, el redondeo del render puede variar un nivel
+  // de 8 bits por canal, incluso si el color esperado tiene canales en cero.
+  function compareBlendedPixel(actual, expected) {
+    for (const channel of ["r", "g", "b", "a"]) {
+      const difference = Math.abs(Math.round(actual[channel] * 255) - Math.round(expected[channel] * 255))
+      verify(difference <= 1, "Canal " + channel + " de " + actual + ", se esperaba " + expected)
+    }
+  }
+
   function test_windowAboveDesktop() {
     preview.visible = true
     waitForRendering(slide)
@@ -57,10 +66,8 @@ TestCase {
     compare(preview.mapToItem(desktop, 0, 0).x, (desktop.width - preview.width) / 2)
     tryVerify(() => slide.progress === 1)
     const settled = grabImage(slide)
-    // Al fundir las capas, el redondeo de Qt puede variar un nivel por canal.
-    const channelStep = 1.5 / 255
-    fuzzyCompare(settled.pixel(5, 5), desktop.color, channelStep)
-    fuzzyCompare(settled.pixel(settled.width / 2, settled.height / 2), preview.color, channelStep)
+    compareBlendedPixel(settled.pixel(5, 5), desktop.color)
+    compareBlendedPixel(settled.pixel(settled.width / 2, settled.height / 2), preview.color)
   }
 
   function test_chain_data() {
