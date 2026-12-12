@@ -82,35 +82,16 @@ BarWidget {
     return active > 0 ? root.blockOf(active) : 0
   }
 
-  // The first five of the monitor's own, and any of the rest that exist. After
-  // them come workspaces that are only visiting: those of a monitor that is
-  // unplugged, which had no room to join this one's.
-  function workspaceIds() {
-    var base = root.block * root.slots
-    var ids = [base + 1, base + 2, base + 3, base + 4, base + 5]
-    var guests = []
-    var values = Hyprland.workspaces.values
-
-    for (var i = 0; i < values.length; i++) {
-      var id = values[i].id
-      if (id <= 0) continue
-      if (root.inRange(id)) {
-        if (ids.indexOf(id) === -1) ids.push(id)
-      } else if (values[i].monitor && values[i].monitor.name === root.monitorName) {
-        guests.push(id)
-      }
-    }
-
-    ids.sort(function(left, right) { return left - right })
-    guests.sort(function(left, right) { return left - right })
-    return ids.concat(guests)
-  }
+  readonly property var workspaceIds: Spaces.barWorkspaceIds(
+    Hyprland.workspaces.values.map(item => ({ id: item.id, monitor: item.monitor?.name ?? "" })),
+    root.monitorName, root.activeWorkspaceId(), root.capacity, root.block)
 
   function dispatch(expression) {
     Hyprland.dispatch(expression)
   }
 
   function focusWorkspace(id) {
+    if (!root.workspaceIds.includes(id)) return
     if (root.inRange(id)) {
       root.dispatch("o.workspaces.focus(" + root.slotOf(id) + ", \"" + root.monitorName + "\")")
     } else {
@@ -129,7 +110,7 @@ BarWidget {
 
     // Holds at either end rather than wrapping, so a touchpad swipe that runs
     // long stops on the last workspace.
-    var ids = root.workspaceIds()
+    var ids = root.workspaceIds
     var index = ids.indexOf(root.activeWorkspaceId())
     if (index === -1) return
     var target = ids[Util.clamp(index - wheel.steps, 0, ids.length - 1)]
@@ -170,16 +151,27 @@ BarWidget {
   implicitWidth: grid.implicitWidth + trailingGap
   implicitHeight: grid.implicitHeight
 
+  DesktopHighlight {
+    width: Math.min(root.barSize, Style.space(20))
+    inset: Style.space(4)
+    duration: Style.duration(220)
+    button: {
+      const index = buttons.model.indexOf(root.activeWorkspaceId())
+      return index >= 0 && index < buttons.count ? buttons.itemAt(index) : null
+    }
+  }
+
   GridLayout {
     id: grid
     anchors.fill: parent
     anchors.rightMargin: root.trailingGap
-    columns: root.vertical ? 1 : root.workspaceIds().length
+    columns: root.vertical ? 1 : Math.max(1, root.workspaceIds.length)
     columnSpacing: root.vertical ? 0 : Style.space(1)
     rowSpacing: root.vertical ? Style.space(2) : 0
 
     Repeater {
-      model: root.workspaceIds()
+      id: buttons
+      model: root.workspaceIds
 
       WidgetButton {
         required property int modelData
@@ -187,7 +179,7 @@ BarWidget {
         readonly property bool occupied: Spaces.windowsForWorkspace(Hyprland.toplevels.values, modelData).length > 0
         readonly property var indicator: Spaces.barIndicator(slot, modelData, root.activeWorkspaceId())
         readonly property int slot: root.slotOf(modelData)
-        readonly property bool firstGuest: !root.inRange(modelData) && index > 0 && root.inRange(root.workspaceIds()[index - 1])
+        readonly property bool firstGuest: !root.inRange(modelData) && index > 0 && root.inRange(root.workspaceIds[index - 1])
         required property int index
 
         // A gap sets visiting workspaces apart from the monitor's own.
@@ -201,14 +193,6 @@ BarWidget {
         verticalPadding: 6
         fixedWidth: root.vertical ? root.barSize : Style.space(20)
         fixedHeight: root.barSize
-
-        DesktopHighlight {
-          z: -1
-          current: parent.indicator.current
-          anchors.centerIn: parent
-          width: Math.min(parent.width, Style.space(20))
-          height: parent.height - Style.space(4)
-        }
 
         onPressed: function() {
           if (indicator.current) root.cycleLayout()

@@ -182,3 +182,14 @@ test("el fondo sigue al escritorio activo sin reemplazar su número", () => {
   // Two monitors can use the same shortcut for different desktops.
   assert.equal(spaces.barIndicator(2, 12, 2).current, false)
 })
+
+test("la barra solo ofrece escritorios abiertos en el monitor, sin el botón de creación", () => {
+  const workspaces = [4, 1, 3, 2, -99].map(id => ({ id, monitor: "DP-1" }))
+  workspaces.push({ id: 11, monitor: "DP-2" })
+  const visibleIds = () => plain(spaces.barWorkspaceIds(workspaces, "DP-1", 1, 10, 0))
+  assert.deepEqual(visibleIds(), [1, 2, 3, 4])
+  workspaces.push({ id: 5, monitor: "DP-1" })
+  assert.deepEqual(visibleIds(), [1, 2, 3, 4, 5])
+  workspaces.shift()
+  assert.deepEqual(visibleIds(), [1, 2, 3, 5])
+})
