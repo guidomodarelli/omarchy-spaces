@@ -376,12 +376,19 @@ Item {
       return
     }
     const keepOpen = swipeClosing ? !committed : committed
+    // Al bajar después de navegar, Hyprland puede devolver el foco a la
+    // ventana de origen al soltar el teclado. Conservar el destino visible.
+    const destination = swipeClosing && committed && currentWorkspaceId !== originWorkspaceId
+      ? currentWorkspaceId : 0
     swipeDirection = ""
     if (!opened) return
     if (spacesSwipe) {
       if (committed) spacesExpanded = true
     } else if (keepOpen) animateReveal(1)
-    else close()
+    else {
+      close()
+      if (destination > 0) pendingWorkspace.start(destination)
+    }
   }
 
   /**
@@ -591,13 +598,17 @@ Item {
   // Al reabrir la grilla se retira el zoom, incluso durante la espera de
   // Hyprland o el fundido. El destino del clic ya se pidió y se conserva.
   function takeControl() {
+    horizontalSwitch.cancel()
+    interruptInput()
+  }
+
+  function interruptInput() {
     if (swipeDirection && opened && !closing && reveal < 1) animateReveal(1)
     swipeDirection = ""
     pendingFocus.stop()
     returnTimer.stop()
     returningWindow = null
     interruptBar()
-    cancelSwitch()
     if (exitView.active) {
       reveal = exitView.zooming ? 1 - exitView.progress : 0
       exitView.cancel()
@@ -705,71 +716,22 @@ Item {
   readonly property bool handlesSwitches: opened && !closing
   onHandlesSwitchesChanged: Hyprland.dispatch("function() " + overviewVisibleGlobal + " = " + handlesSwitches + " end")
   readonly property int switchMs: 320
-  // Fraction of the width the windows shift when switching.
-  readonly property real switchShift: 0.25
-  // 1: the new one is on the right (the windows go off to the left).
-  property int switchDirection: 1
-  property real switchProgress: 1
-  property int pendingSwitch: 0
-  property url outgoingCards: ""
-  property url outgoingWindows: ""
-  readonly property real incomingX: switchDirection * switchShift * panel.width * (1 - switchProgress)
-  readonly property real outgoingX: -switchDirection * switchShift * panel.width * switchProgress
 
-  NumberAnimation {
-    id: switchAnimation
-    target: root
-    property: "switchProgress"
-    from: 0
-    to: 1
-    duration: Commons.Style.duration(root.switchMs)
-    easing.type: Easing.OutCubic
-    onFinished: {
-      root.outgoingCards = ""
-      root.outgoingWindows = ""
-    }
-  }
-
-  // También hay que avisar a Lua si se interrumpe una captura. El token
-  // impide que el callback tardío vuelva a mover las ventanas de otra grilla.
   function finishSwitch(token) {
-    if (!token || token !== pendingSwitch) return
-    pendingSwitch = 0
     Hyprland.dispatch("function() " + swipeDoneFunction + "(" + token + ") end")
-  }
-
-  function cancelSwitch() {
-    finishSwitch(pendingSwitch)
-    switchAnimation.stop()
-    outgoingCards = ""
-    outgoingWindows = ""
-    switchProgress = 1
   }
 
   function beginSwitch(token, fromId, toId) {
     if (closing) interruptForSlide()
-    takeControl()
+    interruptInput()
     pendingWorkspace.stop()
-    pendingSwitch = token
-    if (!handlesSwitches || mode !== "grid" || reveal < 1 || !Commons.Style.duration(switchMs)) {
+    if (!handlesSwitches || mode !== "grid" || reveal < 1) {
+      horizontalSwitch.cancel()
       finishSwitch(token)
       return
     }
     resetDrag()
-    const grabbed = cardGrid.grabToImage(cardsResult => {
-      if (token !== pendingSwitch) return
-      const captured = flyingLayer.grabToImage(windowsResult => {
-        if (token !== pendingSwitch) return
-        outgoingCards = cardsResult.url
-        outgoingWindows = windowsResult.url
-        switchDirection = toId > fromId ? 1 : -1
-        switchProgress = 0
-        finishSwitch(token)
-        switchAnimation.start()
-      })
-      if (!captured) finishSwitch(token)
-    })
-    if (!grabbed) finishSwitch(token)
+    horizontalSwitch.begin(token, toId > fromId ? 1 : -1)
   }
 
   Connections {
@@ -878,7 +840,7 @@ Item {
       }
       return JSON.stringify({ opened: root.opened, reveal: root.reveal, closing: root.closing, source: root.source, workspace: root.workspace?.lastIpcObject?.id ?? root.workspace?.id,
         zoomWorkspaceId: root.zoomWorkspaceId, zoomProgress: root.zoomProgress, fade: root.fade,
-        switchProgress: root.switchProgress, pendingSwitch: root.pendingSwitch, origin: root.originWorkspaceId,
+        switchProgress: horizontalSwitch.progress, pendingSwitch: horizontalSwitch.pendingToken, origin: root.originWorkspaceId,
         spacesSettling: barMotion.reordering, removingSpaceId: barMotion.removingId, draggedSpaceId: root.draggedSpaceId,
         mode: root.mode, windows: root.windows.length, selected: root.currentIndex,
         windowWorkspaces: root.windows.map(window => window.workspace?.id),
@@ -1485,6 +1447,13 @@ Item {
       }
     }
 
+    OverviewSwitch {
+      id: horizontalSwitch
+      anchors.fill: parent
+      duration: Commons.Style.duration(root.switchMs)
+      onCommitted: token => root.finishSwitch(token)
+    }
+
     // Grid mode (Alt + Tab): one card per window, at the largest size that
     // fits (lib/layout.js). Each card is placed in its slot and slides to the
     // new one when the grid changes: the window dragged to another space
@@ -1492,10 +1461,9 @@ Item {
     // space with a single animation each.
     Item {
       id: cardGrid
+      parent: horizontalSwitch.contentLayer
       visible: root.mode === "grid"
       anchors.fill: parent
-      opacity: root.switchProgress
-      transform: Translate { x: root.incomingX }
       readonly property real screenWidth: Math.max(1, root.targetScreen?.width ?? 1)
       readonly property real screenHeight: Math.max(1, root.targetScreen?.height ?? 1)
       readonly property int gap: 24
@@ -1743,20 +1711,8 @@ Item {
     // reach the cards below.
     Item {
       id: flyingLayer
+      parent: horizontalSwitch.contentLayer
       anchors.fill: parent
-      opacity: root.switchProgress
-      transform: Translate { x: root.incomingX }
-    }
-
-    // The windows of the outgoing space, when switching with the view open.
-    Item {
-      id: outgoingLayer
-      anchors.fill: parent
-      visible: root.switchProgress < 1 && root.outgoingCards != ""
-      opacity: 1 - root.switchProgress
-      transform: Translate { x: root.outgoingX }
-      Image { anchors.fill: parent; source: root.outgoingCards; cache: false; smooth: false }
-      Image { anchors.fill: parent; source: root.outgoingWindows; cache: false; smooth: false }
     }
 
     // The chosen space growing from its miniature to the whole screen, drawn at

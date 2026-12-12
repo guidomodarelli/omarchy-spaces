@@ -60,3 +60,16 @@ sleep 1
 overview status | jq -e "$reopened" >/dev/null
 wtype -k Escape
 wait_for_state ".opened == false and .workspace == $origin"
+
+# Cerrar hacia abajo conserva el escritorio al que se navegó. Al soltar
+# el teclado exclusivo Hyprland puede reenfocar la ventana de origen.
+overview missionControl
+wait_for_state ".opened and .reveal == 1 and .workspace == $origin"
+focus_workspace "$destination"
+wait_for_state ".opened and .workspace == $destination"
+for phase in 'start 0.1' 'update 0.7' 'finish 0.9'; do
+  hyprctl dispatch "hl.dsp.event(\"omarchy-spaces-overview down $phase\")" >/dev/null
+done
+wait_for_state ".opened == false and .workspace == $destination"
+sleep 0.6
+overview status | jq -e ".opened == false and .workspace == $destination" >/dev/null
