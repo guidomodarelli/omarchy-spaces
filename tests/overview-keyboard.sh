@@ -26,6 +26,15 @@ wait_for_windows() {
   expected_count=$(hyprctl clients -j | jq --argjson desktop "$1" '[.[] | select(.mapped and .workspace.id == $desktop)] | length')
   wait_for_state ".workspace == $1 and .windows == $expected_count and (.windowWorkspaces | all(. == $1))"
 }
+# La primera notificación de escritorio puede preceder a la liberación del
+# teclado. Comprobar de nuevo después del último reintento de foco.
+check_closed_workspace() {
+  local expected=$1
+  wait_for_state ".opened == false and .workspace == $expected"
+  sleep 0.6
+  overview status | jq -e ".opened == false and .workspace == $expected" >/dev/null
+  [[ $(hyprctl -j activeworkspace | jq -r .id) == "$expected" ]]
+}
 for key in Escape Return; do
   overview missionControl
   wait_for_state ".opened and .reveal == 1 and .workspace == $origin"
@@ -36,7 +45,7 @@ for key in Escape Return; do
   wtype -k "$key"
   expected=$origin
   if [[ $key == Return ]]; then expected=$destination; fi
-  wait_for_state ".opened == false and .workspace == $expected"
+  check_closed_workspace "$expected"
 done
 
 # Escape vuelve al origen con el mismo zoom que un clic en su miniatura.
@@ -70,6 +79,4 @@ wait_for_state ".opened and .workspace == $destination"
 for phase in 'start 0.1' 'update 0.7' 'finish 0.9'; do
   hyprctl dispatch "hl.dsp.event(\"omarchy-spaces-overview down $phase\")" >/dev/null
 done
-wait_for_state ".opened == false and .workspace == $destination"
-sleep 0.6
-overview status | jq -e ".opened == false and .workspace == $destination" >/dev/null
+check_closed_workspace "$destination"

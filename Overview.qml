@@ -688,7 +688,7 @@ Item {
     onTriggered: {
       // Mientras el panel suelta el teclado, Hyprland puede anunciar el
       // destino y volver al origen en el mismo cuadro. Confirmar al siguiente.
-      if (root.currentWorkspaceId === workspaceId) {
+      if (attempts > 0 && root.currentWorkspaceId === workspaceId) {
         stop()
         exitView.arrived(workspaceId)
         return
