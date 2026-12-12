@@ -38,3 +38,25 @@ for key in Escape Return; do
   if [[ $key == Return ]]; then expected=$destination; fi
   wait_for_state ".opened == false and .workspace == $expected"
 done
+
+# Escape vuelve al origen con el mismo zoom que un clic en su miniatura.
+# Enviar el evento que produce el touchpad mientras todavía se está cerrando.
+focus_workspace "$origin"
+wait_for_state ".opened == false and .workspace == $origin"
+overview missionControl
+wait_for_state ".opened and .reveal == 1 and .spacesReveal == 1 and .workspace == $origin"
+focus_workspace "$destination"
+wait_for_state ".opened and .workspace == $destination"
+wtype -k Escape
+wait_for_state '.closing or (.opened | not)'
+for phase in 'start 0.05' 'update 0.6' 'finish 0.8'; do
+  hyprctl dispatch "hl.dsp.event(\"omarchy-spaces-overview up $phase\")" >/dev/null
+done
+reopened=".opened and (.closing | not) and .workspace == $origin and .reveal == 1 and .source == \"touchpad\""
+wait_for_state "$reopened"
+wait_for_windows "$origin"
+# También debe seguir abierta cuando habría terminado el cierre anterior.
+sleep 1
+overview status | jq -e "$reopened" >/dev/null
+wtype -k Escape
+wait_for_state ".opened == false and .workspace == $origin"

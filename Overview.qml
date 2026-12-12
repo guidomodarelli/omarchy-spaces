@@ -38,7 +38,10 @@ Item {
   property bool opened: false
   readonly property var workspace: Hyprland.focusedMonitor?.activeWorkspace ?? Hyprland.focusedWorkspace
   property var targetScreen: null
-  readonly property var windows: Spaces.windowsForWorkspace(Hyprland.toplevels.values, currentWorkspaceId)
+  // El escritorio de salida queda detrás del zoom mientras Hyprland ya
+  // muestra el destino. Al interrumpir, la grilla usa el escritorio real.
+  readonly property int gridWorkspaceId: exitView.zooming ? exitView.departing : currentWorkspaceId
+  readonly property var windows: Spaces.windowsForWorkspace(Hyprland.toplevels.values, gridWorkspaceId)
   property real latestSerial: 0
   property real activeGesture: 0
   property real cancelledGesture: 0
@@ -167,18 +170,17 @@ Item {
 
   // When going to another space the picker fades out instead of returning the
   // windows to their place, which is no longer the one being shown.
-  property real fade: 1
+  readonly property real fade: exitView.fade
 
   // Progress of the grid transition: 0 leaves each window at its real place on
   // screen and 1 at its card. With the touchpad it follows the finger.
   property real reveal: 0
   // The grid goes back to 0 before closing.
   property bool closing: false
-  // Swiping down with the grid open, which closes it with the finger.
-  property bool swipeClosing: false
-  // Swipe that is not for the picker (up with the grid already open).
-  property bool swipeIgnored: false
-  // Duration of a full transition, like Mission Control.
+  property string swipeDirection: ""
+  property real swipeOrigin: 0
+  readonly property bool swipeClosing: swipeDirection === "down"
+  // Duration of the grid transition, in milliseconds.
   readonly property int revealDuration: 380
   // In single, the crossfade between one window and the next, and the size
   // the new one grows from.
@@ -232,9 +234,10 @@ Item {
    * reveal stays wherever the finger left it.
    */
   function open(animate) {
-    if (!opened || closing) originWorkspaceId = currentWorkspaceId
+    if (!opened || closing) originWorkspaceId = pendingWorkspace.running ? pendingWorkspace.workspaceId : currentWorkspaceId
     if (opened) {
       if (closing) {
+        Hyprland.refreshToplevels()
         closing = false
         if (animate) animateReveal(1)
       }
@@ -247,8 +250,6 @@ Item {
     targetScreen = Quickshell.screens.find(screen => monitor && screen.name === monitor.name)
       || Quickshell.screens[0]
     revealAnimation.stop()
-    fadeAnimation.stop()
-    fade = 1
     closing = false
     reveal = 0
     spacesExpanded = false
@@ -269,6 +270,7 @@ Item {
   // unfolded yet closes immediately.
   function close() {
     if (!opened) return
+    takeControl()
     if (reveal <= 0) {
       revealAnimation.stop()
       closing = false
@@ -364,37 +366,44 @@ Item {
    */
   function handleSwipe(direction, phase, progress) {
     if (phase === "start") {
-      swipeClosing = direction === "down" && opened && mode === "grid"
-      swipeIgnored = direction === "up" ? opened && !closing : !swipeClosing
-      // Another upward swipe with the grid open enlarges the spaces bar, as on
-      // the Mac.
-      spacesSwipe = swipeIgnored && direction === "up" && mode === "grid"
-      if (swipeIgnored) return
+      if (direction !== "up" && direction !== "down") return
+      if (direction === "down" && (!opened || mode !== "grid")) return
+      const expand = direction === "up" && opened && !closing && mode === "grid" && ownsKeyboard
+      if (opened && !ownsKeyboard) {
+        cancelledGesture = activeGesture
+        Hyprland.dispatch('hl.dsp.submap("reset")')
+        source = "touchpad"
+      }
+      takeControl()
+      swipeDirection = direction
+      spacesSwipe = expand
+      if (expand) {
+        if (reveal < 1) animateReveal(1)
+        return
+      }
       revealAnimation.stop()
-      closing = false
       if (!swipeClosing) {
         mode = "grid"
         source = "touchpad"
         open(false)
         currentIndex = activeWindowIndex()
-        reveal = progress
+      } else {
+        closing = false
       }
-      return
+      swipeOrigin = reveal
     }
-    if (swipeIgnored) {
-      if (spacesSwipe && phase === "finish" && progress >= swipeCommitProgress) spacesExpanded = true
-      return
-    }
-    if (!opened) return
-    if (phase === "update") {
-      reveal = swipeClosing ? 1 - progress : progress
-      return
-    }
-    // Opening and closing are confirmed the same way; if not confirmed, it goes
-    // back to how it was.
+    if (direction !== swipeDirection) return
     const committed = phase === "finish" && progress >= swipeCommitProgress
+    if (phase === "start" || phase === "update") {
+      if (!spacesSwipe && opened) reveal = swipeOrigin + ((swipeClosing ? 0 : 1) - swipeOrigin) * progress
+      return
+    }
     const keepOpen = swipeClosing ? !committed : committed
-    if (keepOpen) animateReveal(1)
+    swipeDirection = ""
+    if (!opened) return
+    if (spacesSwipe) {
+      if (committed) spacesExpanded = true
+    } else if (keepOpen) animateReveal(1)
     else close()
   }
 
@@ -407,6 +416,7 @@ Item {
       dismiss()
       return
     }
+    takeControl()
     mode = "grid"
     source = "shortcut"
     open(true)
@@ -691,59 +701,58 @@ Item {
     Hyprland.refreshToplevels()
   }
 
-  /**
-   * Goes to a bar space: the picker releases the keyboard, fades out and
-   * Hyprland shows the space (retries like pendingFocus, because while the
-   * layer holds the keyboard Hyprland may ignore the change).
-   */
+  // Al reabrir la grilla se retira el zoom, incluso durante la espera de
+  // Hyprland o el fundido. El destino del clic ya se pidió y se conserva.
+  function takeControl() {
+    if (swipeDirection && opened && !closing && reveal < 1) animateReveal(1)
+    swipeDirection = ""
+    pendingFocus.stop()
+    cancelSwitch()
+    if (exitView.active) {
+      reveal = exitView.zooming ? 1 - exitView.progress : 0
+      exitView.cancel()
+    }
+  }
+
+  // El desplazamiento horizontal ya tiene un destino. La salida anterior
+  // no debe taparlo ni volver a enfocar su propio escritorio.
+  function interruptForSlide() {
+    pendingFocus.stop()
+    pendingWorkspace.stop()
+    if (!opened || !closing) return
+    takeControl()
+    revealAnimation.stop()
+    opened = false
+    closing = false
+    reveal = 0
+  }
+
   function goToSpace(workspaceId) {
-    if (!(workspaceId > 0) || zoomAnimation.running) return
+    if (!(workspaceId > 0)) return
+    takeControl()
     cancelledGesture = activeGesture
     closing = true
     revealAnimation.stop()
     Hyprland.dispatch('hl.dsp.submap("reset")')
-    // Like Mission Control, the chosen space grows from its miniature until it
-    // fills the screen; Hyprland switches once it does, under the same image.
-    const from = spaceThumbnailRect(workspaceId)
-    if (from && Commons.Style.duration(spaceZoomMs) > 0) {
-      // The order and place of the windows in the zoom come from Hyprland's
-      // latest data, not what it reported when the view opened.
-      Hyprland.refreshToplevels()
-      zoomFrom = from
-      zoomWorkspaceId = workspaceId
-      zoomAnimation.restart()
-      return
-    }
-    fadeAnimation.start()
+    exitView.start(currentWorkspaceId, workspaceId, spaceThumbnailRect(workspaceId))
     pendingWorkspace.start(workspaceId)
   }
 
-  // Zoom from a bar miniature to the whole screen when choosing a space.
-  // Slow and soft like Mission Control's.
-  readonly property int spaceZoomMs: 420
-  // After switching, Hyprland fades the space's windows in (its fadeIn
-  // animation). The view waits for that before fading out: otherwise the
-  // half-shown space flickers through it.
-  readonly property int spaceZoomSettleMs: 220
-  // A gentle start and a long, soft landing (CSS "ease"), closer to Mission
-  // Control than the shell's quick ease-out.
-  readonly property var spaceZoomCurve: [0.25, 0.1, 0.25, 1.0, 1.0, 1.0]
-  // Space growing, its miniature's place in the panel, and how far it has grown
-  // (0 at the miniature, 1 filling the screen).
-  property int zoomWorkspaceId: 0
-  property rect zoomFrom: Qt.rect(0, 0, 0, 0)
-  property real zoomProgress: 0
-
-  /** After a zoom, fades the view once Hyprland is showing the chosen space. */
-  function revealSwitchedSpace() {
-    if (zoomWorkspaceId > 0 && !fadeAnimation.running) zoomSettleTimer.restart()
+  WorkspaceExit {
+    id: exitView
+    zoomDuration: Commons.Style.duration(420)
+    settleDuration: Commons.Style.duration(220)
+    fadeDuration: Commons.Style.duration(180)
+    onFinished: {
+      root.opened = false
+      root.closing = false
+      root.reveal = 0
+    }
   }
 
-  Timer {
-    id: zoomSettleTimer
-    interval: root.spaceZoomSettleMs
-    onTriggered: if (root.zoomWorkspaceId > 0 && !fadeAnimation.running) fadeAnimation.start()
-  }
+  readonly property int zoomWorkspaceId: exitView.zooming ? exitView.destination : 0
+  readonly property rect zoomFrom: exitView.thumbnail
+  readonly property real zoomProgress: exitView.progress
 
   /** Place of a space's miniature in the panel, or null if it is not shown. */
   function spaceThumbnailRect(workspaceId) {
@@ -758,38 +767,6 @@ Item {
     return null
   }
 
-  NumberAnimation {
-    id: zoomAnimation
-    target: root
-    property: "zoomProgress"
-    from: 0
-    to: 1
-    duration: Commons.Style.duration(root.spaceZoomMs)
-    easing.type: Easing.Bezier
-    easing.bezierCurve: root.spaceZoomCurve
-    // The view fades once Hyprland shows the space (pendingWorkspace), so the
-    // full-size image is never replaced by the space being left.
-    onFinished: pendingWorkspace.start(root.zoomWorkspaceId)
-  }
-
-  NumberAnimation {
-    id: fadeAnimation
-    target: root
-    property: "fade"
-    from: 1
-    to: 0
-    duration: Commons.Style.duration(180)
-    easing.type: Easing.OutCubic
-    onFinished: {
-      root.opened = false
-      root.closing = false
-      root.reveal = 0
-      root.fade = 1
-      root.zoomWorkspaceId = 0
-      root.zoomProgress = 0
-    }
-  }
-
   Timer {
     id: pendingWorkspace
     property int workspaceId: 0
@@ -797,7 +774,9 @@ Item {
     readonly property int maximumAttempts: 20
     interval: 25
     repeat: true
-    triggeredOnStart: true
+    // El primer intento va después del cuadro que suelta el teclado.
+    // Enviarlo al pulsar produce un cambio transitorio destino → origen.
+    triggeredOnStart: false
 
     function start(target) {
       workspaceId = target
@@ -806,15 +785,17 @@ Item {
     }
 
     onTriggered: {
-      if (attempts > 0 && (Hyprland.focusedMonitor?.activeWorkspace?.id ?? 0) === workspaceId) {
+      // Mientras el panel suelta el teclado, Hyprland puede anunciar el
+      // destino y volver al origen en el mismo cuadro. Confirmar al siguiente.
+      if (root.currentWorkspaceId === workspaceId) {
         stop()
-        root.revealSwitchedSpace()
+        exitView.arrived(workspaceId)
         return
       }
       if (attempts >= maximumAttempts) {
         console.warn("workspace-overview: Hyprland did not show space " + workspaceId + " after " + attempts + " attempts")
         stop()
-        root.revealSwitchedSpace()
+        exitView.arrived(workspaceId)
         return
       }
       attempts++
@@ -839,6 +820,7 @@ Item {
   // 1: the new one is on the right (the windows go off to the left).
   property int switchDirection: 1
   property real switchProgress: 1
+  property int pendingSwitch: 0
   property url outgoingCards: ""
   property url outgoingWindows: ""
   readonly property real incomingX: switchDirection * switchShift * panel.width * (1 - switchProgress)
@@ -858,21 +840,37 @@ Item {
     }
   }
 
+  // También hay que avisar a Lua si se interrumpe una captura. El token
+  // impide que el callback tardío vuelva a mover las ventanas de otra grilla.
   function finishSwitch(token) {
+    if (!token || token !== pendingSwitch) return
+    pendingSwitch = 0
     Hyprland.dispatch("function() " + swipeDoneFunction + "(" + token + ") end")
   }
 
-  /** Snapshot of the current windows, then the real switch and the slide. */
+  function cancelSwitch() {
+    finishSwitch(pendingSwitch)
+    switchAnimation.stop()
+    outgoingCards = ""
+    outgoingWindows = ""
+    switchProgress = 1
+  }
+
   function beginSwitch(token, fromId, toId) {
-    if (!handlesSwitches || mode !== "grid" || reveal < 1) {
+    if (closing) interruptForSlide()
+    takeControl()
+    pendingWorkspace.stop()
+    pendingSwitch = token
+    if (!handlesSwitches || mode !== "grid" || reveal < 1 || !Commons.Style.duration(switchMs)) {
       finishSwitch(token)
       return
     }
     resetDrag()
     returningWindow = null
     const grabbed = cardGrid.grabToImage(cardsResult => {
-      flyingLayer.grabToImage(windowsResult => {
-        switchAnimation.stop()
+      if (token !== pendingSwitch) return
+      const captured = flyingLayer.grabToImage(windowsResult => {
+        if (token !== pendingSwitch) return
         outgoingCards = cardsResult.url
         outgoingWindows = windowsResult.url
         switchDirection = toId > fromId ? 1 : -1
@@ -880,6 +878,7 @@ Item {
         finishSwitch(token)
         switchAnimation.start()
       })
+      if (!captured) finishSwitch(token)
     })
     if (!grabbed) finishSwitch(token)
   }
@@ -935,6 +934,7 @@ Item {
   function handleGesture(serial, identifier, steps, finish, mode) {
       if (serial <= root.latestSerial || identifier === root.cancelledGesture) return
       root.latestSerial = serial
+      root.takeControl()
       if (identifier !== root.activeGesture) {
         root.activeGesture = identifier
         // An already open picker (for example, from the touchpad) is reused:
@@ -943,7 +943,7 @@ Item {
         // it had taken for Escape, arrows and Enter.
         const reuse = root.opened && !root.closing && root.currentIndex >= 0
         root.source = "keyboard"
-        if (!root.opened) root.mode = mode === "single" ? "single" : "grid"
+        if (!root.opened || root.closing) root.mode = mode === "single" ? "single" : "grid"
         root.initialIndex = reuse ? root.currentIndex : root.activeWindowIndex()
       }
       const count = root.windows.length
@@ -975,6 +975,8 @@ Item {
         placed.push(card.windowBox)
       }
       return JSON.stringify({ opened: root.opened, reveal: root.reveal, closing: root.closing, source: root.source, workspace: root.workspace?.lastIpcObject?.id ?? root.workspace?.id,
+        zoomWorkspaceId: root.zoomWorkspaceId, zoomProgress: root.zoomProgress, fade: root.fade,
+        switchProgress: root.switchProgress, pendingSwitch: root.pendingSwitch, origin: root.originWorkspaceId,
         mode: root.mode, windows: root.windows.length, selected: root.currentIndex,
         windowWorkspaces: root.windows.map(window => window.workspace?.id),
         selectedAddress: String(root.windows[root.currentIndex]?.address ?? ""), previews,
@@ -1010,7 +1012,7 @@ Item {
     WlrLayershell.layer: WlrLayer.Overlay
     // Opened from the touchpad it takes the keyboard for Escape, arrows and
     // Enter; with Alt + Tab Hyprland handles it, so it does not take it.
-    WlrLayershell.keyboardFocus: root.opened && root.ownsKeyboard && !root.closing
+    WlrLayershell.keyboardFocus: root.opened && root.ownsKeyboard && !root.closing && !pendingWorkspace.running
       ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-spaces-overview"
 
@@ -1312,17 +1314,11 @@ Item {
                   height: (area?.height ?? 0) * ratio
                   z: (modelData.lastIpcObject?.floating ? 10000 : 0) - (modelData.lastIpcObject?.focusHistoryID ?? 0)
 
-                  ScreencopyView {
+                  WindowCapture {
                     id: miniCapture
                     anchors.fill: parent
-                    captureSource: miniWindow.modelData.wayland ?? null
-                    live: false
+                    windowHandle: miniWindow.modelData.wayland ?? null
                     constraintSize: Qt.size(Math.max(1, miniWindow.width * 2), Math.max(1, miniWindow.height * 2))
-                    // If the bar was rebuilt before capturing, this miniature no
-                    // longer exists (root is undefined) and there is nothing to do.
-                    Component.onCompleted: Qt.callLater(function() {
-                      if (typeof root !== "undefined" && root.opened && miniCapture.captureSource) miniCapture.captureFrame()
-                    })
                   }
                 }
               }
@@ -1552,16 +1548,12 @@ Item {
               // With no capture yet, the real window underneath shows through.
               color: preview.hasContent ? "transparent" : Qt.rgba(0.149, 0.192, 0.243, root.reveal)
 
-              ScreencopyView {
+              WindowCapture {
                 id: preview
                 anchors { fill: parent; margins: singleWindow.frameWidth * root.reveal }
-                captureSource: card.modelData.wayland ?? null
-                live: false
+                windowHandle: card.modelData.wayland ?? null
                 // At the real window's resolution, sharp at the start and the end.
                 constraintSize: Qt.size(singleWindow.startWidth, singleWindow.startHeight)
-                Component.onCompleted: Qt.callLater(function() {
-                  if (root.opened && preview.captureSource) preview.captureFrame()
-                })
               }
 
               Rectangle {
@@ -1808,17 +1800,13 @@ Item {
             // With no capture yet, the real window underneath shows through.
             color: preview.hasContent ? "transparent" : Qt.rgba(0.149, 0.192, 0.243, root.reveal)
 
-            ScreencopyView {
+            WindowCapture {
               id: preview
               anchors { fill: parent; margins: flyingWindow.frameWidth * root.reveal }
-              captureSource: card.modelData.wayland ?? null
-              live: false
+              windowHandle: card.modelData.wayland ?? null
               // At the real window's resolution, so it looks sharp in its place
               // at the start and the end of the transition.
               constraintSize: Qt.size(flyingWindow.startWidth, flyingWindow.startHeight)
-              Component.onCompleted: Qt.callLater(function() {
-                if (root.opened && preview.captureSource) preview.captureFrame()
-              })
             }
 
             Rectangle {
@@ -1915,15 +1903,10 @@ Item {
             height: (area?.height ?? 0) * ratio
             z: (modelData.lastIpcObject?.floating ? 10000 : 0) - (modelData.lastIpcObject?.focusHistoryID ?? 0)
 
-            ScreencopyView {
-              id: zoomCapture
+            WindowCapture {
               anchors.fill: parent
-              captureSource: zoomedWindow.modelData.wayland ?? null
-              live: false
+              windowHandle: zoomedWindow.modelData.wayland ?? null
               constraintSize: Qt.size(Math.max(1, zoomedWindow.area?.width ?? 1), Math.max(1, zoomedWindow.area?.height ?? 1))
-              Component.onCompleted: Qt.callLater(function() {
-                if (typeof root !== "undefined" && root.opened && zoomCapture.captureSource) zoomCapture.captureFrame()
-              })
             }
           }
         }

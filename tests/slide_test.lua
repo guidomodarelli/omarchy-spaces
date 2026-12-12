@@ -508,6 +508,24 @@ done(fields[1])
 assert(focused[#focused] == "slot 3", "The gesture must switch to the next one")
 _G.omarchy_spaces_overview_visible = false
 
+-- Una liberación tardía no reemplaza la orden que interrumpió el gesto.
+active_workspace = { id = 2, monitor = monitor }
+swipe.action.start({ delta = { x = -220, y = 0 }, time_ms = 52000 })
+_G.omarchy_spaces_overview_visible = true
+events_before = #events
+swipe.action.finish({ cancelled = false })
+assert(#events == events_before and not timer.enabled, "La grilla ya tomó el control del gesto horizontal")
+_G.omarchy_spaces_overview_visible = false
+
+swipe.action.start({ delta = { x = -220, y = 0 }, time_ms = 53000 })
+bindings["SUPER + CTRL + LEFT"]()
+local newer_switch = last_event()
+events_before = #events
+swipe.action.finish({ cancelled = false })
+assert(#events == events_before, "La liberación vieja no puede reemplazar al atajo")
+done(newer_switch[2])
+assert(focused[#focused] == "slot 1", "El atajo debe conservar el destino elegido")
+
 -- Early switch: once the layer has captured the screen it asks Lua to switch
 -- under the strip, so the bar follows each destination while it slides. Each
 -- destination switches once, and the end of the slide does not switch again.
