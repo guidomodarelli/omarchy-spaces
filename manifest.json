@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gmodarelli.spaces",
   "name": "Spaces",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "gmodarelli",
   "description": "macOS-style desktops: a sliding desktop switch, Mission Control with a desktops bar, and adding, removing, reordering and renaming desktops",
   "kinds": [
