@@ -14,10 +14,15 @@ Item {
   property var manifest: null
 
   Overview {
+    id: overview
+    onHandlesSwitchesChanged: if (handlesSwitches) slide.interrupt()
     omarchyPath: root.omarchyPath
     shell: root.shell
     manifest: root.manifest
   }
 
-  Slide {}
+  Slide {
+    id: slide
+    onActiveChanged: if (active) overview.interruptForSlide()
+  }
 }

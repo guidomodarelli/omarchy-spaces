@@ -173,7 +173,6 @@ Item {
     targetScreen = Quickshell.screens.find(screen => targetMonitor && screen.name === targetMonitor.name)
       || Quickshell.screens[0]
     active = !!targetScreen
-    if (active) Qt.callLater(() => currentCapture.captureFrame())
   }
 
   /**
@@ -198,6 +197,14 @@ Item {
     committedId = 0
     Hyprland.refreshToplevels()
     return true
+  }
+
+  // La grilla toma el control sin esperar al resorte ni a la captura.
+  // Lua aplica una sola vez el destino que el usuario ya confirmó.
+  function interrupt() {
+    if (!active) return
+    if (committedId) Hyprland.dispatch("function() " + doneFunction + "(" + token + ") end")
+    hideNow()
   }
 
   function hideNow() {
@@ -306,6 +313,14 @@ Item {
     onTriggered: root.hideNow()
   }
 
+  // Sin una captura no hay cuadros del resorte. Liberar la capa y confirmar
+  // el destino aun si el monitor se desconecta durante el desplazamiento.
+  Timer {
+    interval: root.hideTimeoutMs
+    running: root.active && !root.following && !root.captureReady
+    onTriggered: root.interrupt()
+  }
+
   function handleEvent(phase, fields) {
     if (phase === "start") {
       if (!continueStrip(fields)) begin(fields)
@@ -318,6 +333,13 @@ Item {
       // corresponds to its number.
       const from = Number(fields[1])
       const to = Number(fields[2])
+      if (active && captureReady && !following && workspaceAt(targetIndex) === from) {
+        token = Number(fields[0])
+        earlyCommittedId = 0
+        committedId = from
+        extend(token, to)
+        return
+      }
       const forward = to > from
       begin([fields[0], from, forward ? 0 : to, forward ? to : 0, fields[3], fields[4], fields[5]])
       following = false
@@ -332,7 +354,9 @@ Item {
       return
     }
     if (Number(fields[0]) !== token || !active) return
-    if (phase === "update") {
+    if (phase === "cancel") {
+      hideNow()
+    } else if (phase === "update") {
       const value = Number(fields[1])
       if (!isNaN(value)) moveTo(originIndex + resisted(value))
     } else if (phase === "finish") {
@@ -400,14 +424,9 @@ Item {
           z: (details?.floating ? 10000 : 0) - (details?.focusHistoryID ?? 0)
           color: modelData === desktop.focusedWindow ? root.activeBorderColor : root.inactiveBorderColor
 
-          ScreencopyView {
-            id: windowCapture
+          WindowCapture {
             anchors { fill: parent; margins: root.borderSize }
-            captureSource: windowCard.modelData.wayland ?? null
-            live: false
-            Component.onCompleted: Qt.callLater(function() {
-              if (root.active && windowCapture.captureSource) windowCapture.captureFrame()
-            })
+            windowHandle: windowCard.modelData.wayland ?? null
           }
         }
       }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs every test of the plugin from the repository root.
+# Pruebas automáticas. overview-keyboard.sh se ejecuta en una sesión gráfica.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 node --test tests/*.test.mjs
@@ -7,3 +7,5 @@ for test_file in tests/*_test.lua; do
   lua "$test_file"
 done
 python3 -m unittest discover -s extras/touchpad-pinch/tests -p 'test_*.py'
+qml_runner=$(command -v qmltestrunner || printf '%s' /usr/lib/qt6/bin/qmltestrunner)
+QT_QPA_PLATFORM=offscreen "$qml_runner" -input tests

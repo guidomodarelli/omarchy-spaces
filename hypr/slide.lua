@@ -79,6 +79,8 @@ local flick_max_duration_ms = 150
 -- lost.
 local fallback_ms = 1500
 
+-- La orden más reciente puede cancelar un gesto horizontal aún sin confirmar.
+local swipe = { active = false }
 local serial = 0
 -- Desktop switch waiting for the QML to finish sliding.
 local pending
@@ -198,7 +200,7 @@ end
 -- target the same destination as the first and get lost.
 local function origin_workspace()
   local workspace = hl.get_active_workspace()
-  if pending and (pending.keyboard or pending.overview) and pending.target and regular(workspace) then
+  if pending and pending.target and regular(workspace) then
     return { id = pending.target, monitor = workspace.monitor }
   end
   return workspace
@@ -223,12 +225,15 @@ local function overview_transition(target_id, commit)
   end
   serial = serial + 1
   wait_for_done(serial, commit)
-  pending.overview = true
   pending.target = target_id
   hl.dispatch(hl.dsp.event(overview_switch_event .. " " .. serial .. " " .. workspace.id .. " " .. target_id))
 end
 
 local function transition(target_id, commit)
+  if swipe.active then
+    swipe.active = false
+    if not swipe.overview then emit("cancel", swipe.token) end
+  end
   if overview_visible() then
     overview_transition(target_id, commit)
     return
@@ -333,9 +338,6 @@ o.bind("SUPER + CTRL + ALT + RIGHT", "Move grouped window focus right", hl.dsp.g
 
 --- Three-finger gesture ------------------------------------------------------
 
--- source: "swipe" (Hyprland gesture) or "pinch" (pinch service).
-local swipe = { active = false }
-
 local function swipe_offset() return swipe.travel / swipe_distance end
 
 -- Fingers moving left (negative delta.x) advance to the next desktop.
@@ -390,6 +392,7 @@ end
 local function swipe_finish(event, source)
   if not swipe.active or swipe.source ~= (source or "swipe") then return end
   swipe.active = false
+  if swipe.overview ~= overview_visible() then return end
   local offset = swipe_offset()
   local direction = offset >= 0 and 1 or -1
   local target = direction > 0 and swipe.next or swipe.previous
