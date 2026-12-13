@@ -1590,11 +1590,22 @@ Item {
       // spread from where it is on screen, with one common scale that keeps
       // their relative sizes (lib/layout.js). One not reported yet counts as
       // centered.
-      readonly property var placedSizes: root.windows.filter((window, index) => (positions[index] ?? -1) >= 0).map(window => {
+      readonly property var currentSizes: root.windows.filter((window, index) => (positions[index] ?? -1) >= 0).map(window => {
         const area = root.geometryOf(window)
         return area ? { x: area.x, y: area.y, width: area.width, height: area.height }
           : { x: screenWidth / 4, y: screenHeight / 4, width: screenWidth / 2, height: screenHeight / 2 }
       })
+      // Hyprland reports each window's geometry one by one (lastIpcObject):
+      // after a close, retiling the rest changed currentSizes once per window,
+      // and each change recomputed both layouts (lib/layout.js), freezing the
+      // view for hundreds of milliseconds with many windows. The layout reads
+      // one value per batch; a window that enters or leaves the grid still
+      // applies at once.
+      readonly property DeferredValue deferredSizes: DeferredValue {
+        source: cardGrid.currentSizes
+        immediate: (previous, next) => (previous?.length ?? -1) !== next.length
+      }
+      readonly property var placedSizes: deferredSizes.value ?? currentSizes
       // Two layouts, with the bar small and enlarged; while it grows each
       // window goes in a straight line from one to the other, in step with it
       // (slotAt), instead of chasing a layout recomputed every frame.
