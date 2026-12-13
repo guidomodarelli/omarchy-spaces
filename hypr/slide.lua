@@ -6,8 +6,7 @@
 --
 -- - Three fingers sideways: the desktop follows the finger. As on a Mac,
 --   fingers moving left bring the next desktop.
--- - Super + number, Super + Tab, Super + Shift + Tab, Super + Ctrl + Tab and
---   Ctrl + Super + arrows (like on Windows): the same slide to the
+-- - Super + number, Super + Ctrl + Tab and Ctrl + Super + arrows (like on Windows): the same slide to the
 --   destination desktop.
 -- - Like on a Mac, only desktops that already exist can be reached: a
 --   shortcut, an arrow or a swipe toward a number with no desktop does
@@ -260,25 +259,6 @@ local function transition(target_id, commit)
   emit("animate", serial, workspace.id, target_id, border_fields())
 end
 
--- Neighboring open desktop on the active monitor, like Hyprland's m+1 and m-1,
--- which wrap around at the last one.
-local function monitor_neighbor(step)
-  local monitor = hl.get_active_monitor()
-  local current = origin_workspace()
-  if not monitor or not regular(current) then return nil end
-  local ids = {}
-  for _, workspace in ipairs(hl.get_workspaces() or {}) do
-    if regular(workspace) and workspace.monitor and workspace.monitor.name == monitor.name then
-      table.insert(ids, workspace.id)
-    end
-  end
-  table.sort(ids)
-  for index, id in ipairs(ids) do
-    if id == current.id then return ids[(index - 1 + step) % #ids + 1] end
-  end
-  return nil
-end
-
 for slot = 1, slots do
   -- The same keys as Omarchy (by keycode, for any keyboard layout). With no
   -- desktop at that number, nothing happens.
@@ -297,16 +277,8 @@ for slot = 1, slots do
   end)
 end
 
--- With the destination computed, the switch goes to that desktop and not to
--- m+1 or m-1: chained, m+1 would count from the one Hyprland still shows.
-local function monitor_neighbor_transition(step, relative)
-  local target = monitor_neighbor(step)
-  transition(target, target and focus_workspace(target)
-    or function() hl.dispatch(hl.dsp.focus({ workspace = relative })) end)
-end
-
-o.rebind("SUPER + TAB", "Next workspace", function() monitor_neighbor_transition(1, "m+1") end)
-o.rebind("SUPER + SHIFT + TAB", "Previous workspace", function() monitor_neighbor_transition(-1, "m-1") end)
+-- Super + Tab and Super + Shift + Tab belong to the window switcher
+-- (overview.lua): Ctrl + Super + arrows keep moving between desktops.
 o.rebind("SUPER + CTRL + TAB", "Former workspace", function()
   local monitor = hl.get_active_monitor()
   local last = hl.get_last_workspace and hl.get_last_workspace()

@@ -26,7 +26,7 @@ local function new_timer(callback, options)
   return hold_timer
 end
 
--- Release shortcuts are stored separately: Alt + Tab has one for pressing
+-- Release shortcuts are stored separately: Super + Tab has one for pressing
 -- and another for releasing.
 local function bind(key, _, callback, options)
   local name = options and options.release and key .. " (release)" or key
@@ -116,64 +116,66 @@ local function gesture(index)
   return tonumber(serial), id, tonumber(steps), finish
 end
 
-assert(hold_timer and hold_timer.type == "repeat" and not hold_timer.enabled, "The hold-Tab timer must start disabled")
-
--- Omarchy's Alt + Tab becomes Alt + Escape and Alt + Shift + Tab becomes Alt +
--- Shift + Escape, like on Windows.
-local function dispatchers_of(key)
+local function cycle_bindings_of(key)
   local found = {}
   for _, binding in ipairs(cycle_bindings) do
-    if binding.key == key then table.insert(found, binding.dispatcher) end
+    if binding.key == key then table.insert(found, binding) end
   end
   return found
 end
-local next_window = dispatchers_of("ALT + ESCAPE")
-assert(#next_window == 2 and next_window[1].cycle_next == true and next_window[2].bring_to_top, "Alt + Escape must move to the next window and bring it to the front")
-local previous_window = dispatchers_of("ALT + SHIFT + ESCAPE")
-assert(#previous_window == 2 and previous_window[1].alter_zorder == "bottom" and previous_window[2].cycle_next == false, "Alt + Shift + Escape must go back to the previous window")
-for _, key in ipairs({ "SUPER + TAB", "SUPER + grave" }) do
-  assert(not bindings[key], key .. " must stay with Omarchy")
+
+assert(hold_timer and hold_timer.type == "repeat" and not hold_timer.enabled, "The hold-Tab timer must start disabled")
+
+-- Alt + Tab and Alt + Shift + Tab stay with Omarchy (next and previous window,
+-- with no effect), and Super + ` stays with the Quake console.
+for _, key in ipairs({ "ALT + TAB", "ALT + SHIFT + TAB", "ALT + ESCAPE", "ALT + SHIFT + ESCAPE", "SUPER + grave" }) do
+  assert(not bindings[key] and #cycle_bindings_of(key) == 0, key .. " must stay with Omarchy")
 end
 
--- Alt does not use a release shortcut: Hyprland does not fire it if Tab is
--- still held when Alt is released. Pressing Alt asks Hyprland to call the same
--- shortcut again on release (hl.dsp.global), and that second call confirms.
-local function alt_binding(key)
-  local binding = bindings["ALT + " .. key]
-  assert(binding and not binding.options.release, "Alt must be a press shortcut, not a release one")
-  assert(binding.options.submap_universal and binding.options.non_consuming, "Alt must not take the key away from other shortcuts")
+-- The modifier does not use a release shortcut: Hyprland does not fire it if
+-- Tab is still held when it is released. Pressing it asks Hyprland to call the
+-- same shortcut again on release (hl.dsp.global), and that second call confirms.
+local modifier_of = { Alt_L = "ALT", Alt_R = "ALT", Super_L = "SUPER", Super_R = "SUPER" }
+local function modifier_binding(key)
+  local binding = bindings[modifier_of[key] .. " + " .. key]
+  assert(binding and not binding.options.release, key .. " must be a press shortcut, not a release one")
+  assert(binding.options.submap_universal and binding.options.non_consuming, key .. " must not take the key away from other shortcuts")
   return binding
 end
-local function press_alt(key)
+local function press_modifier(key)
   local requests = #release_requests
-  alt_binding(key or "Alt_L").callback()
-  assert(#release_requests == requests + 1, "Pressing Alt must request the notice of its release")
+  modifier_binding(key).callback()
+  assert(#release_requests == requests + 1, "Pressing " .. key .. " must request the notice of its release")
 end
-local function release_alt(key)
+local function release_modifier(key)
   local requests = #release_requests
-  alt_binding(key or "Alt_L").callback()
-  assert(#release_requests == requests, "Releasing Alt must not request another notice")
+  modifier_binding(key).callback()
+  assert(#release_requests == requests, "Releasing " .. key .. " must not request another notice")
 end
+local function press_super(key) press_modifier(key or "Super_L") end
+local function release_super(key) release_modifier(key or "Super_L") end
+local function press_alt(key) press_modifier(key or "Alt_L") end
+local function release_alt(key) release_modifier(key or "Alt_L") end
 
-assert(bindings["ALT + TAB (release)"].options.submap_universal, "Releasing Tab must stop the repetition in any submap")
-press_alt()
-release_alt()
-assert(#commands == 0, "Pressing and releasing Alt without Tab must not open the switcher")
+assert(bindings["SUPER + TAB (release)"].options.submap_universal, "Releasing Tab must stop the repetition in any submap")
+press_super()
+release_super()
+assert(#commands == 0, "Pressing and releasing Super without Tab must not open the switcher")
 
 -- The switcher's submap has no mouse shortcuts.
-local overview_submap = submap_bindings["ALT + TAB"].submap
+local overview_submap = submap_bindings["SUPER + TAB"].submap
 for key in pairs(submap_bindings) do assert(not key:find("mouse"), key) end
 
-press_alt()
-press_alt("Alt_R")
-bindings["ALT + TAB"].callback()
-assert(current_submap == overview_submap, "The first Alt + Tab must enter the switcher submap")
-submap_bindings["ALT + TAB"].callback()
--- Alt is released before Tab, as when releasing both at once: it still confirms.
-release_alt()
-assert(current_submap == "default", "Releasing Alt must return to the normal submap")
-bindings["ALT + TAB (release)"].callback()
-release_alt("Alt_R")
+press_super()
+press_super("Super_R")
+bindings["SUPER + TAB"].callback()
+assert(current_submap == overview_submap, "The first Super + Tab must enter the switcher submap")
+submap_bindings["SUPER + TAB"].callback()
+-- Super is released before Tab, as when releasing both at once: it still confirms.
+release_super()
+assert(current_submap == "default", "Releasing Super must return to the normal submap")
+bindings["SUPER + TAB (release)"].callback()
+release_super("Super_R")
 assert(#commands == 3)
 
 local first_serial, first_id, first_steps, first_finish = gesture(1)
@@ -184,26 +186,26 @@ assert(first_id == second_id and second_id == last_id)
 assert(first_steps == 1 and second_steps == 2 and last_steps == 2)
 assert(first_finish == "false" and second_finish == "false" and last_finish == "true")
 
--- After picking with a click, Hyprland may not fire the Alt-release shortcut:
--- the switcher leaves the submap on its own and the next Alt + Tab starts a
+-- After picking with a click, Hyprland may not fire the Super-release shortcut:
+-- the switcher leaves the submap on its own and the next Super + Tab starts a
 -- new gesture, instead of continuing the one the click cancelled.
-press_alt()
-bindings["ALT + TAB"].callback()
+press_super()
+bindings["SUPER + TAB"].callback()
 local _, clicked_id = gesture(4)
 current_submap = "default"
-bindings["ALT + TAB"].callback()
+bindings["SUPER + TAB"].callback()
 local _, next_id, next_steps, next_finish = gesture(5)
-assert(next_id ~= clicked_id, "An Alt + Tab after the click must start a new gesture")
+assert(next_id ~= clicked_id, "An Super + Tab after the click must start a new gesture")
 assert(next_steps == 1 and next_finish == "false")
 assert(current_submap == overview_submap)
 
-release_alt()
+release_super()
 
 -- Holding Tab: waits hold_delay_ms, advances one window per tick and stops
--- when Tab or Alt is released.
+-- when Tab or Super is released.
 local before_hold = #commands
-press_alt()
-bindings["ALT + TAB"].callback()
+press_super()
+bindings["SUPER + TAB"].callback()
 assert(hold_timer.enabled and hold_timer.next_timeout == 400, "Holding Tab must wait 400 ms before repeating")
 local _, hold_id = gesture(before_hold + 1)
 hold_timer:fire()
@@ -211,23 +213,23 @@ assert(hold_timer.next_timeout == 300, "After the wait it must advance every 300
 hold_timer:fire()
 local _, held_id, held_steps = gesture(before_hold + 3)
 assert(held_id == hold_id and held_steps == 3, "Each tick must advance one window of the same gesture")
-bindings["ALT + TAB (release)"].callback()
+bindings["SUPER + TAB (release)"].callback()
 assert(not hold_timer.enabled, "Releasing Tab must stop the repetition")
-bindings["ALT + TAB"].callback()
+bindings["SUPER + TAB"].callback()
 assert(hold_timer.enabled and hold_timer.next_timeout == 400, "Pressing Tab again must wait again before repeating")
-release_alt()
-assert(not hold_timer.enabled, "Releasing Alt must stop the repetition")
+release_super()
+assert(not hold_timer.enabled, "Releasing Super must stop the repetition")
 local _, _, final_steps, final_finish = gesture(#commands)
-assert(final_steps == 4 and final_finish == "true", "Releasing Alt must confirm the window the repetition reached")
+assert(final_steps == 4 and final_finish == "true", "Releasing Super must confirm the window the repetition reached")
 
--- Both modes travel to the switcher: Alt + Tab opens the grid and Alt + `
+-- Both modes travel to the switcher: Super + Tab opens the grid and Alt + `
 -- shows one window at a time. Changing mode starts a new gesture.
 local function mode_of(index) return commands[index]:match("gesture %d+ %d+ %-?%d+ %a+ (%a+)") end
-assert(mode_of(1) == "grid", "Alt + Tab must open the grid")
+assert(mode_of(1) == "grid", "Super + Tab must open the grid")
 assert(submap_bindings["ALT + grave"], "Alt + ` must keep cycling inside the submap")
 assert(bindings["ALT + grave (release)"].options.submap_universal, "Releasing ` must stop the repetition in any submap")
 press_alt()
-bindings["ALT + TAB"].callback()
+bindings["SUPER + TAB"].callback()
 local _, grid_id = gesture(#commands)
 bindings["ALT + grave"].callback()
 local _, single_id, single_steps = gesture(#commands)
@@ -241,27 +243,27 @@ release_alt()
 local _, _, _, single_finish = gesture(#commands)
 assert(single_finish == "true" and mode_of(#commands) == "single", "Releasing Alt must confirm in single mode")
 
--- Alt + Shift + Tab walks the grid backwards: the first press already goes to
--- the previous window, continues the same gesture as Alt + Tab and holding it
+-- Super + Shift + Tab walks the grid backwards: the first press already goes to
+-- the previous window, continues the same gesture as Super + Tab and holding it
 -- repeats backwards.
-assert(submap_bindings["ALT + SHIFT + TAB"], "Alt + Shift + Tab must keep cycling inside the submap")
-press_alt()
-bindings["ALT + SHIFT + TAB"].callback()
+assert(submap_bindings["SUPER + SHIFT + TAB"], "Super + Shift + Tab must keep cycling inside the submap")
+press_super()
+bindings["SUPER + SHIFT + TAB"].callback()
 local _, back_id, back_steps = gesture(#commands)
-assert(back_steps == -1 and mode_of(#commands) == "grid", "Alt + Shift + Tab must open the grid on the previous window")
+assert(back_steps == -1 and mode_of(#commands) == "grid", "Super + Shift + Tab must open the grid on the previous window")
 hold_timer:fire()
 local _, held_back_id, held_back_steps = gesture(#commands)
-assert(held_back_id == back_id and held_back_steps == -2, "Holding Alt + Shift + Tab must keep going backwards")
-bindings["ALT + TAB (release)"].callback()
-submap_bindings["ALT + TAB"].callback()
-submap_bindings["ALT + TAB"].callback()
+assert(held_back_id == back_id and held_back_steps == -2, "Holding Super + Shift + Tab must keep going backwards")
+bindings["SUPER + TAB (release)"].callback()
+submap_bindings["SUPER + TAB"].callback()
+submap_bindings["SUPER + TAB"].callback()
 local _, mixed_id, mixed_steps = gesture(#commands)
 assert(mixed_id == back_id and mixed_steps == 0, "Tab and Shift + Tab must move the same gesture")
-release_alt()
+release_super()
 local _, _, home_steps, home_finish = gesture(#commands)
-assert(home_steps == 0 and home_finish == "true", "Returning to the starting window must also be confirmed on Alt release")
+assert(home_steps == 0 and home_finish == "true", "Returning to the starting window must also be confirmed on Super release")
 
-print("Grid and single modes, switcher submap, repetition while holding Tab and confirmation on Alt release (also before Tab) verified, also backwards with Alt + Shift + Tab.")
+print("Grid and single modes, switcher submap, repetition while holding Tab and confirmation on Super or Alt release (also before Tab) verified, also backwards with Super + Shift + Tab.")
 
 -- Three fingers: Omarchy's up (Quake console) and down (menu) gestures are
 -- removed and the switcher's are registered.

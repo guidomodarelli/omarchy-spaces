@@ -15,28 +15,20 @@ local overview_submap = "omarchy-spaces-overview"
 -- be too fast to see each window.
 local hold_delay_ms = 400
 local hold_interval_ms = 300
--- The switcher's two modes and their shortcuts, with Alt like on Windows
--- (Super + Tab and Super + ` stay with Omarchy: next desktop and Quake
--- console).
--- grid: one card per window, each showing the desktop in miniature.
--- single: one window at a time, in place. Both are confirmed by releasing Alt.
+-- The switcher's two modes and their shortcuts. Each one is confirmed by
+-- releasing the modifier that opened it (Super or Alt).
+-- grid: one card per window, each showing the desktop in miniature. Super +
+-- Tab replaces Omarchy's "next desktop" (Ctrl + Super + arrows still switch
+-- desktops), and Alt + Tab stays with Omarchy: it moves to the next window and
+-- brings it to the front, with no effect.
+-- single: one window at a time, in place.
 -- direction: 1 advances to the next window and -1 goes back to the previous
--- one; Alt + Shift + Tab walks the grid backwards and continues the same
--- gesture as Alt + Tab.
+-- one; Super + Shift + Tab walks the grid backwards and continues the same
+-- gesture as Super + Tab.
 local modes = {
-  { name = "grid", keys = "ALT + TAB", direction = 1, description = "Show the windows on this desktop" },
-  { name = "grid", keys = "ALT + SHIFT + TAB", direction = -1, description = "Show the windows on this desktop, backwards" },
+  { name = "grid", keys = "SUPER + TAB", direction = 1, description = "Show the windows on this desktop" },
+  { name = "grid", keys = "SUPER + SHIFT + TAB", direction = -1, description = "Show the windows on this desktop, backwards" },
   { name = "single", keys = "ALT + grave", direction = 1, description = "Cycle through the windows on this desktop one at a time" },
-}
--- Omarchy's Alt + Tab (move to the next window and bring it to the front)
--- becomes Alt + Escape, like on Windows, and Alt + Shift + Tab becomes Alt +
--- Shift + Escape. They are registered before the modes because o.rebind of
--- Alt + Tab and Alt + Shift + Tab deletes both Omarchy shortcuts on each key.
-local window_cycle_bindings = {
-  { keys = "ALT + ESCAPE", description = "Focus on next window", dispatcher = hl.dsp.window.cycle_next() },
-  { keys = "ALT + ESCAPE", description = "Reveal active window on top", dispatcher = hl.dsp.window.bring_to_top() },
-  { keys = "ALT + SHIFT + ESCAPE", description = "Reveal active window on top", dispatcher = hl.dsp.window.alter_zorder({ mode = "bottom" }) },
-  { keys = "ALT + SHIFT + ESCAPE", description = "Focus on previous window", dispatcher = hl.dsp.window.cycle_next({ next = false }) },
 }
 local serial = 0
 local steps = 0
@@ -51,7 +43,7 @@ local function send(finish)
 end
 
 -- A Tab outside the submap, or in another mode, starts a new gesture. Hyprland
--- does not fire the Alt-release shortcut if a mouse button was released in the
+-- does not fire the modifier-release shortcut if a mouse button was released in the
 -- meantime, so after picking with a click confirm() does not run: the switcher
 -- leaves the submap on its own and the half-finished gesture is discarded
 -- here.
@@ -81,7 +73,7 @@ local function release_tab() hold_timer:set_enabled(false) end
 local function confirm()
   hold_timer:set_enabled(false)
   if hl.get_current_submap() == overview_submap then hl.dispatch(hl.dsp.submap("reset")) end
-  -- With no gesture (Alt alone, no Tab) there is nothing to confirm. With a
+  -- With no gesture (the modifier alone, no Tab) there is nothing to confirm. With a
   -- gesture, steps can return to 0 (Tab, then Shift + Tab): that is the
   -- starting window.
   if not gesture_id then return end
@@ -100,13 +92,9 @@ end)
 
 -- Hyprland looks up a released key's shortcut in the submap that was active
 -- when it was pressed: that is why releasing Tab is a universal shortcut and
--- not a submap one. Releasing Tab stops the cycling even if Alt is no longer
--- held.
+-- not a submap one. Releasing Tab stops the cycling even if the modifier is
+-- no longer held.
 local release_options = { release = true, ignore_mods = true, non_consuming = true, transparent = true, submap_universal = true }
-
-for _, binding in ipairs(window_cycle_bindings) do
-  o.bind(binding.keys, binding.description, binding.dispatcher)
-end
 
 for _, mode in ipairs(modes) do
   local function press_tab()
@@ -121,28 +109,35 @@ for _, mode in ipairs(modes) do
   o.bind(mode.keys, "Stop cycling through windows", release_tab, release_options)
 end
 
--- Releasing Alt cannot be a plain release shortcut: if Alt is released while
--- Tab is still held (both keys at once), Hyprland sees an extra key and the
--- shortcut only half matches, so it never fires. Instead, pressing Alt asks
--- Hyprland to call this same shortcut again when that key is released,
--- regardless of which other keys are still held: the global dispatcher does
--- it, and here it notifies no app because none registered
--- alt_release_shortcut. Each key's second call is its release. o.bind is used
--- and not o.rebind: holding left Alt already has dictation.
-local alt_release_shortcut = "omarchy-spaces:alt-release"
-local alt_options = { non_consuming = true, transparent = true, ignore_mods = true, submap_universal = true }
+-- Releasing the modifier cannot be a plain release shortcut: if it is
+-- released while Tab is still held (both keys at once), Hyprland sees an extra
+-- key and the shortcut only half matches, so it never fires. Instead, pressing
+-- the modifier asks Hyprland to call this same shortcut again when that key is
+-- released, regardless of which other keys are still held: the global
+-- dispatcher does it, and here it notifies no app because none registered
+-- modifier_release_shortcut. Each key's second call is its release. o.bind is
+-- used and not o.rebind: holding left Alt already has dictation.
+local modifier_release_shortcut = "omarchy-spaces:modifier-release"
+local modifier_options = { non_consuming = true, transparent = true, ignore_mods = true, submap_universal = true }
+local modifier_keys = {
+  { modifier = "SUPER", key = "Super_L", name = "Super" },
+  { modifier = "SUPER", key = "Super_R", name = "Super" },
+  { modifier = "ALT", key = "Alt_L", name = "Alt" },
+  { modifier = "ALT", key = "Alt_R", name = "Alt" },
+}
 
-for _, key in ipairs({ "Alt_L", "Alt_R" }) do
+for _, modifier_key in ipairs(modifier_keys) do
   local held = false
-  o.bind("ALT + " .. key, "Focus the selected window when Alt is released", function()
+  o.bind(modifier_key.modifier .. " + " .. modifier_key.key,
+    "Focus the selected window when " .. modifier_key.name .. " is released", function()
     if held then
       held = false
       confirm()
       return
     end
     held = true
-    hl.dispatch(hl.dsp.global(alt_release_shortcut))
-  end, alt_options)
+    hl.dispatch(hl.dsp.global(modifier_release_shortcut))
+  end, modifier_options)
 end
 
 -- Three fingers up on the touchpad opens the grid like Mission Control: the
