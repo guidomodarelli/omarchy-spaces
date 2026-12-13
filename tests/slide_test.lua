@@ -138,22 +138,11 @@ assert(#events == event_count, "Repeating the same destination must emit nothing
 done(chain_token)
 assert(#focused == chain_focused + 1 and focused[#focused] == "slot 4", "When done it must switch only once, to the last destination")
 
--- Super + Tab and Super + Shift + Tab: the monitor's open desktops, wrapping around.
+-- Super + Tab and Super + Shift + Tab belong to the window switcher.
+assert(not bindings["SUPER + TAB"] and not bindings["SUPER + SHIFT + TAB"],
+  "Super + Tab and Super + Shift + Tab must be left to the window switcher")
 set_desktops({ 1, 2, 5 })
-bindings["SUPER + TAB"]()
-fields = last_event()
-assert(fields[4] == "5", "Super + Tab must go to the next open desktop (2 -> 5)")
-done(fields[2])
-assert(focused[#focused] == "workspace 5", "Super + Tab must switch to the computed desktop")
 active_workspace = { id = 5, monitor = monitor }
-bindings["SUPER + TAB"]()
-fields = last_event()
-assert(fields[4] == "1", "Super + Tab on the last one must wrap to the first")
-done(fields[2])
-bindings["SUPER + SHIFT + TAB"]()
-fields = last_event()
-assert(fields[4] == "2", "Super + Shift + Tab must go to the previous open one (5 -> 2)")
-done(fields[2])
 bindings["SUPER + CTRL + TAB"]()
 fields = last_event()
 assert(fields[4] == "1", "Super + Ctrl + Tab must slide to the former desktop")
@@ -232,16 +221,6 @@ fields = last_event()
 assert(fields[1] == "extend" and fields[3] == "1", "Three left arrows must go back to desktop 1")
 done(arrow_token)
 assert(focused[#focused] == "slot 1", "When done it must switch to the last destination")
--- Super + Tab twice quickly: 2 -> 5 -> 1 (wrapping), and it switches to that one.
-set_desktops({ 1, 2, 5 })
-bindings["SUPER + TAB"]()
-local tab_token = last_event()[2]
-bindings["SUPER + TAB"]()
-fields = last_event()
-assert(fields[1] == "extend" and fields[3] == "1", "The second quick Super + Tab must count from the destination in progress")
-done(tab_token)
-assert(focused[#focused] == "workspace 1", "Chained Super + Tab must switch to the last destination")
-
 -- Grouped windows move to Ctrl + Super + Alt + arrows.
 assert(bindings["SUPER + CTRL + ALT + LEFT"].group == "prev" and bindings["SUPER + CTRL + ALT + RIGHT"].group == "next",
   "Moving between grouped windows must move to Ctrl + Super + Alt + arrows")

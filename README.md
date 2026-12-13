@@ -2,9 +2,10 @@
 
 macOS-style desktops for [Omarchy](https://omarchy.org/), as an Omarchy shell plugin (`gmodarelli.spaces`).
 
-- **Sliding desktop switch.** The whole desktop (wallpaper and windows) slides out and the next one slides in from the side, with a dark gap between them, like on a Mac. Super + number, Super + Tab, Super + Shift + Tab, Super + Ctrl + Tab and Ctrl + Super + Left/Right all slide; pressing again while it slides keeps the same strip going to the new destination. Three fingers sideways drag the desktop under your fingers and commit past halfway or on a flick. Hyprland switches as soon as the destination is decided, under the sliding strip, so the bar follows each destination instead of waiting for the slide to end.
+- **Sliding desktop switch.** The whole desktop (wallpaper and windows) slides out and the next one slides in from the side, with a dark gap between them, like on a Mac. Super + number, Super + Ctrl + Tab and Ctrl + Super + Left/Right all slide; pressing again while it slides keeps the same strip going to the new destination. Three fingers sideways drag the desktop under your fingers and commit past halfway or on a flick. Hyprland switches as soon as the destination is decided, under the sliding strip, so the bar follows each destination instead of waiting for the slide to end.
 - **Only existing desktops.** Like on a Mac, no shortcut, arrow or swipe takes you to a desktop that has not been created: Super + 0 with five desktops, Ctrl + Super + Right on the last one or a swipe past it do nothing, and the arrows and swipes skip a gap. Moving a window (Super + Shift + number) to a desktop that does not exist does nothing either. New desktops are added with **+** in Mission Control.
-- **Mission Control.** Ctrl + Super + Up, or three fingers up, spreads the windows of the current desktop from where they are on screen into a grid of cards. Three fingers down closes it following the fingers. Alt + Tab and Alt + Shift + Tab open the same grid from the keyboard and focus the chosen window when Alt is released; Alt + ` cycles one window at a time.
+- **Mission Control.** Ctrl + Super + Up, or three fingers up, spreads the windows of the current desktop from where they are on screen into a grid of cards. Three fingers down closes it following the fingers. Super + Tab or Super + Shift + Tab opens the same grid from the keyboard, and it stays open to pick a window with the mouse, the arrows, Tab and Enter (Escape or Super + Tab again closes it); Alt + ` cycles one window at a time and confirms when Alt is released. Hovering a window, in the grid or one at a time, shows an x on its top left corner that closes it without leaving the view.
+- **Alt + Tab like on Windows.** With no animation, the windows of the current desktop in order of use: Alt + Tab once goes to the last window used and again comes back; holding Alt, each Tab goes one window further back and Shift + Tab one forward. Alt + Shift + Tab alone goes to the window used longest ago.
 - **Desktops bar.** At the top of Mission Control. It grows into live thumbnails when the pointer reaches the top edge, on a second swipe up, while dragging a window, or when opened with Ctrl + Super + Up.
   - Click a desktop to go there: it grows from its thumbnail until it fills the screen, like on a Mac.
   - Drag a window onto a desktop to move it there; the other cards close the gap while you drag.
@@ -21,7 +22,7 @@ It assumes Omarchy's per-monitor workspaces and Hyprland's Lua configuration. Om
 One video per case (the author's own desktops are blurred).
 
 <details>
-<summary>Keyboard switch: Ctrl + Super + Left/Right, Super + number, Super + Tab and Super + Shift + Tab</summary>
+<summary>Keyboard switch: Ctrl + Super + Left/Right, Super + number and Super + Ctrl + Tab</summary>
 
 https://github.com/user-attachments/assets/c3d5fbf7-0674-4e9d-bbb4-da89a0c09120
 
@@ -141,7 +142,8 @@ It replaces these Omarchy defaults:
 
 | Keys / gesture | Omarchy default | With Spaces |
 |---|---|---|
-| Alt + Tab, Alt + Shift + Tab | Next / previous window | Mission Control grid; Alt + Escape and Alt + Shift + Escape keep the old behaviour |
+| Super + Tab, Super + Shift + Tab | Next / previous desktop | Mission Control grid; Ctrl + Super + Left/Right switch desktops |
+| Alt + Tab, Alt + Shift + Tab | Next / previous window in layout order | Next / previous window in order of use, like on Windows |
 | Ctrl + Super + Left/Right | Grouped window focus | Previous / next desktop; grouped window focus moves to Ctrl + Super + Alt + Left/Right |
 | Three fingers up | Quake console | Mission Control (the console stays on Super + `) |
 | Three fingers down | Omarchy menu | Closes Mission Control when open; otherwise still the menu |

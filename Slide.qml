@@ -201,6 +201,9 @@ Item {
 
   // La grilla toma el control sin esperar al resorte ni a la captura.
   // Lua aplica una sola vez el destino que el usuario ya confirmó.
+  // Event of the window switcher (Overview.qml, window-cycle.lua).
+  readonly property string switcherEventName: "omarchy-spaces-switcher"
+
   function interrupt() {
     if (!active) return
     if (committedId) Hyprland.dispatch("function() " + doneFunction + "(" + token + ") end")
@@ -378,6 +381,12 @@ Item {
     function onRawEvent(event) {
       if (event.name !== "custom") return
       const parts = String(event.data).split(" ")
+      // Alt + Tab chose a window (window-cycle.lua): the slide stops drawing
+      // over it and Lua still applies the desktop already confirmed.
+      if (parts[0] === root.switcherEventName && parts[1] === "focus-elsewhere") {
+        root.interrupt()
+        return
+      }
       if (parts[0] !== root.eventName || parts.length < 3) return
       root.handleEvent(parts[1], parts.slice(2))
     }

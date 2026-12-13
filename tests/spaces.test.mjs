@@ -57,6 +57,8 @@ test("the Hyprland commands carry the window and the desktop", () => {
     'hl.dsp.window.move({ workspace = "3", follow = false, window = "address:0x55aa" })')
   assert.equal(spaces.moveWindowCommand("55aa", 3), spaces.moveWindowCommand("0x55aa", 3))
   assert.equal(spaces.focusWorkspaceCommand(4), 'hl.dsp.focus({ workspace = "4" })')
+  assert.equal(spaces.closeWindowCommand("0x55aa"), 'hl.dsp.window.close({ window = "address:0x55aa" })')
+  assert.equal(spaces.closeWindowCommand("55aa"), spaces.closeWindowCommand("0x55aa"))
   assert.equal(spaces.removeDesktopCommand(2), "function() omarchy_spaces_desktop_remove(2) end")
   assert.equal(spaces.moveDesktopCommand(3, 1), "function() omarchy_spaces_desktop_move(3, 1) end")
   assert.equal(spaces.moveDesktopCommand(2, 2), "")
@@ -67,6 +69,8 @@ test("the Hyprland commands carry the window and the desktop", () => {
 test("invalid data builds no commands and injects no Lua", () => {
   assert.equal(spaces.moveWindowCommand("0xzz\") os.exit()", 3), "")
   assert.equal(spaces.moveWindowCommand("0x55aa", 0), "")
+  assert.equal(spaces.closeWindowCommand("0xzz\") os.exit()"), "")
+  assert.equal(spaces.closeWindowCommand(""), "")
   assert.equal(spaces.focusWorkspaceCommand(-98), "")
   assert.equal(spaces.removeDesktopCommand(0), "")
   assert.doesNotMatch(spaces.addDesktopCommand('x") os.exit() --', ""), /os\.exit\(\)/)
@@ -192,4 +196,13 @@ test("la barra solo ofrece escritorios abiertos en el monitor, sin el botón de 
   assert.deepEqual(visibleIds(), [1, 2, 3, 4, 5])
   workspaces.shift()
   assert.deepEqual(visibleIds(), [1, 2, 3, 5])
+})
+
+test("the bar band counts the gaps between spaces, so the dragged window does not grow back in them", () => {
+  const boxes = [{ id: 1, x: 100, y: 20, width: 160, height: 90 }, { id: 2, x: 280, y: 20, width: 160, height: 90 }]
+  assert.equal(spaces.overSpacesBar(boxes, 150, 60), true, "Over a space")
+  assert.equal(spaces.overSpacesBar(boxes, 270, 60), true, "In the gap between two spaces")
+  assert.equal(spaces.overSpacesBar(boxes, 270, 300), false, "Below the bar")
+  assert.equal(spaces.overSpacesBar(boxes, 50, 60), false, "Left of the first space")
+  assert.equal(spaces.overSpacesBar([], 150, 60), false, "With no spaces")
 })

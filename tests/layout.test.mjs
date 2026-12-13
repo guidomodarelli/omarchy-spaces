@@ -1,4 +1,4 @@
-// Verifies the slot of each card in the window picker grid (lib/layout.js).
+// Verifies the place of each window in the window picker grid (lib/layout.js).
 // Run with: node --test tests/layout.test.mjs
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
@@ -16,56 +16,53 @@ function loadLayout() {
 }
 
 const layout = loadLayout()
-const space = { availableWidth: 1792, availableHeight: 700, gap: 24, labelHeight: 30, maximumCardWidth: 640, screenWidth: 1920, screenHeight: 1080 }
-const area = { panelWidth: 1920, top: 300, availableHeight: 700, gap: 24, labelHeight: 30 }
+const space = { width: 1792, height: 700, gap: 24, labelHeight: 30, maximumScale: 0.8 }
 
-function slots(count) {
-  const size = layout.gridSize(count, space)
-  return Array.from({ length: count }, (_, position) => layout.cardSlot(position, count, size, area))
+/** True if two places overlap, counting the title below each one. */
+function overlap(first, second) {
+  return first.x < second.x + second.width && second.x < first.x + first.width
+    && first.y < second.y + second.height + space.labelHeight && second.y < first.y + first.height + space.labelHeight
 }
 
-test("picks the columns that make the cards largest, without exceeding the maximum", () => {
-  assert.equal(layout.gridSize(1, space).columns, 1)
-  assert.equal(layout.gridSize(1, space).width, 640)
-  const four = layout.gridSize(4, space)
-  assert.equal(four.columns, 2)
-  assert.ok(Math.abs(four.height - four.width * 1080 / 1920) < 1e-9, "The card keeps the monitor aspect ratio")
-})
-
-test("with the same possible size, windows go side by side", () => {
-  // With two windows, one or two columns reach the 640 maximum: two wins.
-  const two = layout.gridSize(2, space)
-  assert.equal(two.columns, 2)
-  assert.equal(two.width, 640)
-  const placed = slots(2)
-  assert.equal(placed[0].y, placed[1].y, "Both in the same row")
-})
-
-test("an incomplete row stays centered, as on a Mac", () => {
-  const three = slots(3)
-  const size = layout.gridSize(3, space)
-  if (size.columns === 2) {
-    const center = three[2].x + three[2].width / 2
-    assert.ok(Math.abs(center - 960) <= 1, "The lone card of the last row goes in the center: " + center)
+test("every window shares one scale, so a large window stays larger than a small one", () => {
+  const sizes = [{ width: 1600, height: 1000 }, { width: 800, height: 500 }, { width: 400, height: 900 }]
+  const places = layout.exposeLayout(sizes, space)
+  assert.equal(places.length, 3)
+  const scales = places.map((place, index) => place.width / sizes[index].width)
+  for (const [index, place] of places.entries()) {
+    assert.ok(Math.abs(place.height / sizes[index].height - scales[0]) < 1e-9, "Width and height keep the window's proportions")
+    assert.ok(Math.abs(scales[index] - scales[0]) < 1e-9, "All windows use the same scale")
   }
-  const one = slots(1)[0]
-  assert.ok(Math.abs(one.x + one.width / 2 - 960) <= 1, "A single card goes in the center")
+  assert.ok(places[0].width > places[1].width, "The large window must stay larger than the small one")
 })
 
-test("cards do not overlap and the block fits in the free height", () => {
-  for (const count of [2, 3, 5, 7]) {
-    const placed = slots(count)
-    for (let first = 0; first < placed.length; first++) {
-      for (let second = first + 1; second < placed.length; second++) {
-        const a = placed[first]
-        const b = placed[second]
-        const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
-        assert.ok(apart, `With ${count} cards, card ${first} and card ${second} overlap`)
-      }
+test("a single window is shrunk to the maximum scale and centered", () => {
+  const [place] = layout.exposeLayout([{ width: 1000, height: 500 }], space)
+  assert.equal(place.width, 800)
+  assert.equal(place.height, 400)
+  assert.equal(place.x, Math.round((space.width - 800) / 2))
+  assert.equal(place.y, Math.round((space.height - 400 - space.labelHeight) / 2))
+})
+
+test("many windows fit in the free area without overlapping, in several rows", () => {
+  const sizes = Array.from({ length: 7 }, (_, index) => ({ width: 900 + index * 60, height: 700 - index * 40 }))
+  const places = layout.exposeLayout(sizes, space)
+  for (const place of places) {
+    assert.ok(place.x >= 0 && place.x + place.width <= space.width + 1, "Each window must fit in the width")
+    assert.ok(place.y >= 0 && place.y + place.height + space.labelHeight <= space.height + 1, "Each window and its title must fit in the height")
+  }
+  for (let first = 0; first < places.length; first++) {
+    for (let second = first + 1; second < places.length; second++) {
+      assert.ok(!overlap(places[first], places[second]), `Windows ${first} and ${second} must not overlap`)
     }
-    const bottom = Math.max(...placed.map(slot => slot.y + slot.height))
-    assert.ok(bottom <= area.top + area.availableHeight + 1, `With ${count} cards the block exceeds the free height`)
   }
+  assert.ok(new Set(places.map(place => place.y)).size > 1, "Seven large windows must use more than one row")
+})
+
+test("no windows or windows with no size do not break the layout", () => {
+  assert.deepEqual([...layout.exposeLayout([], space)], [])
+  const [place] = layout.exposeLayout([{ width: 0, height: undefined }], space)
+  assert.ok(place.width > 0 && place.height > 0)
 })
 
 test("those that are outside take no slot and the others shift", () => {
@@ -82,4 +79,13 @@ test("the card that leaves fades toward where the gap closes", () => {
   assert.equal(layout.exitDirection(2, 3), -1, "The last, toward the left")
   assert.equal(layout.exitDirection(1, 3), 0, "One in the middle, inward")
   assert.equal(layout.exitDirection(0, 1), 0, "The only one, inward")
+})
+
+test("while the bar grows each window moves in a straight line between both layouts", () => {
+  const from = { x: 100, y: 200, width: 400, height: 300 }
+  const to = { x: 140, y: 260, width: 320, height: 240 }
+  assert.deepEqual({ ...layout.blendPlace(from, to, 0) }, from)
+  assert.deepEqual({ ...layout.blendPlace(from, to, 1) }, to)
+  assert.deepEqual({ ...layout.blendPlace(from, to, 0.5) }, { x: 120, y: 230, width: 360, height: 270 })
+  assert.deepEqual({ ...layout.blendPlace(from, to, 2) }, to, "Out of range it is clamped")
 })

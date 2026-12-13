@@ -7,10 +7,11 @@ import Quickshell.Io
 import qs.Commons as Commons
 import "lib/spaces.js" as Spaces
 import "lib/layout.js" as Layout
+import "lib/switcher.js" as Switcher
 
 // Window picker for the current space. Windows are drawn at the position and
 // size they have on screen, so they can be recognized by where they are. Two
-// modes: grid (Alt + Tab or three fingers up), one card per window with a
+// modes: grid (Super + Tab or three fingers up), one card per window with a
 // miniature of the monitor, and single (Alt + `), one window at a time.
 // In both modes, like Mission Control, the window leaves its place on screen
 // and slides to its card or the miniature (reveal goes from 0 to 1), and on
@@ -51,7 +52,7 @@ Item {
   // El índice de una ventana solo tiene sentido dentro de su escritorio.
   onCurrentWorkspaceIdChanged: if (opened && ownsKeyboard) currentIndex = -1
   property string mode: "grid"
-  // Where the opening came from: "keyboard" (Alt + Tab, Alt + `, with Alt
+  // Where the opening came from: "keyboard" (Alt + `, with Alt
   // held), "touchpad" or "shortcut" (Ctrl + Super + Up arrow). Unless it is
   // "keyboard", the picker takes the keyboard for Escape, arrows and Enter.
   property string source: "keyboard"
@@ -96,11 +97,35 @@ Item {
   // Window dropped on another space: hidden until Hyprland takes it out of
   // this one, so it does not flash back to its card.
   property var droppedWindow: null
-  onWindowsChanged: if (droppedWindow && !windows.includes(droppedWindow)) droppedWindow = null
+  onWindowsChanged: {
+    if (droppedWindow && !windows.includes(droppedWindow)) droppedWindow = null
+    // Every removal keeps the mark on the window marked last, even when
+    // several closes overlap and finish in another order.
+    if ((closedWindow && !windows.includes(closedWindow))
+        || (markedWindow && currentIndex >= 0 && windows.indexOf(markedWindow) !== currentIndex)) keepMarkAfterClose()
+  }
+  // Window closed from its card's button, until Hyprland removes it.
+  property var closedWindow: null
+  // The marked window itself, not its index: when a closed window leaves the
+  // list, the mark stays on it. It follows every later navigation.
+  property var markedWindow: null
+  onCurrentIndexChanged: markedWindow = windows[currentIndex] ?? null
+  // Steps of the keyboard gesture in progress (Alt + ` held), so that it
+  // continues from the marked window after a close.
+  property int gestureSteps: 0
+  // Tab presses (and repeats) of that gesture: one press of Super + Tab leaves
+  // the grid open on release (lib/switcher.js).
+  property int gesturePresses: 0
+  // Mode of the gesture in progress ("grid" for Super + Tab, "single" for
+  // Alt + `): it decides what releasing does, even when the gesture reuses a
+  // view opened in the other mode.
+  property string gestureMode: "grid"
   // Minimum movement, in pixels, for pressing a card to count as a drag.
   readonly property int dragThreshold: 8
-  // Over a space the window shrinks, as on the Mac.
-  readonly property real dragScale: dropTargetId ? 0.45 : 0.85
+  // Over the spaces bar the window shrinks, as on the Mac: once on entering
+  // it, gaps between spaces included, so crossing them does not make it jump.
+  property bool dragOverBar: false
+  readonly property real dragScale: dragOverBar ? 0.45 : 0.85
 
   // Bar space being dragged to reorder it, how far it moved from where it was
   // grabbed and the space whose place it will take.
@@ -269,6 +294,63 @@ Item {
     }
   }
 
+  /**
+   * Closes a window from the grid without choosing it or leaving the view.
+   * The app may ask first (unsaved changes): until Hyprland removes it, its
+   * card stays, with its button, so a cancelled close can be retried.
+   */
+  function closeWindow(window) {
+    const command = Spaces.closeWindowCommand(window?.address)
+    if (!command) {
+      console.warn("workspace-overview: could not close window " + String(window?.address ?? "") + ": invalid address")
+      return
+    }
+    // Like any other click in the grid: a pending action (a desktop name
+    // clicked just before) must not leave the grid after this close.
+    root.takeControl()
+    root.closedWindow = window
+    Hyprland.dispatch(command)
+  }
+
+  /**
+   * Alt + Tab (window-cycle.lua) chose another window. A pending focus from a
+   * click stops, so it does not take that choice back. With the view open it
+   * holds the keyboard and Hyprland would ignore the focus, so window-cycle.lua
+   * sends the address: the view closes and focuses that window as soon as the
+   * layer releases the keyboard (pendingFocus).
+   *
+   * @param {string} address Window address, or "" when the view was closed.
+   */
+  function yieldFocus(address) {
+    pendingFocus.stop()
+    const hex = String(address || "").replace(/^0x/, "")
+    if (!root.opened || !/^[0-9a-f]+$/i.test(hex)) return
+    if (exitView.active) {
+      // Leaving toward a desktop (goToSpace): the newer choice wins. The zoom
+      // stops drawing over the chosen window and the desktop is no longer
+      // insisted on, so it does not take the focus back.
+      pendingWorkspace.stop()
+      exitView.cancel()
+      root.opened = false
+      root.closing = false
+      root.reveal = 0
+    } else if (!root.closing) root.dismiss()
+    // Several Tabs while it is still closing keep only the latest window.
+    pendingFocus.start(hex)
+  }
+
+  // The closed window left the list: the mark stays on the window marked
+  // last, or on the one that took the closed one's place.
+  function keepMarkAfterClose() {
+    const count = root.windows.length
+    let index = root.markedWindow ? root.windows.indexOf(root.markedWindow) : -1
+    if (index < 0 && root.currentIndex >= 0) index = count ? Math.min(root.currentIndex, count - 1) : -1
+    root.currentIndex = index
+    root.markedWindow = root.windows[index] ?? null
+    root.initialIndex = index - root.gestureSteps
+    root.closedWindow = null
+  }
+
   function select(window) {
     if (!window || !root.windows.includes(window)) return
     const address = String(window.address || "").replace(/^0x/, "")
@@ -322,8 +404,8 @@ Item {
   }
 
   // Closing with the mouse also leaves the picker submap: Hyprland does not
-  // fire the Alt-release shortcut after a click, and without this the next
-  // Alt + Tab would follow the already cancelled gesture.
+  // fire the modifier-release shortcut after a click, and without this the next
+  // Alt + ` would follow the already cancelled gesture.
   function dismiss() {
     cancelledGesture = activeGesture
     close()
@@ -411,6 +493,7 @@ Item {
   function resetDrag() {
     draggedWindow = null
     dropTargetId = 0
+    dragOverBar = false
     resetSpaceDrag()
     renamingSpaceId = 0
   }
@@ -445,7 +528,9 @@ Item {
 
   function updateDrag(point) {
     dragPoint = point
-    dropTargetId = Spaces.spaceAt(spaceBoxes(), point.x, point.y)
+    const boxes = spaceBoxes()
+    dropTargetId = Spaces.spaceAt(boxes, point.x, point.y)
+    dragOverBar = Spaces.overSpacesBar(boxes, point.x, point.y)
   }
 
   /**
@@ -758,6 +843,9 @@ Item {
       }
       if (parts[0] === root.switcherEventName) {
         if (parts[1] === "mission-control") root.toggleMissionControl()
+        // Alt + Tab (window-cycle.lua) focuses another window: a pending focus
+        // from a click here must not take it back.
+        else if (parts[1] === "focus-elsewhere") root.yieldFocus(parts[2] ?? "")
         else if (parts[1] === "gesture" && parts.length >= 7)
           root.handleGesture(Number(parts[2]), Number(parts[3]), Number(parts[4]), parts[5] === "true", parts[6])
         return
@@ -772,7 +860,7 @@ Item {
     }
   }
 
-  // Opened from the touchpad there is no Alt to release: the keyboard picks.
+  // Opened from the touchpad there is no modifier to release: the keyboard picks.
   function moveSelection(offset) {
     beginGridInput()
     const count = windows.length
@@ -793,11 +881,12 @@ Item {
     return { x: position[0] - targetScreen.x, y: position[1] - targetScreen.y, width: size[0], height: size[1] }
   }
 
-  // Alt + Tab, Alt + Shift + Tab and Alt + ` (hypr/overview.lua): one call per
-  // Tab press and one more, with finish, when Alt is released.
+  // Alt + ` (hypr/overview.lua): one call per
+  // Tab press and one more, with finish, when the modifier is released.
   function handleGesture(serial, identifier, steps, finish, mode) {
       if (serial <= root.latestSerial || identifier === root.cancelledGesture) return
       root.latestSerial = serial
+      root.gestureSteps = steps
       root.takeControl()
       if (identifier !== root.activeGesture) {
         root.activeGesture = identifier
@@ -809,14 +898,22 @@ Item {
         root.source = "keyboard"
         if (!root.opened || root.closing) root.mode = mode === "single" ? "single" : "grid"
         root.initialIndex = reuse ? root.currentIndex : root.activeWindowIndex()
+        root.gesturePresses = 0
+        root.gestureMode = mode === "single" ? "single" : "grid"
       }
       const count = root.windows.length
-      // steps is negative when going backwards (Alt + Shift + Tab).
+      // steps is negative when going backwards (a held gesture with direction -1).
       const index = count ? ((root.initialIndex + steps) % count + count) % count : -1
       if (finish) {
-        if (index >= 0) root.select(root.windows[index])
+        // Super + Tab once and released: the grid stays open, like three
+        // fingers up, and takes the keyboard for arrows, Enter and Escape.
+        if (root.opened && !root.closing && Switcher.staysOpenOnRelease(root.gestureMode, root.gesturePresses)) {
+          root.source = "shortcut"
+          root.currentIndex = index
+        } else if (index >= 0) root.select(root.windows[index])
         else root.close()
       } else {
+        root.gesturePresses += 1
         root.open(true)
         // One left half open (the finger let go midway) finishes opening.
         if (root.reveal < 1 && !revealAnimation.running) root.animateReveal(1)
@@ -845,8 +942,8 @@ Item {
         mode: root.mode, windows: root.windows.length, selected: root.currentIndex,
         windowWorkspaces: root.windows.map(window => window.workspace?.id),
         selectedAddress: String(root.windows[root.currentIndex]?.address ?? ""), previews,
-        background: root.backgroundPath, backdropReady: backdropImage.status === Image.Ready, backgroundReady: (root.mode === "single" ? singleBackground : windowCards.itemAt(0)?.backgroundImage)?.item?.status === Image.Ready,
-        columns: cardGrid.columns, card: [Math.round(cardGrid.cardWidth), Math.round(cardGrid.cardHeight)], placed,
+        background: root.backgroundPath, backdropReady: backdropImage.status === Image.Ready, backgroundReady: root.mode === "single" ? singleBackground.item?.status === Image.Ready : backdropImage.status === Image.Ready,
+        placed,
         spaces: root.spaces, spacesExpanded: root.spacesExpanded, spacesReveal: root.spacesReveal, spaceBoxes: root.spaceBoxes(),
         dragging: String(root.draggedWindow?.address ?? ""), dropTarget: root.dropTargetId })
     }
@@ -876,7 +973,7 @@ Item {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     // Opened from the touchpad it takes the keyboard for Escape, arrows and
-    // Enter; with Alt + Tab Hyprland handles it, so it does not take it.
+    // Enter; with Alt + ` Hyprland handles it, so it does not take it.
     WlrLayershell.keyboardFocus: root.opened && root.ownsKeyboard && !root.closing && !pendingWorkspace.running
       ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-spaces-overview"
@@ -1369,6 +1466,7 @@ Item {
             readonly property var area: root.geometryOf(modelData)
             readonly property bool selected: index === root.currentIndex
             readonly property bool previewReady: preview.hasContent
+            readonly property bool hovered: pointer.containsMouse || closeButton.hovered
             readonly property real fullWidth: Math.max(root.minimumWindowSide, (area?.width ?? singleMap.screenWidth / 2) * singleMap.ratio)
             readonly property real fullHeight: Math.max(root.minimumWindowSide, (area?.height ?? singleMap.screenHeight / 2) * singleMap.ratio)
 
@@ -1430,6 +1528,15 @@ Item {
                 border.color: "#a3c8ed"
                 border.width: singleWindow.frameWidth
               }
+
+              // Close the shown window, like in the grid: on hover, centered on
+              // its top left corner. The next window takes its place.
+              WindowCloseButton {
+                id: closeButton
+                visible: root.mode === "single" && card.selected && root.reveal >= 1 && !root.closing
+                  && card.hovered
+                onActivated: root.closeWindow(card.modelData)
+              }
             }
           }
         }
@@ -1454,11 +1561,11 @@ Item {
       onCommitted: token => root.finishSwitch(token)
     }
 
-    // Grid mode (Alt + Tab): one card per window, at the largest size that
-    // fits (lib/layout.js). Each card is placed in its slot and slides to the
-    // new one when the grid changes: the window dragged to another space
-    // leaves the grid as soon as the drag starts, and the others take its
-    // space with a single animation each.
+    // Grid mode (Super + Tab or three fingers up): every window on the same
+    // background, like Mission Control on a Mac (lib/layout.js). Each window
+    // is placed in its slot and slides to the new one when the grid changes:
+    // the window dropped on another space leaves the grid, and the others take
+    // its space with a single animation each.
     Item {
       id: cardGrid
       parent: horizontalSwitch.contentLayer
@@ -1468,27 +1575,52 @@ Item {
       readonly property real screenHeight: Math.max(1, root.targetScreen?.height ?? 1)
       readonly property int gap: 24
       readonly property int labelHeight: 30
-      readonly property int maximumCardWidth: 640
+      // Even a single window looks shrunk, like on a Mac.
+      readonly property real maximumScale: 0.8
       readonly property real availableWidth: panel.width - 2 * heading.x
       readonly property real gridTop: heading.y + 12
       readonly property real availableHeight: panel.height - gridTop - heading.y
-      // Windows outside the grid: the one being dragged and the one dropped on
-      // another space (until Hyprland moves it).
-      readonly property var excludedWindows: [root.draggedWindow, root.droppedWindow].filter(window => !!window)
+      // Windows outside the grid: the one dropped on another space (until
+      // Hyprland moves it). The one being dragged keeps its place, as on the
+      // Mac: the others stay still and close the gap only once it is dropped.
+      readonly property var excludedWindows: [root.droppedWindow].filter(window => !!window)
       readonly property var positions: Layout.slotPositions(root.windows, excludedWindows)
       readonly property int placedCount: positions.filter(position => position >= 0).length
-      readonly property var size: Layout.gridSize(placedCount, { availableWidth, availableHeight, gap, labelHeight,
-        maximumCardWidth, screenWidth, screenHeight })
-      readonly property int columns: size.columns
-      readonly property real cardWidth: size.width
-      readonly property real cardHeight: size.height
+      // Every window on the same background, like Mission Control on a Mac:
+      // one common scale keeps their relative sizes (lib/layout.js).
+      readonly property var placedSizes: root.windows.filter((window, index) => (positions[index] ?? -1) >= 0).map(window => {
+        const area = root.geometryOf(window)
+        return area ? { width: area.width, height: area.height } : { width: screenWidth / 2, height: screenHeight / 2 }
+      })
+      // Two layouts, with the bar small and enlarged; while it grows each
+      // window goes in a straight line from one to the other, in step with it
+      // (slotAt), instead of chasing a layout recomputed every frame.
+      function topFor(spacesReveal) {
+        return spacesBar.y + spacesBar.labelHeight + (spacesBar.thumbnailHeight + spacesBar.thumbnailGap) * spacesReveal + 20 + 12
+      }
+      function placesFor(spacesReveal) {
+        const top = topFor(spacesReveal)
+        // Same bottom margin as the top one, like the heading.
+        return Layout.exposeLayout(placedSizes, { width: availableWidth, height: panel.height - top - (top - 12), gap, labelHeight, maximumScale })
+      }
+      readonly property var placesSmall: placesFor(0)
+      readonly property var placesEnlarged: placesFor(1)
       // Only with the grid open: when opening and closing, the windows already
       // fly.
-      readonly property bool relayoutAnimated: root.reveal >= 1 && !root.closing
+      // While the bar grows the windows follow it frame by frame, without
+      // their own animation lagging behind.
+      readonly property bool relayoutAnimated: root.reveal >= 1 && !root.closing && (root.spacesReveal <= 0 || root.spacesReveal >= 1)
       readonly property int relayoutMs: 320
 
       function slotAt(position) {
-        return Layout.cardSlot(position, placedCount, size, { panelWidth: panel.width, top: gridTop, availableHeight, gap, labelHeight })
+        const small = placesSmall[position]
+        const enlarged = placesEnlarged[position]
+        if (!small || !enlarged) return { x: heading.x, y: gridTop, width: 1, height: 1 }
+        const place = Layout.blendPlace(
+          { x: small.x, y: topFor(0) + small.y, width: small.width, height: small.height },
+          { x: enlarged.x, y: topFor(1) + enlarged.y, width: enlarged.width, height: enlarged.height },
+          root.spacesReveal)
+        return { x: heading.x + place.x, y: place.y, width: place.width, height: place.height }
       }
 
       Repeater {
@@ -1502,16 +1634,16 @@ Item {
           required property int index
           readonly property bool selected: index === root.currentIndex
           readonly property bool previewReady: preview.hasContent
-          readonly property alias backgroundImage: cardBackground
+          readonly property bool hovered: pointer.containsMouse || closeButton.hovered
           readonly property var area: root.geometryOf(modelData)
           // Place in the grid, or -1 if the window is outside (dragged or
           // dropped on another space): there it keeps the last one.
           readonly property int slotPosition: cardGrid.positions[index] ?? -1
           readonly property var targetSlot: slotPosition >= 0 ? cardGrid.slotAt(slotPosition) : null
           readonly property bool placed: slotPosition >= 0
+          // Size of the window in the grid, without its title.
           property real cardWidth: 1
-          readonly property real cardHeight: cardWidth * cardGrid.screenHeight / cardGrid.screenWidth
-          readonly property real ratio: cardWidth / cardGrid.screenWidth
+          property real cardHeight: 1
 
           // Reads the slot at that moment and not targetSlot: when a window is
           // taken out, the grid's new size can arrive before its slot -1, and
@@ -1525,6 +1657,7 @@ Item {
             x = slot.x
             y = slot.y
             cardWidth = slot.width
+            cardHeight = slot.height
           }
           onTargetSlotChanged: applySlot()
           Component.onCompleted: applySlot()
@@ -1540,13 +1673,19 @@ Item {
             enabled: cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
           }
-          readonly property var windowBox: [Math.round(windowFrame.x), Math.round(windowFrame.y),
+          Behavior on cardHeight {
+            enabled: cardGrid.relayoutAnimated
+            NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
+          }
+          // Place of the window in the panel (status), to check the layout.
+          readonly property var windowBox: [Math.round(x + desktop.x + windowFrame.x), Math.round(y + desktop.y + windowFrame.y),
             Math.round(windowFrame.width), Math.round(windowFrame.height)]
           spacing: 6
-          // The miniature monitor and the title appear with the grid; the
+          // The title appears with the grid; the
           // window goes apart, in horizontalSwitch.windowLayer. Outside the grid (dragged or
           // dropped on another space) it fades out.
-          property real placedOpacity: placed ? 1 : 0
+          // Its title also fades while the window is dragged.
+          property real placedOpacity: placed && root.draggedWindow !== modelData ? 1 : 0
           Behavior on placedOpacity {
             enabled: cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
@@ -1570,26 +1709,17 @@ Item {
             Translate { x: card.exitDirection * card.exitShift * card.width * card.exitProgress }
           ]
 
-          // The miniature monitor, with the window in its place.
-          Rectangle {
+          // Place of the window in the grid, straight on the shared background
+          // (no miniature desktop): the destination of flyingWindow, which
+          // draws the window and its frame.
+          Item {
             id: desktop
             width: card.cardWidth
             height: card.cardHeight
-            radius: 8
-            color: "#141a22"
-            border.color: card.selected ? "#a3c8ed" : (pointer.containsMouse ? "#7d8b9c" : "#4a5869")
-            border.width: card.selected ? 3 : 1
-            clip: true
 
-            Loader { id: cardBackground; anchors { fill: parent; margins: desktop.border.width } sourceComponent: desktopBackground }
-
-            // Place of the window within its card: the destination of flyingWindow.
             Item {
               id: windowFrame
-              width: Math.min(desktop.width, Math.max(root.minimumWindowSide, (card.area?.width ?? cardGrid.screenWidth / 2) * card.ratio))
-              height: Math.min(desktop.height, Math.max(root.minimumWindowSide, (card.area?.height ?? cardGrid.screenHeight / 2) * card.ratio))
-              x: Math.max(0, Math.min(desktop.width - width, card.area ? card.area.x * card.ratio : (desktop.width - width) / 2))
-              y: Math.max(0, Math.min(desktop.height - height, card.area ? card.area.y * card.ratio : (desktop.height - height) / 2))
+              anchors.fill: parent
             }
 
             // Click chooses the window; dragging it onto a bar space sends it
@@ -1646,11 +1776,11 @@ Item {
             readonly property real startY: card.area ? card.area.y : targetY
             readonly property real startWidth: card.area ? card.area.width : windowFrame.width
             readonly property real startHeight: card.area ? card.area.height : windowFrame.height
-            readonly property int frameWidth: 2
+            readonly property int frameWidth: card.selected ? 3 : 2
             // Dragged, it follows the pointer from the point where it was grabbed.
             readonly property bool dragged: root.draggedWindow === card.modelData
             property real dragFactor: dragged ? root.dragScale : 1
-            Behavior on dragFactor { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+            Behavior on dragFactor { NumberAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
             readonly property real dragWidth: root.dragSize.width * dragFactor
             readonly property real dragHeight: root.dragSize.height * dragFactor
             // Dropped outside a space, it slides back to its card.
@@ -1687,8 +1817,18 @@ Item {
               radius: parent.radius
               color: "transparent"
               opacity: root.reveal
-              border.color: card.selected ? "#a3c8ed" : (pointer.containsMouse ? "#c9d3de" : "#7d8b9c")
+              border.color: card.selected ? "#a3c8ed" : (card.hovered ? "#c9d3de" : "#7d8b9c")
               border.width: flyingWindow.frameWidth
+            }
+
+            // Close the window from the grid, like the "x" of a space: it
+            // shows on hover, centered on the window's top left corner, once
+            // the grid is open and the window is in its place.
+            WindowCloseButton {
+              id: closeButton
+              visible: root.reveal >= 1 && !root.closing && card.placed && !flyingWindow.dragged && !flyingWindow.returning
+                && card.hovered
+              onActivated: root.closeWindow(card.modelData)
             }
           }
 
