@@ -357,7 +357,8 @@ Item {
         return
       }
       const forward = to > from
-      begin([fields[0], from, forward ? 0 : to, forward ? to : 0, fields[3], fields[4], fields[5]])
+      // Every border and titlebar field goes on, however many there are.
+      begin([fields[0], from, forward ? 0 : to, forward ? to : 0, ...fields.slice(3)])
       following = false
       committedId = to
       targetIndex = forward ? 1 : -1
