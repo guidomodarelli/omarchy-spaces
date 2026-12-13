@@ -113,6 +113,10 @@ Item {
   // Tab presses (and repeats) of that gesture: one press of Super + Tab leaves
   // the grid open on release (lib/switcher.js).
   property int gesturePresses: 0
+  // Mode of the gesture in progress ("grid" for Super + Tab, "single" for
+  // Alt + `): it decides what releasing does, even when the gesture reuses a
+  // view opened in the other mode.
+  property string gestureMode: "grid"
   // Minimum movement, in pixels, for pressing a card to count as a drag.
   readonly property int dragThreshold: 8
   // Over the spaces bar the window shrinks, as on the Mac: once on entering
@@ -318,8 +322,17 @@ Item {
     pendingFocus.stop()
     const hex = String(address || "").replace(/^0x/, "")
     if (!root.opened || !/^[0-9a-f]+$/i.test(hex)) return
+    if (exitView.active) {
+      // Leaving toward a desktop (goToSpace): the newer choice wins. The zoom
+      // stops drawing over the chosen window and the desktop is no longer
+      // insisted on, so it does not take the focus back.
+      pendingWorkspace.stop()
+      exitView.cancel()
+      root.opened = false
+      root.closing = false
+      root.reveal = 0
+    } else if (!root.closing) root.dismiss()
     // Several Tabs while it is still closing keep only the latest window.
-    if (!root.closing) root.dismiss()
     pendingFocus.start(hex)
   }
 
@@ -883,6 +896,7 @@ Item {
         if (!root.opened || root.closing) root.mode = mode === "single" ? "single" : "grid"
         root.initialIndex = reuse ? root.currentIndex : root.activeWindowIndex()
         root.gesturePresses = 0
+        root.gestureMode = mode === "single" ? "single" : "grid"
       }
       const count = root.windows.length
       // steps is negative when going backwards (a held gesture with direction -1).
@@ -890,7 +904,7 @@ Item {
       if (finish) {
         // Super + Tab once and released: the grid stays open, like three
         // fingers up, and takes the keyboard for arrows, Enter and Escape.
-        if (root.opened && !root.closing && Switcher.staysOpenOnRelease(root.mode, root.gesturePresses)) {
+        if (root.opened && !root.closing && Switcher.staysOpenOnRelease(root.gestureMode, root.gesturePresses)) {
           root.source = "shortcut"
           root.currentIndex = index
         } else if (index >= 0) root.select(root.windows[index])
