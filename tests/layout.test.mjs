@@ -162,3 +162,22 @@ test("a cascade of piled up windows spreads in a grid instead of one long row", 
   const smallest = Math.min(...places.map(place => place.width))
   assert.ok(smallest > 200, `Each one stays readable (narrowest ${Math.round(smallest)} px)`)
 })
+
+test("in a small area the gap and the titles keep their size even if the scale takes several passes", () => {
+  // Reported by the review: the scale settles slowly here, and shrinking it
+  // without spreading again let a title cover the window below.
+  const small = { width: 628, height: 207, gap: 24, labelHeight: 30, maximumScale: 0.8 }
+  const sizes = [[54, 514, 198, 388], [815, 606, 307, 299], [352, 449, 828, 444], [497, 261, 410, 128]]
+    .map(([x, y, width, height]) => ({ x, y, width, height }))
+  const places = layout.exposeLayout(sizes, small)
+  for (let first = 0; first < places.length; first++) {
+    for (let second = first + 1; second < places.length; second++) {
+      const one = places[first]
+      const other = places[second]
+      // Apart sideways by the gap, or apart vertically by the title and the gap.
+      const sideways = one.x + one.width + small.gap <= other.x + 1 || other.x + other.width + small.gap <= one.x + 1
+      const stacked = one.y + one.height + small.labelHeight + small.gap <= other.y + 1 || other.y + other.height + small.labelHeight + small.gap <= one.y + 1
+      assert.ok(sideways || stacked, `Windows ${first} and ${second} must keep the gap and the title between them`)
+    }
+  }
+})
