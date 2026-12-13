@@ -197,3 +197,12 @@ test("la barra solo ofrece escritorios abiertos en el monitor, sin el botón de 
   workspaces.shift()
   assert.deepEqual(visibleIds(), [1, 2, 3, 5])
 })
+
+test("the bar band counts the gaps between spaces, so the dragged window does not grow back in them", () => {
+  const boxes = [{ id: 1, x: 100, y: 20, width: 160, height: 90 }, { id: 2, x: 280, y: 20, width: 160, height: 90 }]
+  assert.equal(spaces.overSpacesBar(boxes, 150, 60), true, "Over a space")
+  assert.equal(spaces.overSpacesBar(boxes, 270, 60), true, "In the gap between two spaces")
+  assert.equal(spaces.overSpacesBar(boxes, 270, 300), false, "Below the bar")
+  assert.equal(spaces.overSpacesBar(boxes, 50, 60), false, "Left of the first space")
+  assert.equal(spaces.overSpacesBar([], 150, 60), false, "With no spaces")
+})

@@ -115,8 +115,10 @@ Item {
   property int gesturePresses: 0
   // Minimum movement, in pixels, for pressing a card to count as a drag.
   readonly property int dragThreshold: 8
-  // Over a space the window shrinks, as on the Mac.
-  readonly property real dragScale: dropTargetId ? 0.45 : 0.85
+  // Over the spaces bar the window shrinks, as on the Mac: once on entering
+  // it, gaps between spaces included, so crossing them does not make it jump.
+  property bool dragOverBar: false
+  readonly property real dragScale: dragOverBar ? 0.45 : 0.85
 
   // Bar space being dragged to reorder it, how far it moved from where it was
   // grabbed and the space whose place it will take.
@@ -475,6 +477,7 @@ Item {
   function resetDrag() {
     draggedWindow = null
     dropTargetId = 0
+    dragOverBar = false
     resetSpaceDrag()
     renamingSpaceId = 0
   }
@@ -509,7 +512,9 @@ Item {
 
   function updateDrag(point) {
     dragPoint = point
-    dropTargetId = Spaces.spaceAt(spaceBoxes(), point.x, point.y)
+    const boxes = spaceBoxes()
+    dropTargetId = Spaces.spaceAt(boxes, point.x, point.y)
+    dragOverBar = Spaces.overSpacesBar(boxes, point.x, point.y)
   }
 
   /**
@@ -1539,11 +1544,11 @@ Item {
       onCommitted: token => root.finishSwitch(token)
     }
 
-    // Grid mode (Super + Tab or three fingers up): one card per window, at the largest size that
-    // fits (lib/layout.js). Each card is placed in its slot and slides to the
-    // new one when the grid changes: the window dragged to another space
-    // leaves the grid as soon as the drag starts, and the others take its
-    // space with a single animation each.
+    // Grid mode (Super + Tab or three fingers up): every window on the same
+    // background, like Mission Control on a Mac (lib/layout.js). Each window
+    // is placed in its slot and slides to the new one when the grid changes:
+    // the window dropped on another space leaves the grid, and the others take
+    // its space with a single animation each.
     Item {
       id: cardGrid
       parent: horizontalSwitch.contentLayer
@@ -1558,9 +1563,10 @@ Item {
       readonly property real availableWidth: panel.width - 2 * heading.x
       readonly property real gridTop: heading.y + 12
       readonly property real availableHeight: panel.height - gridTop - heading.y
-      // Windows outside the grid: the one being dragged and the one dropped on
-      // another space (until Hyprland moves it).
-      readonly property var excludedWindows: [root.draggedWindow, root.droppedWindow].filter(window => !!window)
+      // Windows outside the grid: the one dropped on another space (until
+      // Hyprland moves it). The one being dragged keeps its place, as on the
+      // Mac: the others stay still and close the gap only once it is dropped.
+      readonly property var excludedWindows: [root.droppedWindow].filter(window => !!window)
       readonly property var positions: Layout.slotPositions(root.windows, excludedWindows)
       readonly property int placedCount: positions.filter(position => position >= 0).length
       // Every window on the same background, like Mission Control on a Mac:
@@ -1641,7 +1647,8 @@ Item {
           // The title appears with the grid; the
           // window goes apart, in horizontalSwitch.windowLayer. Outside the grid (dragged or
           // dropped on another space) it fades out.
-          property real placedOpacity: placed ? 1 : 0
+          // Its title also fades while the window is dragged.
+          property real placedOpacity: placed && root.draggedWindow !== modelData ? 1 : 0
           Behavior on placedOpacity {
             enabled: cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
@@ -1736,7 +1743,7 @@ Item {
             // Dragged, it follows the pointer from the point where it was grabbed.
             readonly property bool dragged: root.draggedWindow === card.modelData
             property real dragFactor: dragged ? root.dragScale : 1
-            Behavior on dragFactor { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+            Behavior on dragFactor { NumberAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
             readonly property real dragWidth: root.dragSize.width * dragFactor
             readonly property real dragHeight: root.dragSize.height * dragFactor
             // Dropped outside a space, it slides back to its card.
