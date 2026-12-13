@@ -296,8 +296,29 @@ Item {
       console.warn("workspace-overview: could not close window " + String(window?.address ?? "") + ": invalid address")
       return
     }
+    // Like any other click in the grid: a pending action (a desktop name
+    // clicked just before) must not leave the grid after this close.
+    root.takeControl()
     root.closedWindow = window
     Hyprland.dispatch(command)
+  }
+
+  /**
+   * Alt + Tab (window-cycle.lua) chose another window. A pending focus from a
+   * click stops, so it does not take that choice back. With the view open it
+   * holds the keyboard and Hyprland would ignore the focus, so window-cycle.lua
+   * sends the address: the view closes and focuses that window as soon as the
+   * layer releases the keyboard (pendingFocus).
+   *
+   * @param {string} address Window address, or "" when the view was closed.
+   */
+  function yieldFocus(address) {
+    pendingFocus.stop()
+    const hex = String(address || "").replace(/^0x/, "")
+    if (!root.opened || !/^[0-9a-f]+$/i.test(hex)) return
+    // Several Tabs while it is still closing keep only the latest window.
+    if (!root.closing) root.dismiss()
+    pendingFocus.start(hex)
   }
 
   // The closed window left the list: the mark stays on the window marked
@@ -803,7 +824,7 @@ Item {
         if (parts[1] === "mission-control") root.toggleMissionControl()
         // Alt + Tab (window-cycle.lua) focuses another window: a pending focus
         // from a click here must not take it back.
-        else if (parts[1] === "focus-elsewhere") pendingFocus.stop()
+        else if (parts[1] === "focus-elsewhere") root.yieldFocus(parts[2] ?? "")
         else if (parts[1] === "gesture" && parts.length >= 7)
           root.handleGesture(Number(parts[2]), Number(parts[3]), Number(parts[4]), parts[5] === "true", parts[6])
         return

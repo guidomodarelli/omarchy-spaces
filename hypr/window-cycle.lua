@@ -9,8 +9,9 @@
 -- Hyprland's history, and following it would bounce between the first two.
 local modifier_release = ... or dofile(debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$") .. "/modifier-release.lua")
 
--- Event the overview (Overview.qml) listens to.
+-- Event the overview (Overview.qml) listens to, and the namespace of its layer.
 local switcher_event = "omarchy-spaces-switcher"
+local overview_layer_namespace = "omarchy-spaces-overview"
 -- Addresses of the cycle's windows, most recently used first, and the
 -- position of the focused one. nil when there is no cycle (Alt released).
 local cycle_windows
@@ -29,16 +30,47 @@ local function windows_by_recent_use()
   return addresses
 end
 
+local function overview_open()
+  for _, layer in ipairs(hl.get_layers({ namespace = overview_layer_namespace }) or {}) do
+    if layer.mapped ~= false then return true end
+  end
+  return false
+end
+
+-- Windows closed during the cycle leave it, keeping the order of the others.
+-- The position stays on the focused window or, if it closed, on the last one
+-- before it, so the next step goes to the following surviving window.
+local function drop_closed_windows()
+  local alive = {}
+  for _, address in ipairs(windows_by_recent_use()) do alive[address] = true end
+  local kept = {}
+  local position = 0
+  for index, address in ipairs(cycle_windows) do
+    if alive[address] then table.insert(kept, address) end
+    if index <= cycle_position then position = #kept end
+  end
+  cycle_windows = kept
+  cycle_position = position
+end
+
 -- direction: 1 goes back in time (Tab) and -1 forward (Shift + Tab).
 local function step(direction)
   if not cycle_windows then
     cycle_windows = windows_by_recent_use()
     cycle_position = 1
+  else
+    drop_closed_windows()
   end
   local count = #cycle_windows
   if count < 2 then return end
   cycle_position = (cycle_position - 1 + direction) % count + 1
   local address = cycle_windows[cycle_position]
+  if overview_open() then
+    -- The open overview holds the keyboard and Hyprland would ignore the
+    -- focus: the overview closes and focuses this window itself.
+    hl.dispatch(hl.dsp.event(switcher_event .. " focus-elsewhere " .. address))
+    return
+  end
   -- The overview may still be focusing the window picked with a click: it
   -- stops, so it does not undo this selection.
   hl.dispatch(hl.dsp.event(switcher_event .. " focus-elsewhere"))

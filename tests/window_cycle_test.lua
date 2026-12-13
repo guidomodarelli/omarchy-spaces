@@ -13,6 +13,8 @@ local window_filters = {}
 -- Events sent to the overview (Overview.qml), in order, with the focus they
 -- precede: "event" or "focus <address>".
 local timeline = {}
+-- Layers of the overview returned by hl.get_layers: empty means it is closed.
+local overview_layers = {}
 
 local function set_windows(list)
   windows = {}
@@ -40,6 +42,10 @@ o = {
 }
 hl = {
   get_active_workspace = function() return active_workspace end,
+  get_layers = function(filter)
+    assert(filter and filter.namespace == "omarchy-spaces-overview", "It must look up only the overview layer")
+    return overview_layers
+  end,
   get_windows = function(filter)
     table.insert(window_filters, filter)
     local copy = {}
@@ -131,5 +137,29 @@ local focus_count = #focused
 press("ALT + TAB")
 assert(#focused == focus_count, "With one window Alt + Tab must do nothing")
 release("ALT")
+
+-- A window that closes during the cycle is skipped: A, B, C; Alt + Tab goes to
+-- B, C closes, and the next Tab goes to A instead of the closed C.
+set_windows({ { "0xa", 0 }, { "0xb", 1 }, { "0xc", 2 } })
+press("ALT + TAB")
+assert(last_focused() == "0xb")
+for index = #windows, 1, -1 do
+  if windows[index].address == "0xc" then table.remove(windows, index) end
+end
+press("ALT + TAB")
+assert(last_focused() == "0xa", "A window closed during the cycle must be skipped, got " .. tostring(last_focused()))
+release("ALT")
+
+-- With the overview open (Super + Tab left it open) it holds the keyboard:
+-- Alt + Tab asks it to close and focus the window, and does not focus itself.
+set_windows({ { "0xa", 0 }, { "0xb", 1 } })
+overview_layers = { { namespace = "omarchy-spaces-overview", mapped = true } }
+local focus_before = #focused
+press("ALT + TAB")
+assert(#focused == focus_before, "With the overview open, Alt + Tab must not focus directly")
+assert(timeline[#timeline] == "omarchy-spaces-switcher focus-elsewhere 0xb",
+  "With the overview open, Alt + Tab must send the window to the overview: " .. tostring(timeline[#timeline]))
+release("ALT")
+overview_layers = {}
 
 print("Alt + Tab in order of use verified: back and forth, cycle while holding Alt, Shift + Tab, hidden windows and a single window.")
