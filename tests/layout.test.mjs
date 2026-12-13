@@ -75,7 +75,15 @@ test("windows keep their arrangement on screen instead of lining up in one row",
   assertFitsWithoutOverlap([topLeftPlace, bottomLeftPlace, rightPlace, middlePlace])
   assert.ok(bottomLeftPlace.y >= topLeftPlace.y + topLeftPlace.height, "The bottom left window stays below the top left one")
   assert.ok(rightPlace.x >= topLeftPlace.x + topLeftPlace.width && rightPlace.x >= bottomLeftPlace.x + bottomLeftPlace.width, "The right window stays right of both left ones")
-  assert.ok(middlePlace.x > topLeftPlace.x && middlePlace.x < rightPlace.x, "The middle window stays between the left and right ones")
+  assert.ok(middlePlace.x >= topLeftPlace.x + topLeftPlace.width && middlePlace.x + middlePlace.width <= rightPlace.x, "The middle window stays between the left and right ones")
+  // The floating window is centered on screen, so it stays in the middle of
+  // the group instead of going to the top or the bottom.
+  const groupTop = Math.min(topLeftPlace.y, rightPlace.y, middlePlace.y)
+  const groupBottom = Math.max(bottomLeftPlace.y + bottomLeftPlace.height, rightPlace.y + rightPlace.height, middlePlace.y + middlePlace.height)
+  const groupMiddle = (groupTop + groupBottom) / 2
+  const middleCenter = middlePlace.y + middlePlace.height / 2
+  assert.ok(Math.abs(middleCenter - groupMiddle) < (groupBottom - groupTop) * 0.1, "The middle window stays vertically centered")
+  assert.ok(Math.abs(middlePlace.x + middlePlace.width / 2 - space.width / 2) < space.width * 0.05, "The middle window stays horizontally centered")
 })
 
 test("windows that do not overlap keep their place, only shrunk", () => {
