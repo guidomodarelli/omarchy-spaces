@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.Commons as Commons
 import "lib/spaces.js" as Spaces
 import "lib/layout.js" as Layout
+import "lib/switcher.js" as Switcher
 
 // Window picker for the current space. Windows are drawn at the position and
 // size they have on screen, so they can be recognized by where they are. Two
@@ -109,6 +110,9 @@ Item {
   // Steps of the keyboard gesture in progress (Alt + ` held), so that it
   // continues from the marked window after a close.
   property int gestureSteps: 0
+  // Tab presses (and repeats) of that gesture: one press of Super + Tab leaves
+  // the grid open on release (lib/switcher.js).
+  property int gesturePresses: 0
   // Minimum movement, in pixels, for pressing a card to count as a drag.
   readonly property int dragThreshold: 8
   // Over a space the window shrinks, as on the Mac.
@@ -431,15 +435,10 @@ Item {
   }
 
   /**
-   * Opens the grid, or closes it if open. It stays open after the keys are
-   * released, like three fingers up, and takes the keyboard (arrows, Tab,
-   * Enter, Escape).
-   *
-   * @param {boolean} expandSpaces True for Ctrl + Super + Up arrow, which
-   *   shows the spaces bar enlarged like Ctrl + Up arrow on the Mac; false for
-   *   Super + Tab, which shows it like the three-finger swipe.
+   * Ctrl + Super + Up arrow: opens the grid with the spaces bar already
+   * enlarged, or closes it if open, like Ctrl + Up arrow on the Mac.
    */
-  function toggleMissionControl(expandSpaces) {
+  function toggleMissionControl() {
     if (opened && !closing) {
       dismiss()
       return
@@ -449,7 +448,7 @@ Item {
     source = "shortcut"
     open(true)
     currentIndex = activeWindowIndex()
-    spacesExpanded = expandSpaces
+    spacesExpanded = true
   }
 
   function resetDrag() {
@@ -801,8 +800,7 @@ Item {
         return
       }
       if (parts[0] === root.switcherEventName) {
-        if (parts[1] === "mission-control") root.toggleMissionControl(true)
-        else if (parts[1] === "overview") root.toggleMissionControl(false)
+        if (parts[1] === "mission-control") root.toggleMissionControl()
         // Alt + Tab (window-cycle.lua) focuses another window: a pending focus
         // from a click here must not take it back.
         else if (parts[1] === "focus-elsewhere") pendingFocus.stop()
@@ -858,14 +856,21 @@ Item {
         root.source = "keyboard"
         if (!root.opened || root.closing) root.mode = mode === "single" ? "single" : "grid"
         root.initialIndex = reuse ? root.currentIndex : root.activeWindowIndex()
+        root.gesturePresses = 0
       }
       const count = root.windows.length
       // steps is negative when going backwards (a held gesture with direction -1).
       const index = count ? ((root.initialIndex + steps) % count + count) % count : -1
       if (finish) {
-        if (index >= 0) root.select(root.windows[index])
+        // Super + Tab once and released: the grid stays open, like three
+        // fingers up, and takes the keyboard for arrows, Enter and Escape.
+        if (root.opened && !root.closing && Switcher.staysOpenOnRelease(root.mode, root.gesturePresses)) {
+          root.source = "shortcut"
+          root.currentIndex = index
+        } else if (index >= 0) root.select(root.windows[index])
         else root.close()
       } else {
+        root.gesturePresses += 1
         root.open(true)
         // One left half open (the finger let go midway) finishes opening.
         if (root.reveal < 1 && !revealAnimation.running) root.animateReveal(1)
@@ -876,7 +881,7 @@ Item {
   IpcHandler {
     target: "gmodarelli.spaces"
     function missionControl(): void {
-      root.toggleMissionControl(true)
+      root.toggleMissionControl()
     }
     function status(): string {
       let previews = 0
@@ -894,8 +899,8 @@ Item {
         mode: root.mode, windows: root.windows.length, selected: root.currentIndex,
         windowWorkspaces: root.windows.map(window => window.workspace?.id),
         selectedAddress: String(root.windows[root.currentIndex]?.address ?? ""), previews,
-        background: root.backgroundPath, backdropReady: backdropImage.status === Image.Ready, backgroundReady: (root.mode === "single" ? singleBackground : windowCards.itemAt(0)?.backgroundImage)?.item?.status === Image.Ready,
-        columns: cardGrid.columns, card: [Math.round(cardGrid.cardWidth), Math.round(cardGrid.cardHeight)], placed,
+        background: root.backgroundPath, backdropReady: backdropImage.status === Image.Ready, backgroundReady: root.mode === "single" ? singleBackground.item?.status === Image.Ready : backdropImage.status === Image.Ready,
+        placed,
         spaces: root.spaces, spacesExpanded: root.spacesExpanded, spacesReveal: root.spacesReveal, spaceBoxes: root.spaceBoxes(),
         dragging: String(root.draggedWindow?.address ?? ""), dropTarget: root.dropTargetId })
     }
@@ -1527,7 +1532,8 @@ Item {
       readonly property real screenHeight: Math.max(1, root.targetScreen?.height ?? 1)
       readonly property int gap: 24
       readonly property int labelHeight: 30
-      readonly property int maximumCardWidth: 640
+      // Even a single window looks shrunk, like on a Mac.
+      readonly property real maximumScale: 0.8
       readonly property real availableWidth: panel.width - 2 * heading.x
       readonly property real gridTop: heading.y + 12
       readonly property real availableHeight: panel.height - gridTop - heading.y
@@ -1536,18 +1542,22 @@ Item {
       readonly property var excludedWindows: [root.draggedWindow, root.droppedWindow].filter(window => !!window)
       readonly property var positions: Layout.slotPositions(root.windows, excludedWindows)
       readonly property int placedCount: positions.filter(position => position >= 0).length
-      readonly property var size: Layout.gridSize(placedCount, { availableWidth, availableHeight, gap, labelHeight,
-        maximumCardWidth, screenWidth, screenHeight })
-      readonly property int columns: size.columns
-      readonly property real cardWidth: size.width
-      readonly property real cardHeight: size.height
+      // Every window on the same background, like Mission Control on a Mac:
+      // one common scale keeps their relative sizes (lib/layout.js).
+      readonly property var placedSizes: root.windows.filter((window, index) => (positions[index] ?? -1) >= 0).map(window => {
+        const area = root.geometryOf(window)
+        return area ? { width: area.width, height: area.height } : { width: screenWidth / 2, height: screenHeight / 2 }
+      })
+      readonly property var places: Layout.exposeLayout(placedSizes, { width: availableWidth, height: availableHeight, gap, labelHeight, maximumScale })
       // Only with the grid open: when opening and closing, the windows already
       // fly.
       readonly property bool relayoutAnimated: root.reveal >= 1 && !root.closing
       readonly property int relayoutMs: 320
 
       function slotAt(position) {
-        return Layout.cardSlot(position, placedCount, size, { panelWidth: panel.width, top: gridTop, availableHeight, gap, labelHeight })
+        const place = places[position]
+        if (!place) return { x: heading.x, y: gridTop, width: 1, height: 1 }
+        return { x: heading.x + place.x, y: gridTop + place.y, width: place.width, height: place.height }
       }
 
       Repeater {
@@ -1562,16 +1572,15 @@ Item {
           readonly property bool selected: index === root.currentIndex
           readonly property bool previewReady: preview.hasContent
           readonly property bool hovered: pointer.containsMouse || closeButton.hovered
-          readonly property alias backgroundImage: cardBackground
           readonly property var area: root.geometryOf(modelData)
           // Place in the grid, or -1 if the window is outside (dragged or
           // dropped on another space): there it keeps the last one.
           readonly property int slotPosition: cardGrid.positions[index] ?? -1
           readonly property var targetSlot: slotPosition >= 0 ? cardGrid.slotAt(slotPosition) : null
           readonly property bool placed: slotPosition >= 0
+          // Size of the window in the grid, without its title.
           property real cardWidth: 1
-          readonly property real cardHeight: cardWidth * cardGrid.screenHeight / cardGrid.screenWidth
-          readonly property real ratio: cardWidth / cardGrid.screenWidth
+          property real cardHeight: 1
 
           // Reads the slot at that moment and not targetSlot: when a window is
           // taken out, the grid's new size can arrive before its slot -1, and
@@ -1585,6 +1594,7 @@ Item {
             x = slot.x
             y = slot.y
             cardWidth = slot.width
+            cardHeight = slot.height
           }
           onTargetSlotChanged: applySlot()
           Component.onCompleted: applySlot()
@@ -1600,10 +1610,14 @@ Item {
             enabled: cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
           }
+          Behavior on cardHeight {
+            enabled: cardGrid.relayoutAnimated
+            NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
+          }
           readonly property var windowBox: [Math.round(windowFrame.x), Math.round(windowFrame.y),
             Math.round(windowFrame.width), Math.round(windowFrame.height)]
           spacing: 6
-          // The miniature monitor and the title appear with the grid; the
+          // The title appears with the grid; the
           // window goes apart, in horizontalSwitch.windowLayer. Outside the grid (dragged or
           // dropped on another space) it fades out.
           property real placedOpacity: placed ? 1 : 0
@@ -1630,26 +1644,17 @@ Item {
             Translate { x: card.exitDirection * card.exitShift * card.width * card.exitProgress }
           ]
 
-          // The miniature monitor, with the window in its place.
-          Rectangle {
+          // Place of the window in the grid, straight on the shared background
+          // (no miniature desktop): the destination of flyingWindow, which
+          // draws the window and its frame.
+          Item {
             id: desktop
             width: card.cardWidth
             height: card.cardHeight
-            radius: 8
-            color: "#141a22"
-            border.color: card.selected ? "#a3c8ed" : (card.hovered ? "#7d8b9c" : "#4a5869")
-            border.width: card.selected ? 3 : 1
-            clip: true
 
-            Loader { id: cardBackground; anchors { fill: parent; margins: desktop.border.width } sourceComponent: desktopBackground }
-
-            // Place of the window within its card: the destination of flyingWindow.
             Item {
               id: windowFrame
-              width: Math.min(desktop.width, Math.max(root.minimumWindowSide, (card.area?.width ?? cardGrid.screenWidth / 2) * card.ratio))
-              height: Math.min(desktop.height, Math.max(root.minimumWindowSide, (card.area?.height ?? cardGrid.screenHeight / 2) * card.ratio))
-              x: Math.max(0, Math.min(desktop.width - width, card.area ? card.area.x * card.ratio : (desktop.width - width) / 2))
-              y: Math.max(0, Math.min(desktop.height - height, card.area ? card.area.y * card.ratio : (desktop.height - height) / 2))
+              anchors.fill: parent
             }
 
             // Click chooses the window; dragging it onto a bar space sends it
@@ -1706,7 +1711,7 @@ Item {
             readonly property real startY: card.area ? card.area.y : targetY
             readonly property real startWidth: card.area ? card.area.width : windowFrame.width
             readonly property real startHeight: card.area ? card.area.height : windowFrame.height
-            readonly property int frameWidth: 2
+            readonly property int frameWidth: card.selected ? 3 : 2
             // Dragged, it follows the pointer from the point where it was grabbed.
             readonly property bool dragged: root.draggedWindow === card.modelData
             property real dragFactor: dragged ? root.dragScale : 1

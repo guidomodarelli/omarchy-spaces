@@ -18,18 +18,22 @@ local overview_submap = "omarchy-spaces-overview"
 -- be too fast to see each window.
 local hold_delay_ms = 400
 local hold_interval_ms = 300
--- Super + Tab and Super + Shift + Tab open the grid like three fingers up:
--- the windows spread into a grid that stays open to pick one with the mouse or
--- the keyboard (arrows, Tab, Enter; Escape closes). Pressing it again closes
--- it. They replace Omarchy's "next/previous desktop" (Ctrl + Super + arrows
--- still switch desktops). Alt + Tab switches windows in order of use, with no
--- effect (window-cycle.lua).
-local grid_keys = { "SUPER + TAB", "SUPER + SHIFT + TAB" }
--- The switcher's held mode: Alt + ` shows one window at a time, in place,
--- each ` goes to the next one and releasing Alt confirms it.
--- modifier: the one whose release confirms. direction: 1 advances to the next
--- window.
+-- The switcher's two modes and their shortcuts. Releasing the modifier that
+-- opened one (Super or Alt) ends the gesture; the plugin decides what that
+-- means (lib/switcher.js).
+-- grid: every window on the same background, like Mission Control on a Mac.
+-- Super + Tab once and released leaves it open, like three fingers up, to
+-- pick with the mouse or the keyboard; holding Super, each Tab marks the next
+-- window and releasing Super picks it. Super + Tab replaces Omarchy's "next
+-- desktop" (Ctrl + Super + arrows still switch desktops), and Alt + Tab
+-- switches windows in order of use, with no effect (window-cycle.lua).
+-- single: one window at a time, in place; releasing Alt picks it.
+-- direction: 1 advances to the next window and -1 goes back to the previous
+-- one; Super + Shift + Tab walks the grid backwards and continues the same
+-- gesture as Super + Tab.
 local modes = {
+  { name = "grid", keys = "SUPER + TAB", modifier = "SUPER", direction = 1, description = "Show the windows on this desktop" },
+  { name = "grid", keys = "SUPER + SHIFT + TAB", modifier = "SUPER", direction = -1, description = "Show the windows on this desktop, backwards" },
   { name = "single", keys = "ALT + grave", modifier = "ALT", direction = 1, description = "Cycle through the windows on this desktop one at a time" },
 }
 local serial = 0
@@ -38,8 +42,8 @@ local gesture_id
 local gesture_mode
 local gesture_direction = 1
 -- Modifier held for the gesture in progress ("SUPER" or "ALT"): only its
--- release confirms. Releasing the other one (for example Super during
--- Alt + `) leaves the gesture open.
+-- release confirms. Releasing the other one (for example left Alt, which also
+-- has dictation, during Super + Tab) leaves the gesture open.
 local gesture_modifier
 local function send(finish)
   serial = math.max(serial + 1, os.time() * 1000000 + math.floor(os.clock() * 1000) % 1000000)
@@ -97,12 +101,6 @@ end
 o.bind("SUPER + CTRL + UP", "Show desktops and windows (Mission Control)", function()
   hl.dispatch(hl.dsp.event(switcher_event .. " mission-control"))
 end)
-
-for _, keys in ipairs(grid_keys) do
-  o.rebind(keys, "Show the windows on this desktop (Mission Control)", function()
-    hl.dispatch(hl.dsp.event(switcher_event .. " overview"))
-  end)
-end
 
 -- Hyprland looks up a released key's shortcut in the submap that was active
 -- when it was pressed: that is why releasing Tab is a universal shortcut and
