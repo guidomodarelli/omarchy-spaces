@@ -126,10 +126,10 @@ end
 
 assert(hold_timer and hold_timer.type == "repeat" and not hold_timer.enabled, "The hold-Tab timer must start disabled")
 
--- Alt + Tab and Alt + Shift + Tab stay with Omarchy (next and previous window,
--- with no effect), and Super + ` stays with the Quake console.
+-- Alt + Tab and Alt + Shift + Tab belong to window-cycle.lua (no effect),
+-- Alt + Escape stays free and Super + ` stays with the Quake console.
 for _, key in ipairs({ "ALT + TAB", "ALT + SHIFT + TAB", "ALT + ESCAPE", "ALT + SHIFT + ESCAPE", "SUPER + grave" }) do
-  assert(not bindings[key] and #cycle_bindings_of(key) == 0, key .. " must stay with Omarchy")
+  assert(not bindings[key] and #cycle_bindings_of(key) == 0, key .. " must not belong to the switcher")
 end
 
 -- The modifier does not use a release shortcut: Hyprland does not fire it if

@@ -1,4 +1,7 @@
 local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$")
+-- Notices of Super and Alt being released, shared with window-cycle.lua
+-- (spaces.lua passes it); loaded alone, it creates its own.
+local modifier_release = ... or dofile(directory .. "/modifier-release.lua")
 -- The overview lives in the gmodarelli.spaces shell plugin (Overview.qml), which
 -- stays loaded inside omarchy-shell: every request travels as a Hyprland event
 -- (custom>>...), which the shell already listens to, without starting a process.
@@ -19,8 +22,8 @@ local hold_interval_ms = 300
 -- releasing the modifier that opened it (Super or Alt).
 -- grid: one card per window, each showing the desktop in miniature. Super +
 -- Tab replaces Omarchy's "next desktop" (Ctrl + Super + arrows still switch
--- desktops), and Alt + Tab stays with Omarchy: it moves to the next window and
--- brings it to the front, with no effect.
+-- desktops), and Alt + Tab switches windows in order of use, with no effect
+-- (window-cycle.lua).
 -- single: one window at a time, in place.
 -- direction: 1 advances to the next window and -1 goes back to the previous
 -- one; Super + Shift + Tab walks the grid backwards and continues the same
@@ -109,36 +112,8 @@ for _, mode in ipairs(modes) do
   o.bind(mode.keys, "Stop cycling through windows", release_tab, release_options)
 end
 
--- Releasing the modifier cannot be a plain release shortcut: if it is
--- released while Tab is still held (both keys at once), Hyprland sees an extra
--- key and the shortcut only half matches, so it never fires. Instead, pressing
--- the modifier asks Hyprland to call this same shortcut again when that key is
--- released, regardless of which other keys are still held: the global
--- dispatcher does it, and here it notifies no app because none registered
--- modifier_release_shortcut. Each key's second call is its release. o.bind is
--- used and not o.rebind: holding left Alt already has dictation.
-local modifier_release_shortcut = "omarchy-spaces:modifier-release"
-local modifier_options = { non_consuming = true, transparent = true, ignore_mods = true, submap_universal = true }
-local modifier_keys = {
-  { modifier = "SUPER", key = "Super_L", name = "Super" },
-  { modifier = "SUPER", key = "Super_R", name = "Super" },
-  { modifier = "ALT", key = "Alt_L", name = "Alt" },
-  { modifier = "ALT", key = "Alt_R", name = "Alt" },
-}
-
-for _, modifier_key in ipairs(modifier_keys) do
-  local held = false
-  o.bind(modifier_key.modifier .. " + " .. modifier_key.key,
-    "Focus the selected window when " .. modifier_key.name .. " is released", function()
-    if held then
-      held = false
-      confirm()
-      return
-    end
-    held = true
-    hl.dispatch(hl.dsp.global(modifier_release_shortcut))
-  end, modifier_options)
-end
+-- Releasing the modifier that opened the switcher focuses the marked window.
+modifier_release.on_release(confirm)
 
 -- Three fingers up on the touchpad opens the grid like Mission Control: the
 -- windows leave their place on screen and follow the finger to their card.
