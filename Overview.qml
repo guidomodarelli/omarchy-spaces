@@ -100,10 +100,12 @@ Item {
     if (droppedWindow && !windows.includes(droppedWindow)) droppedWindow = null
     if (closedWindow && !windows.includes(closedWindow)) keepMarkAfterClose()
   }
-  // Window closed from its card's button, until Hyprland removes it, and the
-  // one that was marked then: it stays marked even if its index changes.
+  // Window closed from its card's button, until Hyprland removes it.
   property var closedWindow: null
-  property var markedBeforeClose: null
+  // The marked window itself, not its index: when a closed window leaves the
+  // list, the mark stays on it. It follows every later navigation.
+  property var markedWindow: null
+  onCurrentIndexChanged: markedWindow = windows[currentIndex] ?? null
   // Steps of the keyboard gesture in progress (Super + Tab held), so that it
   // continues from the marked window after a close.
   property int gestureSteps: 0
@@ -282,7 +284,7 @@ Item {
   /**
    * Closes a window from the grid without choosing it or leaving the view.
    * The app may ask first (unsaved changes): until Hyprland removes it, its
-   * card stays.
+   * card stays, with its button, so a cancelled close can be retried.
    */
   function closeWindow(window) {
     const command = Spaces.closeWindowCommand(window?.address)
@@ -290,22 +292,20 @@ Item {
       console.warn("workspace-overview: could not close window " + String(window?.address ?? "") + ": invalid address")
       return
     }
-    const marked = root.windows[root.currentIndex] ?? null
-    root.markedBeforeClose = marked === window ? null : marked
     root.closedWindow = window
     Hyprland.dispatch(command)
   }
 
-  // The closed window left the list: the mark stays on the same window, or
-  // on the one that took the closed one's place.
+  // The closed window left the list: the mark stays on the window marked
+  // last, or on the one that took the closed one's place.
   function keepMarkAfterClose() {
     const count = root.windows.length
-    let index = root.markedBeforeClose ? root.windows.indexOf(root.markedBeforeClose) : -1
+    let index = root.markedWindow ? root.windows.indexOf(root.markedWindow) : -1
     if (index < 0 && root.currentIndex >= 0) index = count ? Math.min(root.currentIndex, count - 1) : -1
     root.currentIndex = index
+    root.markedWindow = root.windows[index] ?? null
     root.initialIndex = index - root.gestureSteps
     root.closedWindow = null
-    root.markedBeforeClose = null
   }
 
   function select(window) {
@@ -797,6 +797,9 @@ Item {
       }
       if (parts[0] === root.switcherEventName) {
         if (parts[1] === "mission-control") root.toggleMissionControl()
+        // Alt + Tab (window-cycle.lua) focuses another window: a pending focus
+        // from a click here must not take it back.
+        else if (parts[1] === "focus-elsewhere") pendingFocus.stop()
         else if (parts[1] === "gesture" && parts.length >= 7)
           root.handleGesture(Number(parts[2]), Number(parts[3]), Number(parts[4]), parts[5] === "true", parts[6])
         return
@@ -1477,7 +1480,7 @@ Item {
               WindowCloseButton {
                 id: closeButton
                 visible: root.mode === "single" && card.selected && root.reveal >= 1 && !root.closing
-                  && card.modelData !== root.closedWindow && card.hovered
+                  && card.hovered
                 onActivated: root.closeWindow(card.modelData)
               }
             }
@@ -1748,7 +1751,7 @@ Item {
             WindowCloseButton {
               id: closeButton
               visible: root.reveal >= 1 && !root.closing && card.placed && !flyingWindow.dragged && !flyingWindow.returning
-                && card.modelData !== root.closedWindow && card.hovered
+                && card.hovered
               onActivated: root.closeWindow(card.modelData)
             }
           }

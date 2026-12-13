@@ -9,6 +9,8 @@
 -- Hyprland's history, and following it would bounce between the first two.
 local modifier_release = ... or dofile(debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$") .. "/modifier-release.lua")
 
+-- Event the overview (Overview.qml) listens to.
+local switcher_event = "omarchy-spaces-switcher"
 -- Addresses of the cycle's windows, most recently used first, and the
 -- position of the focused one. nil when there is no cycle (Alt released).
 local cycle_windows
@@ -37,6 +39,9 @@ local function step(direction)
   if count < 2 then return end
   cycle_position = (cycle_position - 1 + direction) % count + 1
   local address = cycle_windows[cycle_position]
+  -- The overview may still be focusing the window picked with a click: it
+  -- stops, so it does not undo this selection.
+  hl.dispatch(hl.dsp.event(switcher_event .. " focus-elsewhere"))
   hl.dispatch(hl.dsp.focus({ window = "address:" .. address }))
   hl.dispatch(hl.dsp.window.bring_to_top())
 end

@@ -10,6 +10,9 @@ local active_workspace = { id = 3 }
 -- Hyprland's windows: focus_history_id 0 is the focused one.
 local windows = {}
 local window_filters = {}
+-- Events sent to the overview (Overview.qml), in order, with the focus they
+-- precede: "event" or "focus <address>".
+local timeline = {}
 
 local function set_windows(list)
   windows = {}
@@ -44,11 +47,17 @@ hl = {
     return copy
   end,
   dispatch = function(dispatcher)
-    if dispatcher.focus then focus(dispatcher.focus:match("^address:(.+)$")) end
+    if dispatcher.event then table.insert(timeline, dispatcher.event) end
+    if dispatcher.focus then
+      local address = dispatcher.focus:match("^address:(.+)$")
+      table.insert(timeline, "focus " .. address)
+      focus(address)
+    end
     if dispatcher.bring_to_top then brought_to_top = brought_to_top + 1 end
   end,
   dsp = {
     focus = function(options) return { focus = options.window } end,
+    event = function(data) return { event = data } end,
     window = { bring_to_top = function() return { bring_to_top = true } end },
   },
 }
@@ -75,6 +84,10 @@ set_windows({ { "0xc", 2 }, { "0xa", 0 }, { "0xd", 3 }, { "0xb", 1 } })
 press("ALT + TAB")
 assert(last_focused() == "0xb", "Alt + Tab must go to the last window used, got " .. tostring(last_focused()))
 assert(brought_to_top == 1, "The window must come to the front")
+-- The overview stops any pending focus from a click before the cycle focuses,
+-- so it cannot take the focus back.
+assert(timeline[1] == "omarchy-spaces-switcher focus-elsewhere" and timeline[2] == "focus 0xb",
+  "Alt + Tab must tell the overview to stop its pending focus before focusing: " .. table.concat(timeline, ", "))
 assert(window_filters[1].workspace == "3" and window_filters[1].mapped == true, "Only the current desktop's mapped windows count")
 release("ALT")
 press("ALT + TAB")

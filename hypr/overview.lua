@@ -29,15 +29,19 @@ local hold_interval_ms = 300
 -- one; Super + Shift + Tab walks the grid backwards and continues the same
 -- gesture as Super + Tab.
 local modes = {
-  { name = "grid", keys = "SUPER + TAB", direction = 1, description = "Show the windows on this desktop" },
-  { name = "grid", keys = "SUPER + SHIFT + TAB", direction = -1, description = "Show the windows on this desktop, backwards" },
-  { name = "single", keys = "ALT + grave", direction = 1, description = "Cycle through the windows on this desktop one at a time" },
+  { name = "grid", keys = "SUPER + TAB", modifier = "SUPER", direction = 1, description = "Show the windows on this desktop" },
+  { name = "grid", keys = "SUPER + SHIFT + TAB", modifier = "SUPER", direction = -1, description = "Show the windows on this desktop, backwards" },
+  { name = "single", keys = "ALT + grave", modifier = "ALT", direction = 1, description = "Cycle through the windows on this desktop one at a time" },
 }
 local serial = 0
 local steps = 0
 local gesture_id
 local gesture_mode
 local gesture_direction = 1
+-- Modifier held for the gesture in progress ("SUPER" or "ALT"): only its
+-- release confirms. Releasing the other one (for example left Alt, which also
+-- has dictation, during Super + Tab) leaves the gesture open.
+local gesture_modifier
 local function send(finish)
   serial = math.max(serial + 1, os.time() * 1000000 + math.floor(os.clock() * 1000) % 1000000)
   gesture_id = gesture_id or serial
@@ -50,13 +54,14 @@ end
 -- meantime, so after picking with a click confirm() does not run: the switcher
 -- leaves the submap on its own and the half-finished gesture is discarded
 -- here.
-local function step(mode, direction)
+local function step(mode, direction, modifier)
   if hl.get_current_submap() ~= overview_submap or mode ~= gesture_mode then
     steps = 0
     gesture_id = nil
     gesture_mode = mode
     hl.dispatch(hl.dsp.submap(overview_submap))
   end
+  gesture_modifier = modifier
   gesture_direction = direction
   steps = steps + direction
   send(false)
@@ -67,13 +72,14 @@ hold_timer = hl.timer(function()
   -- set_timeout only sets the next firing; enabling the timer again waits
   -- hold_delay_ms, the value it was created with.
   hold_timer:set_timeout(hold_interval_ms)
-  step(gesture_mode, gesture_direction)
+  step(gesture_mode, gesture_direction, gesture_modifier)
 end, { timeout = hold_delay_ms, type = "repeat" })
 hold_timer:set_enabled(false)
 
 local function release_tab() hold_timer:set_enabled(false) end
 
-local function confirm()
+local function confirm(modifier)
+  if gesture_id and modifier ~= gesture_modifier then return end
   hold_timer:set_enabled(false)
   if hl.get_current_submap() == overview_submap then hl.dispatch(hl.dsp.submap("reset")) end
   -- With no gesture (the modifier alone, no Tab) there is nothing to confirm. With a
@@ -101,7 +107,7 @@ local release_options = { release = true, ignore_mods = true, non_consuming = tr
 
 for _, mode in ipairs(modes) do
   local function press_tab()
-    step(mode.name, mode.direction)
+    step(mode.name, mode.direction, mode.modifier)
     hold_timer:set_enabled(true)
   end
 

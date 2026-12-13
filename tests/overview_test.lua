@@ -222,6 +222,20 @@ assert(not hold_timer.enabled, "Releasing Super must stop the repetition")
 local _, _, final_steps, final_finish = gesture(#commands)
 assert(final_steps == 4 and final_finish == "true", "Releasing Super must confirm the window the repetition reached")
 
+-- Only the gesture's modifier confirms: releasing Alt (for example after
+-- holding it for dictation) during Super + Tab leaves the grid open, and
+-- releasing Super confirms.
+press_super()
+bindings["SUPER + TAB"].callback()
+local before_alt = #commands
+press_alt()
+release_alt()
+assert(#commands == before_alt and current_submap == overview_submap, "Releasing Alt must not confirm a Super + Tab gesture")
+bindings["SUPER + TAB (release)"].callback()
+release_super()
+local _, _, _, super_finish = gesture(#commands)
+assert(super_finish == "true" and current_submap == "default", "Releasing Super must confirm the Super + Tab gesture")
+
 -- Both modes travel to the switcher: Super + Tab opens the grid and Alt + `
 -- shows one window at a time. Changing mode starts a new gesture.
 local function mode_of(index) return commands[index]:match("gesture %d+ %d+ %-?%d+ %a+ (%a+)") end
