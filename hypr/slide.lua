@@ -91,12 +91,18 @@ local function finish_switch(switch)
   switch.commit()
 end
 
-local fallback_timer = hl.timer(function()
+-- The timers are "repeat" and disable themselves: in Hyprland a "oneshot"
+-- timer fires only once in its life, so after the first fallback every later
+-- one would be lost and a switch whose notice never arrives would stay
+-- pending forever, swallowing every desktop shortcut.
+local fallback_timer
+fallback_timer = hl.timer(function()
+  fallback_timer:set_enabled(false)
   if not pending then return end
   local switch = pending
   pending = nil
   finish_switch(switch)
-end, { timeout = fallback_ms, type = "oneshot" })
+end, { timeout = fallback_ms, type = "repeat" })
 fallback_timer:set_enabled(false)
 
 local function emit(...)
@@ -417,9 +423,11 @@ hl.gesture({
 
 --- Swipes that libinput took as a pinch ----------------------------------
 
-local pinch_watchdog = hl.timer(function()
+local pinch_watchdog
+pinch_watchdog = hl.timer(function()
+  pinch_watchdog:set_enabled(false)
   swipe_finish({ cancelled = true }, "pinch")
-end, { timeout = pinch_idle_timeout_ms, type = "oneshot" })
+end, { timeout = pinch_idle_timeout_ms, type = "repeat" })
 pinch_watchdog:set_enabled(false)
 
 _G[workspace_swipe_pinch_function] = function(phase, dx, dy, time_ms, cancelled)
