@@ -1589,16 +1589,35 @@ Item {
         const area = root.geometryOf(window)
         return area ? { width: area.width, height: area.height } : { width: screenWidth / 2, height: screenHeight / 2 }
       })
-      readonly property var places: Layout.exposeLayout(placedSizes, { width: availableWidth, height: availableHeight, gap, labelHeight, maximumScale })
+      // Two layouts, with the bar small and enlarged; while it grows each
+      // window goes in a straight line from one to the other, in step with it
+      // (slotAt), instead of chasing a layout recomputed every frame.
+      function topFor(spacesReveal) {
+        return spacesBar.y + spacesBar.labelHeight + (spacesBar.thumbnailHeight + spacesBar.thumbnailGap) * spacesReveal + 20 + 12
+      }
+      function placesFor(spacesReveal) {
+        const top = topFor(spacesReveal)
+        // Same bottom margin as the top one, like the heading.
+        return Layout.exposeLayout(placedSizes, { width: availableWidth, height: panel.height - top - (top - 12), gap, labelHeight, maximumScale })
+      }
+      readonly property var placesSmall: placesFor(0)
+      readonly property var placesEnlarged: placesFor(1)
       // Only with the grid open: when opening and closing, the windows already
       // fly.
-      readonly property bool relayoutAnimated: root.reveal >= 1 && !root.closing
+      // While the bar grows the windows follow it frame by frame, without
+      // their own animation lagging behind.
+      readonly property bool relayoutAnimated: root.reveal >= 1 && !root.closing && (root.spacesReveal <= 0 || root.spacesReveal >= 1)
       readonly property int relayoutMs: 320
 
       function slotAt(position) {
-        const place = places[position]
-        if (!place) return { x: heading.x, y: gridTop, width: 1, height: 1 }
-        return { x: heading.x + place.x, y: gridTop + place.y, width: place.width, height: place.height }
+        const small = placesSmall[position]
+        const enlarged = placesEnlarged[position]
+        if (!small || !enlarged) return { x: heading.x, y: gridTop, width: 1, height: 1 }
+        const place = Layout.blendPlace(
+          { x: small.x, y: topFor(0) + small.y, width: small.width, height: small.height },
+          { x: enlarged.x, y: topFor(1) + enlarged.y, width: enlarged.width, height: enlarged.height },
+          root.spacesReveal)
+        return { x: heading.x + place.x, y: place.y, width: place.width, height: place.height }
       }
 
       Repeater {
@@ -1655,7 +1674,8 @@ Item {
             enabled: cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
           }
-          readonly property var windowBox: [Math.round(windowFrame.x), Math.round(windowFrame.y),
+          // Place of the window in the panel (status), to check the layout.
+          readonly property var windowBox: [Math.round(x + desktop.x + windowFrame.x), Math.round(y + desktop.y + windowFrame.y),
             Math.round(windowFrame.width), Math.round(windowFrame.height)]
           spacing: 6
           // The title appears with the grid; the

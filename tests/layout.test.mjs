@@ -80,3 +80,12 @@ test("the card that leaves fades toward where the gap closes", () => {
   assert.equal(layout.exitDirection(1, 3), 0, "One in the middle, inward")
   assert.equal(layout.exitDirection(0, 1), 0, "The only one, inward")
 })
+
+test("while the bar grows each window moves in a straight line between both layouts", () => {
+  const from = { x: 100, y: 200, width: 400, height: 300 }
+  const to = { x: 140, y: 260, width: 320, height: 240 }
+  assert.deepEqual({ ...layout.blendPlace(from, to, 0) }, from)
+  assert.deepEqual({ ...layout.blendPlace(from, to, 1) }, to)
+  assert.deepEqual({ ...layout.blendPlace(from, to, 0.5) }, { x: 120, y: 230, width: 360, height: 270 })
+  assert.deepEqual({ ...layout.blendPlace(from, to, 2) }, to, "Out of range it is clamped")
+})
