@@ -1409,6 +1409,7 @@ Item {
             readonly property var area: root.geometryOf(modelData)
             readonly property bool selected: index === root.currentIndex
             readonly property bool previewReady: preview.hasContent
+            readonly property bool hovered: pointer.containsMouse || closeButton.hovered
             readonly property real fullWidth: Math.max(root.minimumWindowSide, (area?.width ?? singleMap.screenWidth / 2) * singleMap.ratio)
             readonly property real fullHeight: Math.max(root.minimumWindowSide, (area?.height ?? singleMap.screenHeight / 2) * singleMap.ratio)
 
@@ -1469,6 +1470,15 @@ Item {
                 opacity: root.reveal
                 border.color: "#a3c8ed"
                 border.width: singleWindow.frameWidth
+              }
+
+              // Close the shown window, like in the grid: on hover, centered on
+              // its top right corner. The next window takes its place.
+              WindowCloseButton {
+                id: closeButton
+                visible: root.mode === "single" && card.selected && root.reveal >= 1 && !root.closing
+                  && card.modelData !== root.closedWindow && card.hovered
+                onActivated: root.closeWindow(card.modelData)
               }
             }
           }
@@ -1542,7 +1552,7 @@ Item {
           required property int index
           readonly property bool selected: index === root.currentIndex
           readonly property bool previewReady: preview.hasContent
-          readonly property bool hovered: pointer.containsMouse || closePointer.containsMouse
+          readonly property bool hovered: pointer.containsMouse || closeButton.hovered
           readonly property alias backgroundImage: cardBackground
           readonly property var area: root.geometryOf(modelData)
           // Place in the grid, or -1 if the window is outside (dragged or
@@ -1733,36 +1743,13 @@ Item {
             }
 
             // Close the window from the grid, like the "x" of a space: it
-            // shows on hover, in the window's top right corner, once the grid
-            // is open and the window is in its place.
-            Rectangle {
+            // shows on hover, centered on the window's top right corner, once
+            // the grid is open and the window is in its place.
+            WindowCloseButton {
+              id: closeButton
               visible: root.reveal >= 1 && !root.closing && card.placed && !flyingWindow.dragged && !flyingWindow.returning
                 && card.modelData !== root.closedWindow && card.hovered
-              anchors { top: parent.top; right: parent.right; margins: 6 }
-              width: 22
-              height: 22
-              radius: 11
-              color: closePointer.containsMouse ? "#d0534f" : "#2b3542"
-              border.color: "#c9d3de"
-              border.width: 1
-              z: 3
-
-              Text {
-                anchors.centerIn: parent
-                text: "x"
-                color: "#f3f6fa"
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                textFormat: Text.PlainText
-              }
-
-              MouseArea {
-                id: closePointer
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.closeWindow(card.modelData)
-              }
+              onActivated: root.closeWindow(card.modelData)
             }
           }
 
