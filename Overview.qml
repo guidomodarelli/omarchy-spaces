@@ -99,7 +99,10 @@ Item {
   property var droppedWindow: null
   onWindowsChanged: {
     if (droppedWindow && !windows.includes(droppedWindow)) droppedWindow = null
-    if (closedWindow && !windows.includes(closedWindow)) keepMarkAfterClose()
+    // Every removal keeps the mark on the window marked last, even when
+    // several closes overlap and finish in another order.
+    if ((closedWindow && !windows.includes(closedWindow))
+        || (markedWindow && currentIndex >= 0 && windows.indexOf(markedWindow) !== currentIndex)) keepMarkAfterClose()
   }
   // Window closed from its card's button, until Hyprland removes it.
   property var closedWindow: null

@@ -79,6 +79,9 @@ local function last_focused() return focused[#focused] end
 
 -- It replaces Omarchy's Alt + Tab and Alt + Shift + Tab, and holding Tab repeats.
 assert(bindings["ALT + TAB"] and bindings["ALT + TAB"].options.repeating, "Alt + Tab must be bound and repeat while held")
+for _, keys in ipairs({ "ALT + TAB", "ALT + SHIFT + TAB" }) do
+  assert(bindings[keys].options.submap_universal, keys .. " must also work inside the picker submap (Alt + ` held)")
+end
 assert(bindings["ALT + SHIFT + TAB"] and bindings["ALT + SHIFT + TAB"].options.repeating,
   "Alt + Shift + Tab must be bound and repeat while held")
 assert(#release_listeners == 1, "It must listen to the modifier releases")

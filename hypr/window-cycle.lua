@@ -80,8 +80,10 @@ end
 
 -- Replace Omarchy's Alt + Tab and Alt + Shift + Tab (next window in layout
 -- order). Holding Tab repeats like any key.
-o.rebind("ALT + TAB", "Switch to the previously used window", function() step(1) end, { repeating = true })
-o.rebind("ALT + SHIFT + TAB", "Switch to the window used longest ago", function() step(-1) end, { repeating = true })
+-- Universal: also inside the picker's submap (Alt + ` held), so Alt + Tab
+-- interrupts that gesture and the overview yields the focus.
+o.rebind("ALT + TAB", "Switch to the previously used window", function() step(1) end, { repeating = true, submap_universal = true })
+o.rebind("ALT + SHIFT + TAB", "Switch to the window used longest ago", function() step(-1) end, { repeating = true, submap_universal = true })
 
 modifier_release.on_release(function(modifier)
   if modifier ~= "ALT" then return end
