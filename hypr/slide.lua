@@ -146,10 +146,27 @@ local function border_color(option)
   return (color:gsub("^0[xX]", "#"))
 end
 
--- What the QML needs to draw the window borders.
+-- A plain Hyprland color (0xAARRGGBB number) as a QML color (#AARRGGBB).
+local function plain_color(option)
+  local ok, color = pcall(hl.get_config, option)
+  if not ok then return "#00000000" end
+  if type(color) == "number" then return string.format("#%08X", color) end
+  if type(color) == "string" then return (color:gsub("^0[xX]", "#")) end
+  return "#00000000"
+end
+
+-- Height of the titlebars of floating desktops (Omarchy's hyprbars plugin),
+-- or 0 without them.
+local function titlebar_height()
+  if not (hl.plugin and hl.plugin.hyprbars) then return 0 end
+  local ok, height = pcall(hl.get_config, "plugin.hyprbars.bar_height")
+  return ok and tonumber(height) or 0
+end
+
+-- What the QML needs to draw the window borders and titlebars.
 local function border_fields()
   return border_color("general.col.active_border"), border_color("general.col.inactive_border"),
-    tonumber(hl.get_config("general.border_size")) or 0
+    tonumber(hl.get_config("general.border_size")) or 0, plain_color("plugin.hyprbars.bar_color"), titlebar_height()
 end
 
 local function regular(workspace) return workspace and workspace.id and workspace.id > 0 end

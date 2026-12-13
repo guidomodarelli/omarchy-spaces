@@ -58,6 +58,16 @@ Item {
   property color activeBorderColor: "transparent"
   property color inactiveBorderColor: "transparent"
   property int borderSize: 0
+  // Titlebar of the windows of floating desktops (hypr/titlebars.lua): drawn
+  // in the copy too, so it does not vanish while the desktop slides in.
+  property color titlebarColor: "transparent"
+  property int titlebarHeight: 0
+  readonly property string floatingDesktopTag: "omarchy-floating-workspace"
+  // Same buttons as hypr/titlebars.lua: padding, size, gap and colors.
+  readonly property int titlebarPadding: 10
+  readonly property int titlebarButtonSize: 14
+  readonly property int titlebarButtonGap: 8
+  readonly property var titlebarButtonColors: ["#ff5f57", "#febc2e", "#28c840"]
 
   // Dark strip between desktops, as on a Mac.
   readonly property int desktopGap: 48
@@ -148,6 +158,8 @@ Item {
     activeBorderColor = fields[0] || "transparent"
     inactiveBorderColor = fields[1] || "transparent"
     borderSize = Number(fields[2]) || 0
+    titlebarColor = fields[3] || "transparent"
+    titlebarHeight = Number(fields[4]) || 0
   }
 
   // Sets up the layer over the active monitor and captures the screen as it is.
@@ -344,7 +356,8 @@ Item {
         return
       }
       const forward = to > from
-      begin([fields[0], from, forward ? 0 : to, forward ? to : 0, fields[3], fields[4], fields[5]])
+      // Every border and titlebar field goes on, however many there are.
+      begin([fields[0], from, forward ? 0 : to, forward ? to : 0, ...fields.slice(3)])
       following = false
       committedId = to
       targetIndex = forward ? 1 : -1
@@ -424,17 +437,47 @@ Item {
           required property var modelData
           readonly property var details: modelData.lastIpcObject
           readonly property bool known: !!(details?.at && details?.size)
+          readonly property var tags: details?.tags ?? []
+          // The titlebar goes above the window, inside its border. Chromium
+          // browsers also get one: Omarchy gives them a titlebar when they use
+          // the system title bar, and Hyprland does not tell which ones draw
+          // their own frame.
+          readonly property int bar: root.titlebarHeight > 0 && tags.includes(root.floatingDesktopTag) ? root.titlebarHeight : 0
           visible: known
           x: known ? details.at[0] - (root.targetScreen?.x ?? 0) - root.borderSize : 0
-          y: known ? details.at[1] - (root.targetScreen?.y ?? 0) - root.topInset - root.borderSize : 0
+          y: known ? details.at[1] - (root.targetScreen?.y ?? 0) - root.topInset - root.borderSize - bar : 0
           width: known ? details.size[0] + 2 * root.borderSize : 0
-          height: known ? details.size[1] + 2 * root.borderSize : 0
+          height: known ? details.size[1] + 2 * root.borderSize + bar : 0
           // Floating windows on top of the others and, among equals, the most recently focused.
           z: (details?.floating ? 10000 : 0) - (details?.focusHistoryID ?? 0)
           color: modelData === desktop.focusedWindow ? root.activeBorderColor : root.inactiveBorderColor
 
+          Rectangle {
+            visible: windowCard.bar > 0
+            x: root.borderSize
+            y: root.borderSize
+            width: parent.width - 2 * root.borderSize
+            height: windowCard.bar
+            color: root.titlebarColor
+            Row {
+              x: root.titlebarPadding
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: root.titlebarButtonGap
+              Repeater {
+                model: root.titlebarButtonColors
+                delegate: Rectangle {
+                  required property var modelData
+                  width: root.titlebarButtonSize
+                  height: width
+                  radius: width / 2
+                  color: modelData
+                }
+              }
+            }
+          }
+
           WindowCapture {
-            anchors { fill: parent; margins: root.borderSize }
+            anchors { fill: parent; margins: root.borderSize; topMargin: root.borderSize + windowCard.bar }
             windowHandle: windowCard.modelData.wayland ?? null
           }
         }

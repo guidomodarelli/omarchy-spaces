@@ -14,3 +14,5 @@ loadfile(directory .. "/overview.lua")(modifier_release)
 loadfile(directory .. "/window-cycle.lua")(modifier_release)
 -- The desktop switch that slides like on a Mac (shortcuts and 3-finger swipe).
 dofile(directory .. "/slide.lua")
+-- Titlebars of floating windows like on a Mac (red, yellow and green buttons).
+dofile(directory .. "/titlebars.lua")
