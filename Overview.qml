@@ -10,7 +10,7 @@ import "lib/layout.js" as Layout
 
 // Window picker for the current space. Windows are drawn at the position and
 // size they have on screen, so they can be recognized by where they are. Two
-// modes: grid (Alt + Tab or three fingers up), one card per window with a
+// modes: grid (Super + Tab or three fingers up), one card per window with a
 // miniature of the monitor, and single (Alt + `), one window at a time.
 // In both modes, like Mission Control, the window leaves its place on screen
 // and slides to its card or the miniature (reveal goes from 0 to 1), and on
@@ -51,7 +51,7 @@ Item {
   // El índice de una ventana solo tiene sentido dentro de su escritorio.
   onCurrentWorkspaceIdChanged: if (opened && ownsKeyboard) currentIndex = -1
   property string mode: "grid"
-  // Where the opening came from: "keyboard" (Alt + Tab, Alt + `, with Alt
+  // Where the opening came from: "keyboard" (Super + Tab or Alt + `, with the modifier
   // held), "touchpad" or "shortcut" (Ctrl + Super + Up arrow). Unless it is
   // "keyboard", the picker takes the keyboard for Escape, arrows and Enter.
   property string source: "keyboard"
@@ -96,7 +96,17 @@ Item {
   // Window dropped on another space: hidden until Hyprland takes it out of
   // this one, so it does not flash back to its card.
   property var droppedWindow: null
-  onWindowsChanged: if (droppedWindow && !windows.includes(droppedWindow)) droppedWindow = null
+  onWindowsChanged: {
+    if (droppedWindow && !windows.includes(droppedWindow)) droppedWindow = null
+    if (closedWindow && !windows.includes(closedWindow)) keepMarkAfterClose()
+  }
+  // Window closed from its card's button, until Hyprland removes it, and the
+  // one that was marked then: it stays marked even if its index changes.
+  property var closedWindow: null
+  property var markedBeforeClose: null
+  // Steps of the keyboard gesture in progress (Super + Tab held), so that it
+  // continues from the marked window after a close.
+  property int gestureSteps: 0
   // Minimum movement, in pixels, for pressing a card to count as a drag.
   readonly property int dragThreshold: 8
   // Over a space the window shrinks, as on the Mac.
@@ -269,6 +279,35 @@ Item {
     }
   }
 
+  /**
+   * Closes a window from the grid without choosing it or leaving the view.
+   * The app may ask first (unsaved changes): until Hyprland removes it, its
+   * card stays.
+   */
+  function closeWindow(window) {
+    const command = Spaces.closeWindowCommand(window?.address)
+    if (!command) {
+      console.warn("workspace-overview: could not close window " + String(window?.address ?? "") + ": invalid address")
+      return
+    }
+    const marked = root.windows[root.currentIndex] ?? null
+    root.markedBeforeClose = marked === window ? null : marked
+    root.closedWindow = window
+    Hyprland.dispatch(command)
+  }
+
+  // The closed window left the list: the mark stays on the same window, or
+  // on the one that took the closed one's place.
+  function keepMarkAfterClose() {
+    const count = root.windows.length
+    let index = root.markedBeforeClose ? root.windows.indexOf(root.markedBeforeClose) : -1
+    if (index < 0 && root.currentIndex >= 0) index = count ? Math.min(root.currentIndex, count - 1) : -1
+    root.currentIndex = index
+    root.initialIndex = index - root.gestureSteps
+    root.closedWindow = null
+    root.markedBeforeClose = null
+  }
+
   function select(window) {
     if (!window || !root.windows.includes(window)) return
     const address = String(window.address || "").replace(/^0x/, "")
@@ -322,8 +361,8 @@ Item {
   }
 
   // Closing with the mouse also leaves the picker submap: Hyprland does not
-  // fire the Alt-release shortcut after a click, and without this the next
-  // Alt + Tab would follow the already cancelled gesture.
+  // fire the modifier-release shortcut after a click, and without this the next
+  // Super + Tab would follow the already cancelled gesture.
   function dismiss() {
     cancelledGesture = activeGesture
     close()
@@ -772,7 +811,7 @@ Item {
     }
   }
 
-  // Opened from the touchpad there is no Alt to release: the keyboard picks.
+  // Opened from the touchpad there is no modifier to release: the keyboard picks.
   function moveSelection(offset) {
     beginGridInput()
     const count = windows.length
@@ -793,11 +832,12 @@ Item {
     return { x: position[0] - targetScreen.x, y: position[1] - targetScreen.y, width: size[0], height: size[1] }
   }
 
-  // Alt + Tab, Alt + Shift + Tab and Alt + ` (hypr/overview.lua): one call per
-  // Tab press and one more, with finish, when Alt is released.
+  // Super + Tab, Super + Shift + Tab and Alt + ` (hypr/overview.lua): one call per
+  // Tab press and one more, with finish, when the modifier is released.
   function handleGesture(serial, identifier, steps, finish, mode) {
       if (serial <= root.latestSerial || identifier === root.cancelledGesture) return
       root.latestSerial = serial
+      root.gestureSteps = steps
       root.takeControl()
       if (identifier !== root.activeGesture) {
         root.activeGesture = identifier
@@ -811,7 +851,7 @@ Item {
         root.initialIndex = reuse ? root.currentIndex : root.activeWindowIndex()
       }
       const count = root.windows.length
-      // steps is negative when going backwards (Alt + Shift + Tab).
+      // steps is negative when going backwards (Super + Shift + Tab).
       const index = count ? ((root.initialIndex + steps) % count + count) % count : -1
       if (finish) {
         if (index >= 0) root.select(root.windows[index])
@@ -876,7 +916,7 @@ Item {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     // Opened from the touchpad it takes the keyboard for Escape, arrows and
-    // Enter; with Alt + Tab Hyprland handles it, so it does not take it.
+    // Enter; with Super + Tab Hyprland handles it, so it does not take it.
     WlrLayershell.keyboardFocus: root.opened && root.ownsKeyboard && !root.closing && !pendingWorkspace.running
       ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-spaces-overview"
@@ -1454,7 +1494,7 @@ Item {
       onCommitted: token => root.finishSwitch(token)
     }
 
-    // Grid mode (Alt + Tab): one card per window, at the largest size that
+    // Grid mode (Super + Tab): one card per window, at the largest size that
     // fits (lib/layout.js). Each card is placed in its slot and slides to the
     // new one when the grid changes: the window dragged to another space
     // leaves the grid as soon as the drag starts, and the others take its
@@ -1502,6 +1542,7 @@ Item {
           required property int index
           readonly property bool selected: index === root.currentIndex
           readonly property bool previewReady: preview.hasContent
+          readonly property bool hovered: pointer.containsMouse || closePointer.containsMouse
           readonly property alias backgroundImage: cardBackground
           readonly property var area: root.geometryOf(modelData)
           // Place in the grid, or -1 if the window is outside (dragged or
@@ -1577,7 +1618,7 @@ Item {
             height: card.cardHeight
             radius: 8
             color: "#141a22"
-            border.color: card.selected ? "#a3c8ed" : (pointer.containsMouse ? "#7d8b9c" : "#4a5869")
+            border.color: card.selected ? "#a3c8ed" : (card.hovered ? "#7d8b9c" : "#4a5869")
             border.width: card.selected ? 3 : 1
             clip: true
 
@@ -1687,8 +1728,41 @@ Item {
               radius: parent.radius
               color: "transparent"
               opacity: root.reveal
-              border.color: card.selected ? "#a3c8ed" : (pointer.containsMouse ? "#c9d3de" : "#7d8b9c")
+              border.color: card.selected ? "#a3c8ed" : (card.hovered ? "#c9d3de" : "#7d8b9c")
               border.width: flyingWindow.frameWidth
+            }
+
+            // Close the window from the grid, like the "x" of a space: it
+            // shows on hover, in the window's top right corner, once the grid
+            // is open and the window is in its place.
+            Rectangle {
+              visible: root.reveal >= 1 && !root.closing && card.placed && !flyingWindow.dragged && !flyingWindow.returning
+                && card.modelData !== root.closedWindow && card.hovered
+              anchors { top: parent.top; right: parent.right; margins: 6 }
+              width: 22
+              height: 22
+              radius: 11
+              color: closePointer.containsMouse ? "#d0534f" : "#2b3542"
+              border.color: "#c9d3de"
+              border.width: 1
+              z: 3
+
+              Text {
+                anchors.centerIn: parent
+                text: "x"
+                color: "#f3f6fa"
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                textFormat: Text.PlainText
+              }
+
+              MouseArea {
+                id: closePointer
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.closeWindow(card.modelData)
+              }
             }
           }
 
