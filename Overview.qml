@@ -1587,10 +1587,13 @@ Item {
       readonly property var positions: Layout.slotPositions(root.windows, excludedWindows)
       readonly property int placedCount: positions.filter(position => position >= 0).length
       // Every window on the same background, like Mission Control on a Mac:
-      // one common scale keeps their relative sizes (lib/layout.js).
+      // spread from where it is on screen, with one common scale that keeps
+      // their relative sizes (lib/layout.js). One not reported yet counts as
+      // centered.
       readonly property var placedSizes: root.windows.filter((window, index) => (positions[index] ?? -1) >= 0).map(window => {
         const area = root.geometryOf(window)
-        return area ? { width: area.width, height: area.height } : { width: screenWidth / 2, height: screenHeight / 2 }
+        return area ? { x: area.x, y: area.y, width: area.width, height: area.height }
+          : { x: screenWidth / 4, y: screenHeight / 4, width: screenWidth / 2, height: screenHeight / 2 }
       })
       // Two layouts, with the bar small and enlarged; while it grows each
       // window goes in a straight line from one to the other, in step with it
