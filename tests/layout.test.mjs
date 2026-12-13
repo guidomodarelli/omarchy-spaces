@@ -44,9 +44,8 @@ test("a single window is shrunk to the maximum scale and centered", () => {
   assert.equal(place.y, Math.round((space.height - 400 - space.labelHeight) / 2))
 })
 
-test("many windows fit in the free area without overlapping, in several rows", () => {
-  const sizes = Array.from({ length: 7 }, (_, index) => ({ width: 900 + index * 60, height: 700 - index * 40 }))
-  const places = layout.exposeLayout(sizes, space)
+/** Checks that every place fits in the free area and none overlaps another. */
+function assertFitsWithoutOverlap(places) {
   for (const place of places) {
     assert.ok(place.x >= 0 && place.x + place.width <= space.width + 1, "Each window must fit in the width")
     assert.ok(place.y >= 0 && place.y + place.height + space.labelHeight <= space.height + 1, "Each window and its title must fit in the height")
@@ -56,7 +55,48 @@ test("many windows fit in the free area without overlapping, in several rows", (
       assert.ok(!overlap(places[first], places[second]), `Windows ${first} and ${second} must not overlap`)
     }
   }
+}
+
+test("many stacked windows fit in the free area without overlapping, in several rows", () => {
+  const sizes = Array.from({ length: 7 }, (_, index) => ({ x: index * 40, y: index * 30, width: 900 + index * 60, height: 700 - index * 40 }))
+  const places = layout.exposeLayout(sizes, space)
+  assertFitsWithoutOverlap(places)
   assert.ok(new Set(places.map(place => place.y)).size > 1, "Seven large windows must use more than one row")
+})
+
+test("windows keep their arrangement on screen instead of lining up in one row", () => {
+  // A desktop like the one reported: two on the left, one above the other, a
+  // tall one on the right and a floating one over the middle.
+  const topLeft = { x: 12, y: 68, width: 941, height: 478 }
+  const bottomLeft = { x: 12, y: 590, width: 941, height: 478 }
+  const right = { x: 967, y: 68, width: 941, height: 1000 }
+  const middle = { x: 446, y: 209, width: 1100, height: 734 }
+  const [topLeftPlace, bottomLeftPlace, rightPlace, middlePlace] = layout.exposeLayout([topLeft, bottomLeft, right, middle], space)
+  assertFitsWithoutOverlap([topLeftPlace, bottomLeftPlace, rightPlace, middlePlace])
+  assert.ok(bottomLeftPlace.y >= topLeftPlace.y + topLeftPlace.height, "The bottom left window stays below the top left one")
+  assert.ok(rightPlace.x >= topLeftPlace.x + topLeftPlace.width && rightPlace.x >= bottomLeftPlace.x + bottomLeftPlace.width, "The right window stays right of both left ones")
+  assert.ok(middlePlace.x > topLeftPlace.x && middlePlace.x < rightPlace.x, "The middle window stays between the left and right ones")
+})
+
+test("windows that do not overlap keep their place, only shrunk", () => {
+  const left = { x: 0, y: 0, width: 960, height: 1080 }
+  const right = { x: 960, y: 0, width: 960, height: 1080 }
+  const [leftPlace, rightPlace] = layout.exposeLayout([left, right], space)
+  assert.ok(Math.abs(leftPlace.y - rightPlace.y) <= 1, "Side by side windows stay at the same height")
+  assert.ok(rightPlace.x > leftPlace.x + leftPlace.width, "The right one stays right, with a gap")
+})
+
+test("a window opened centered over another goes beside it in a wide area", () => {
+  const browser = { x: 0, y: 56, width: 1920, height: 1024 }
+  const terminal = { x: 192, y: 161, width: 1536, height: 813 }
+  const places = layout.exposeLayout([browser, terminal], space)
+  assertFitsWithoutOverlap(places)
+  assert.ok(places[0].x + places[0].width <= places[1].x, "The earlier window goes left and the later one right")
+})
+
+test("windows at the same place do not stay stacked", () => {
+  const places = layout.exposeLayout(Array.from({ length: 3 }, () => ({ x: 0, y: 0, width: 1920, height: 1080 })), space)
+  assertFitsWithoutOverlap(places)
 })
 
 test("no windows or windows with no size do not break the layout", () => {
