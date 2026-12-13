@@ -23,7 +23,9 @@ end
 set_desktops(desktops_up_to(5))
 local moved = {}
 
--- Stand-in for hl.timer: stores the callback to fire it by hand.
+-- Stand-in for hl.timer: stores the callback to fire it by hand. Like in
+-- Hyprland, a oneshot timer fires only once in its life (enabling it again
+-- does nothing) and a repeat timer stays enabled until its callback disables it.
 local function new_timer(callback, options)
   local created = { callback = callback, type = options.type, timeout = options.timeout, enabled = true, restarts = 0 }
   function created:set_enabled(enabled)
@@ -32,7 +34,11 @@ local function new_timer(callback, options)
   end
   function created:fire()
     assert(self.enabled, "A timer must not fire while disabled")
-    self.enabled = false
+    assert(not self.expired, "A oneshot timer that already fired never fires again in Hyprland")
+    if self.type == "oneshot" then
+      self.enabled = false
+      self.expired = true
+    end
     self.callback()
   end
   table.insert(timers, created)
@@ -93,7 +99,7 @@ end
 
 local function done(token) _G.omarchy_spaces_slide_done(token) end
 
-assert(timer and timer.type == "oneshot" and not timer.enabled, "The fallback must start disabled")
+assert(timer and timer.type == "repeat" and not timer.enabled, "The fallback must start disabled")
 assert(#layer_rules == 1 and layer_rules[1].no_anim, "The layer must have no animation of its own")
 
 -- Super + 3: slides from 2 to 3 and only switches desktops once the QML reports.
@@ -112,12 +118,20 @@ assert(#focused == 1, "A repeated notice must not switch desktops again")
 -- If the QML does not report, the fallback switches anyway.
 bindings["SUPER + code:10"]()
 timer:fire()
-assert(focused[2] == "slot 1", "Without a QML notice, the fallback must switch desktops")
+assert(focused[2] == "slot 1" and not timer.enabled, "Without a QML notice, the fallback must switch desktops")
+
+-- The fallback keeps working after it fired once: otherwise a second lost
+-- notice leaves the switch pending forever and every shortcut stops working.
+active_workspace = { id = 1, monitor = monitor }
+bindings["SUPER + code:11"]()
+timer:fire()
+assert(focused[3] == "slot 2" and not timer.enabled, "The fallback must switch again after having fired before")
+active_workspace = { id = 2, monitor = monitor }
 
 -- To the current desktop, it switches immediately (no slide).
 local event_count = #events
 bindings["SUPER + code:11"]()
-assert(#events == event_count and focused[3] == "slot 2", "Going to the current desktop must not slide")
+assert(#events == event_count and focused[4] == "slot 2", "Going to the current desktop must not slide")
 
 -- A new shortcut while another is sliding keeps going on the same strip,
 -- without switching desktops midway.
@@ -335,7 +349,7 @@ assert(#commands == 1 and commands[1]:find("omarchy-spaces-slide-pinch.lock", 1,
 local pinch_call = _G.omarchy_spaces_slide_pinch
 assert(type(pinch_call) == "function", "It must expose the pinch service's global function")
 local watchdog = timers[2]
-assert(watchdog and watchdog.type == "oneshot" and watchdog.timeout == 1000 and not watchdog.enabled,
+assert(watchdog and watchdog.type == "repeat" and watchdog.timeout == 1000 and not watchdog.enabled,
   "The pinch watchdog must be 1 s and start disabled")
 
 -- Horizontal pinch (fingers to the right, as in the real test): goes back to
