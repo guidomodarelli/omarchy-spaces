@@ -63,7 +63,6 @@ Item {
   property color titlebarColor: "transparent"
   property int titlebarHeight: 0
   readonly property string floatingDesktopTag: "omarchy-floating-workspace"
-  readonly property string barlessBrowserTag: "chromium-based-browser*"
   // Same buttons as hypr/titlebars.lua: padding, size, gap and colors.
   readonly property int titlebarPadding: 10
   readonly property int titlebarButtonSize: 14
@@ -439,9 +438,11 @@ Item {
           readonly property var details: modelData.lastIpcObject
           readonly property bool known: !!(details?.at && details?.size)
           readonly property var tags: details?.tags ?? []
-          // The titlebar goes above the window, inside its border.
-          readonly property int bar: root.titlebarHeight > 0 && tags.includes(root.floatingDesktopTag)
-            && !tags.includes(root.barlessBrowserTag) ? root.titlebarHeight : 0
+          // The titlebar goes above the window, inside its border. Chromium
+          // browsers also get one: Omarchy gives them a titlebar when they use
+          // the system title bar, and Hyprland does not tell which ones draw
+          // their own frame.
+          readonly property int bar: root.titlebarHeight > 0 && tags.includes(root.floatingDesktopTag) ? root.titlebarHeight : 0
           visible: known
           x: known ? details.at[0] - (root.targetScreen?.x ?? 0) - root.borderSize : 0
           y: known ? details.at[1] - (root.targetScreen?.y ?? 0) - root.topInset - root.borderSize - bar : 0
