@@ -1,21 +1,9 @@
-// Verifies the place of each window in the window picker grid (lib/layout.js).
+// Verifies the place of each window in the window picker grid (lib/layout.mjs).
 // Run with: node --test tests/layout.test.mjs
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import vm from "node:vm"
+import * as layout from "../lib/layout.mjs"
 
-const modulePath = new URL("../lib/layout.js", import.meta.url)
-
-/** Loads the module as QML does: `.pragma library` is a QML directive that node does not understand. */
-function loadLayout() {
-  const source = readFileSync(modulePath, "utf8").replace(/^\.pragma library\s*$/m, "")
-  const context = vm.createContext({})
-  vm.runInContext(source, context, { filename: modulePath.pathname })
-  return context
-}
-
-const layout = loadLayout()
 const space = { width: 1792, height: 700, gap: 24, labelHeight: 30, maximumScale: 0.8 }
 
 /** True if two places overlap, counting the title below each one. */
@@ -24,14 +12,16 @@ function overlap(first, second) {
     && first.y < second.y + second.height + space.labelHeight && second.y < first.y + first.height + space.labelHeight
 }
 
-test("each window fills its cell keeping its proportions", () => {
+test("every window shares one scale, so a large window stays larger than a small one", () => {
   const sizes = [{ width: 1600, height: 1000 }, { width: 800, height: 500 }, { width: 400, height: 900 }]
   const places = layout.exposeLayout(sizes, space)
   assert.equal(places.length, 3)
+  const scales = places.map((place, index) => place.width / sizes[index].width)
   for (const [index, place] of places.entries()) {
-    assert.ok(Math.abs(place.width / place.height - sizes[index].width / sizes[index].height) < 1e-9, "Width and height keep the window's proportions")
+    assert.ok(Math.abs(place.height / sizes[index].height - scales[0]) < 1e-9, "Width and height keep the window's proportions")
+    assert.ok(Math.abs(scales[index] - scales[0]) < 1e-9, "All windows use the same scale")
   }
-  assert.ok(Math.abs(places[0].width - places[1].width) < 1e-9, "Two windows of the same shape get the same size, whatever their real one")
+  assert.ok(places[0].width > places[1].width, "The large window must stay larger than the small one")
 })
 
 test("a single window is shrunk to the maximum scale and centered", () => {
@@ -62,7 +52,7 @@ test("many stacked windows fit in the free area without overlapping, in several 
   assert.ok(new Set(places.map(place => place.y)).size > 1, "Seven large windows must use more than one row")
 })
 
-test("the grid follows where the windows are on screen: upper ones first, left to right", () => {
+test("windows keep their arrangement on screen instead of lining up in one row", () => {
   // A desktop like the one reported: two on the left, one above the other, a
   // tall one on the right and a floating one over the middle.
   const topLeft = { x: 12, y: 68, width: 941, height: 478 }
@@ -71,32 +61,20 @@ test("the grid follows where the windows are on screen: upper ones first, left t
   const middle = { x: 446, y: 209, width: 1100, height: 734 }
   const [topLeftPlace, bottomLeftPlace, rightPlace, middlePlace] = layout.exposeLayout([topLeft, bottomLeft, right, middle], space)
   assertFitsWithoutOverlap([topLeftPlace, bottomLeftPlace, rightPlace, middlePlace])
-  assert.ok(topLeftPlace.x < rightPlace.x, "The top left window stays left of the right one")
   assert.ok(bottomLeftPlace.y >= topLeftPlace.y + topLeftPlace.height, "The bottom left window stays below the top left one")
+  assert.ok(rightPlace.x >= topLeftPlace.x + topLeftPlace.width && rightPlace.x >= bottomLeftPlace.x + bottomLeftPlace.width, "The right window stays right of both left ones")
+  assert.ok(middlePlace.x >= topLeftPlace.x + topLeftPlace.width && middlePlace.x + middlePlace.width <= rightPlace.x, "The middle window stays between the left and right ones")
+  // The floating window is centered on screen, so it stays in the middle of
+  // the group instead of going to the top or the bottom.
+  const groupTop = Math.min(topLeftPlace.y, rightPlace.y, middlePlace.y)
+  const groupBottom = Math.max(bottomLeftPlace.y + bottomLeftPlace.height, rightPlace.y + rightPlace.height, middlePlace.y + middlePlace.height)
+  const groupMiddle = (groupTop + groupBottom) / 2
+  const middleCenter = middlePlace.y + middlePlace.height / 2
+  assert.ok(Math.abs(middleCenter - groupMiddle) < (groupBottom - groupTop) * 0.1, "The middle window stays vertically centered")
+  assert.ok(Math.abs(middlePlace.x + middlePlace.width / 2 - space.width / 2) < space.width * 0.05, "The middle window stays horizontally centered")
 })
 
-test("twelve tiled windows fill a grid instead of a diagonal", () => {
-  // Hyprland's dwindle spiral: each window takes half of what is left.
-  const dwindle = []
-  let free = { x: 10, y: 10, width: 1900, height: 1060 }
-  for (let index = 0; index < 12; index++) {
-    if (index === 11) { dwindle.push(free); break }
-    const vertical = index % 2 === 0
-    const first = vertical ? { ...free, width: free.width / 2 - 5 } : { ...free, height: free.height / 2 - 5 }
-    free = vertical ? { ...free, x: free.x + free.width / 2 + 5, width: free.width / 2 - 5 } : { ...free, y: free.y + free.height / 2 + 5, height: free.height / 2 - 5 }
-    dwindle.push(first)
-  }
-  const places = layout.exposeLayout(dwindle, space)
-  assertFitsWithoutOverlap(places)
-  const rows = new Map()
-  for (const place of places) rows.set(Math.round(place.y + place.height), (rows.get(Math.round(place.y + place.height)) ?? 0) + 1)
-  assert.ok(rows.size >= 2 && rows.size <= 4, "Twelve windows go in a few rows")
-  assert.ok(Math.max(...rows.values()) >= 4, "Each row holds several windows side by side")
-  const smallest = Math.min(...places.map(place => place.width * place.height))
-  assert.ok(smallest > 150 * 80, "Even the smallest window of the spiral stays readable")
-})
-
-test("side by side windows stay side by side", () => {
+test("windows that do not overlap keep their place, only shrunk", () => {
   const left = { x: 0, y: 0, width: 960, height: 1080 }
   const right = { x: 960, y: 0, width: 960, height: 1080 }
   const [leftPlace, rightPlace] = layout.exposeLayout([left, right], space)
@@ -146,4 +124,41 @@ test("while the bar grows each window moves in a straight line between both layo
   assert.deepEqual({ ...layout.blendPlace(from, to, 1) }, to)
   assert.deepEqual({ ...layout.blendPlace(from, to, 0.5) }, { x: 120, y: 230, width: 360, height: 270 })
   assert.deepEqual({ ...layout.blendPlace(from, to, 2) }, to, "Out of range it is clamped")
+})
+
+
+test("any set of windows fits without overlapping, and those not piled up keep who is left of whom", () => {
+  let seed = 11
+  const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+  for (let round = 0; round < 200; round++) {
+    const count = 1 + Math.floor(random() * 20)
+    const sizes = Array.from({ length: count }, () => {
+      const width = 200 + random() * 1700
+      const height = 150 + random() * 900
+      return { x: random() * (1920 - width), y: random() * (1080 - height), width, height }
+    })
+    const places = layout.exposeLayout(sizes, space)
+    assertFitsWithoutOverlap(places)
+    // Piled up windows are laid out in a grid of their own.
+    const piled = new Set(layout.stackedGroups(sizes).flat())
+    for (let first = 0; first < count; first++) {
+      for (let second = 0; second < count; second++) {
+        // Apart on screen sideways (with room for the gap), they keep their order.
+        if (!piled.has(first) && !piled.has(second) && sizes[first].x + sizes[first].width + 30 <= sizes[second].x) {
+          assert.ok(places[first].x < places[second].x, `Window ${first} must stay left of ${second} (round ${round})`)
+        }
+      }
+    }
+  }
+})
+
+test("a cascade of piled up windows spreads in a grid instead of one long row", () => {
+  // Floating windows opened one over the other, 36 px apart, three at each step.
+  const cascade = Array.from({ length: 12 }, (_, index) => ({ x: 410 + (index % 4) * 36, y: 173 + (index % 4) * 36, width: 1100, height: 734 }))
+  const places = layout.exposeLayout(cascade, space)
+  assertFitsWithoutOverlap(places)
+  const rows = new Set(places.map(place => Math.round(place.y)))
+  assert.ok(rows.size >= 2 && rows.size <= 4, `Twelve piled up windows go in a few rows (got ${rows.size})`)
+  const smallest = Math.min(...places.map(place => place.width))
+  assert.ok(smallest > 200, `Each one stays readable (narrowest ${Math.round(smallest)} px)`)
 })

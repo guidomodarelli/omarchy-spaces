@@ -6,7 +6,7 @@ import Quickshell.Wayland
 import Quickshell.Io
 import qs.Commons as Commons
 import "lib/spaces.js" as Spaces
-import "lib/layout.js" as Layout
+import "lib/layout.mjs" as Layout
 import "lib/switcher.js" as Switcher
 
 // Window picker for the current space. Windows are drawn at the position and
@@ -1562,7 +1562,7 @@ Item {
     }
 
     // Grid mode (Super + Tab or three fingers up): every window on the same
-    // background, like Mission Control on a Mac (lib/layout.js). Each window
+    // background, like Mission Control on a Mac (lib/layout.mjs). Each window
     // is placed in its slot and slides to the new one when the grid changes:
     // the window dropped on another space leaves the grid, and the others take
     // its space with a single animation each.
@@ -1588,7 +1588,7 @@ Item {
       readonly property int placedCount: positions.filter(position => position >= 0).length
       // Every window on the same background, like Mission Control on a Mac:
       // spread from where it is on screen, with one common scale that keeps
-      // their relative sizes (lib/layout.js). One not reported yet counts as
+      // their relative sizes (lib/layout.mjs). One not reported yet counts as
       // centered.
       readonly property var currentSizes: root.windows.filter((window, index) => (positions[index] ?? -1) >= 0).map(window => {
         const area = root.geometryOf(window)
@@ -1597,7 +1597,7 @@ Item {
       })
       // Hyprland reports each window's geometry one by one (lastIpcObject):
       // after a close, retiling the rest changed currentSizes once per window,
-      // and each change recomputed both layouts (lib/layout.js), freezing the
+      // and each change recomputed both layouts (lib/layout.mjs), freezing the
       // view for hundreds of milliseconds with many windows. The layout reads
       // one value per batch; a window that enters or leaves the grid still
       // applies at once.
@@ -1612,13 +1612,24 @@ Item {
       function topFor(spacesReveal) {
         return spacesBar.y + spacesBar.labelHeight + (spacesBar.thumbnailHeight + spacesBar.thumbnailGap) * spacesReveal + 20 + 12
       }
-      function placesFor(spacesReveal) {
+      function spaceFor(spacesReveal) {
         const top = topFor(spacesReveal)
         // Same bottom margin as the top one, like the heading.
-        return Layout.exposeLayout(placedSizes, { width: availableWidth, height: panel.height - top - (top - 12), gap, labelHeight, maximumScale })
+        return { width: availableWidth, height: panel.height - top - (top - 12), gap, labelHeight, maximumScale }
       }
-      readonly property var placesSmall: placesFor(0)
-      readonly property var placesEnlarged: placesFor(1)
+      // With many windows each layout takes tens of milliseconds: once the
+      // view is open they are computed in a worker (AsyncLayout.qml), so
+      // Hyprland retiling the windows after a close does not freeze it.
+      readonly property AsyncLayout layouts: AsyncLayout {
+        sizes: cardGrid.placedSizes
+        smallSpace: cardGrid.spaceFor(0)
+        enlargedSpace: cardGrid.spaceFor(1)
+        // Opening and closing, the windows fly to these places: they must be
+        // ready in the same frame.
+        synchronous: root.reveal < 1 || root.closing
+      }
+      readonly property var placesSmall: layouts.small
+      readonly property var placesEnlarged: layouts.enlarged
       // Only with the grid open: when opening and closing, the windows already
       // fly.
       // While the bar grows the windows follow it frame by frame, without
