@@ -51,7 +51,7 @@ Item {
   // El índice de una ventana solo tiene sentido dentro de su escritorio.
   onCurrentWorkspaceIdChanged: if (opened && ownsKeyboard) currentIndex = -1
   property string mode: "grid"
-  // Where the opening came from: "keyboard" (Super + Tab or Alt + `, with the modifier
+  // Where the opening came from: "keyboard" (Alt + `, with Alt
   // held), "touchpad" or "shortcut" (Ctrl + Super + Up arrow). Unless it is
   // "keyboard", the picker takes the keyboard for Escape, arrows and Enter.
   property string source: "keyboard"
@@ -106,7 +106,7 @@ Item {
   // list, the mark stays on it. It follows every later navigation.
   property var markedWindow: null
   onCurrentIndexChanged: markedWindow = windows[currentIndex] ?? null
-  // Steps of the keyboard gesture in progress (Super + Tab held), so that it
+  // Steps of the keyboard gesture in progress (Alt + ` held), so that it
   // continues from the marked window after a close.
   property int gestureSteps: 0
   // Minimum movement, in pixels, for pressing a card to count as a drag.
@@ -362,7 +362,7 @@ Item {
 
   // Closing with the mouse also leaves the picker submap: Hyprland does not
   // fire the modifier-release shortcut after a click, and without this the next
-  // Super + Tab would follow the already cancelled gesture.
+  // Alt + ` would follow the already cancelled gesture.
   function dismiss() {
     cancelledGesture = activeGesture
     close()
@@ -431,10 +431,15 @@ Item {
   }
 
   /**
-   * Ctrl + Super + Up arrow: opens the grid with the spaces bar already
-   * enlarged, or closes it if open, like Ctrl + Up arrow on the Mac.
+   * Opens the grid, or closes it if open. It stays open after the keys are
+   * released, like three fingers up, and takes the keyboard (arrows, Tab,
+   * Enter, Escape).
+   *
+   * @param {boolean} expandSpaces True for Ctrl + Super + Up arrow, which
+   *   shows the spaces bar enlarged like Ctrl + Up arrow on the Mac; false for
+   *   Super + Tab, which shows it like the three-finger swipe.
    */
-  function toggleMissionControl() {
+  function toggleMissionControl(expandSpaces) {
     if (opened && !closing) {
       dismiss()
       return
@@ -444,7 +449,7 @@ Item {
     source = "shortcut"
     open(true)
     currentIndex = activeWindowIndex()
-    spacesExpanded = true
+    spacesExpanded = expandSpaces
   }
 
   function resetDrag() {
@@ -796,7 +801,8 @@ Item {
         return
       }
       if (parts[0] === root.switcherEventName) {
-        if (parts[1] === "mission-control") root.toggleMissionControl()
+        if (parts[1] === "mission-control") root.toggleMissionControl(true)
+        else if (parts[1] === "overview") root.toggleMissionControl(false)
         // Alt + Tab (window-cycle.lua) focuses another window: a pending focus
         // from a click here must not take it back.
         else if (parts[1] === "focus-elsewhere") pendingFocus.stop()
@@ -835,7 +841,7 @@ Item {
     return { x: position[0] - targetScreen.x, y: position[1] - targetScreen.y, width: size[0], height: size[1] }
   }
 
-  // Super + Tab, Super + Shift + Tab and Alt + ` (hypr/overview.lua): one call per
+  // Alt + ` (hypr/overview.lua): one call per
   // Tab press and one more, with finish, when the modifier is released.
   function handleGesture(serial, identifier, steps, finish, mode) {
       if (serial <= root.latestSerial || identifier === root.cancelledGesture) return
@@ -854,7 +860,7 @@ Item {
         root.initialIndex = reuse ? root.currentIndex : root.activeWindowIndex()
       }
       const count = root.windows.length
-      // steps is negative when going backwards (Super + Shift + Tab).
+      // steps is negative when going backwards (a held gesture with direction -1).
       const index = count ? ((root.initialIndex + steps) % count + count) % count : -1
       if (finish) {
         if (index >= 0) root.select(root.windows[index])
@@ -870,7 +876,7 @@ Item {
   IpcHandler {
     target: "gmodarelli.spaces"
     function missionControl(): void {
-      root.toggleMissionControl()
+      root.toggleMissionControl(true)
     }
     function status(): string {
       let previews = 0
@@ -919,7 +925,7 @@ Item {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     // Opened from the touchpad it takes the keyboard for Escape, arrows and
-    // Enter; with Super + Tab Hyprland handles it, so it does not take it.
+    // Enter; with Alt + ` Hyprland handles it, so it does not take it.
     WlrLayershell.keyboardFocus: root.opened && root.ownsKeyboard && !root.closing && !pendingWorkspace.running
       ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-spaces-overview"
@@ -1476,7 +1482,7 @@ Item {
               }
 
               // Close the shown window, like in the grid: on hover, centered on
-              // its top right corner. The next window takes its place.
+              // its top left corner. The next window takes its place.
               WindowCloseButton {
                 id: closeButton
                 visible: root.mode === "single" && card.selected && root.reveal >= 1 && !root.closing
@@ -1507,7 +1513,7 @@ Item {
       onCommitted: token => root.finishSwitch(token)
     }
 
-    // Grid mode (Super + Tab): one card per window, at the largest size that
+    // Grid mode (Super + Tab or three fingers up): one card per window, at the largest size that
     // fits (lib/layout.js). Each card is placed in its slot and slides to the
     // new one when the grid changes: the window dragged to another space
     // leaves the grid as soon as the drag starts, and the others take its
@@ -1746,7 +1752,7 @@ Item {
             }
 
             // Close the window from the grid, like the "x" of a space: it
-            // shows on hover, centered on the window's top right corner, once
+            // shows on hover, centered on the window's top left corner, once
             // the grid is open and the window is in its place.
             WindowCloseButton {
               id: closeButton

@@ -2,7 +2,7 @@ import QtQuick
 
 /**
  * Round "x" that closes a window from Mission Control, centered on the top
- * right corner of its parent (the window's preview): half inside, half
+ * left corner of its parent (the window's preview): half inside, half
  * outside, like the "x" that removes a space from the bar.
  */
 Rectangle {
@@ -13,7 +13,7 @@ Rectangle {
   /** True while the pointer is over the button. */
   readonly property bool hovered: pointer.containsMouse
 
-  x: parent.width - width / 2
+  x: -width / 2
   y: -height / 2
   width: 22
   height: 22
