@@ -1,7 +1,19 @@
 diff --git barDeco.cpp barDeco.cpp
-index 8fcfd85..8f6e9a5 100644
+index 8fcfd85..9ea0554 100644
 --- barDeco.cpp
 +++ barDeco.cpp
+@@ -92 +92 @@ SDecorationPositioningInfo COmarchyFloatingHyprBar::getPositioningInfo() {
+-  info.desiredExtents = {{0, m_hidden || !ENABLED ? 0 : HEIGHT}, {0, 0}};
++  info.desiredExtents = {{0, m_hidden || !ENABLED ? 0 : static_cast<int>(HEIGHT)}, {0, 0}};
+@@ -461 +461 @@ bool COmarchyFloatingHyprBar::doButtonPress(Config::INTEGER barPadding, Config::
+-  const auto BARBUF = Vector2D{(int)assignedBoxGlobal().w, barHeight};
++  const auto BARBUF = Vector2D{(int)assignedBoxGlobal().w, static_cast<int>(barHeight)};
+@@ -710 +710 @@ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx,
+-  const auto BARBUF = Vector2D{(int)assignedBoxGlobal().w, HEIGHT};
++  const auto BARBUF = Vector2D{(int)assignedBoxGlobal().w, static_cast<int>(HEIGHT)};
+@@ -839 +839 @@ void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR
+-  m_seExtents = {{0, HEIGHT}, {}};
++  m_seExtents = {{0, static_cast<int>(HEIGHT)}, {}};
 @@ -947,3 +947 @@ void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR
 -    // The app's name is steadier than a window title, which for a web app is often
 -    // just its domain or the page it is on. Windows no launcher claims keep theirs.
@@ -10,3 +22,6 @@ index 8fcfd85..8f6e9a5 100644
 @@ -951 +949 @@ void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR
 -      title = PWINDOW->metadata().title();
 +      title = omarchyAppName(PWINDOW->metadata().appID());
+@@ -1147 +1145 @@ void COmarchyFloatingHyprBar::damageOnButtonHover() {
+-  const auto BARBUF = Vector2D{(int)assignedBoxGlobal().w, HEIGHT};
++  const auto BARBUF = Vector2D{(int)assignedBoxGlobal().w, static_cast<int>(HEIGHT)};
