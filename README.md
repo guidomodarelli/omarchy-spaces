@@ -178,3 +178,12 @@ MIT
 ### Títulos de ventanas en Omarchy
 
 Con `omarchy-hyprland-titlebars` 0.7.4, ejecutá `bash extras/titlebars/build.sh` desde el plugin para mostrar el título dinámico. Se compila en la caché del usuario y se conserva el nombre de la aplicación para ventanas sin título. Después de actualizar Hyprland, volvé a ejecutar el comando. Sin una compilación compatible se usa la barra original de Omarchy, que prefiere el nombre de la aplicación.
+
+### Ventanas flotantes
+
+- Super + Alt + F alterna el ancho completo.
+- Super + flechas acomoda la ventana en mitades o esquinas.
+- Super + Alt + C centra la ventana al 80 %.
+- Al pasar a un escritorio en mosaico se conservan el tamaño y la posición de la ventana flotante en el mismo monitor.
+
+Si antes cargabas estos módulos desde system-config, quitá sus cuatro líneas de bindings.lua al actualizar. El setup de system-config lo hace automáticamente. Para probar el traslado desde un escritorio flotante a uno en mosaico, ejecutá `bash tests/floating-move.sh 4` con el número del destino.
