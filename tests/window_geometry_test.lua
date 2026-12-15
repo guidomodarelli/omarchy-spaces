@@ -1,0 +1,140 @@
+local monitor = { x = 0, y = 0, width = 1920, height = 1080, scale = 1, reserved = { top = 26 } }
+local window = { address = "0x1", at = { x = 100, y = 130 }, size = { x = 720, y = 480 },
+  fullscreen = 0, floating = true, mapped = true, monitor = monitor }
+local keys, events = {}, {}
+-- Same shape Hyprland returns: CSS gaps as tables, border and title bar as numbers.
+local config = {
+  ["general.gaps_out"] = { top = 10, right = 10, bottom = 10, left = 10 },
+  ["general.gaps_in"] = { top = 5, right = 5, bottom = 5, left = 5 },
+  ["general.border_size"] = 2,
+  ["plugin.hyprbars.bar_height"] = 30,
+}
+
+o = {
+  has_tag = function() return true end,
+  rebind = function(key, _, callback) keys[key] = callback end,
+}
+
+hl = {
+  get_active_window = function() return window end,
+  get_config = function(option) return config[option] end,
+  plugin = { hyprbars = true },
+  on = function(name, callback) events[name] = callback end,
+  timer = function(callback) callback() end,
+  dispatch = function(callback) callback() end,
+  dsp = { window = {
+    move = function(options) return function() window.at = { x = options.x, y = options.y } end end,
+    resize = function(options) return function() window.size = { x = options.x, y = options.y } end end,
+    float = function(options) return function() window.floating = options.action == "on" end end,
+    fullscreen = function(options)
+      return function() window.fullscreen = options.action == "unset" and 0 or 1 end
+    end,
+  } },
+}
+
+dofile("hypr/floating-full-width.lua")
+dofile("hypr/window-snap.lua")
+dofile("hypr/window-center.lua")
+
+local function expect(x, y, width, height)
+  assert(window.floating and window.fullscreen == 0)
+  assert(window.at.x == x and window.at.y == y and window.size.x == width and window.size.y == height)
+end
+
+keys["SUPER + ALT + F"]()
+expect(0, 56, 1920, 1024)
+keys["SUPER + ALT + F"]()
+expect(100, 130, 720, 480)
+
+window.fullscreen = 1
+events["window.fullscreen"](window)
+expect(0, 56, 1920, 1024)
+window.fullscreen = 1
+events["window.fullscreen"](window)
+expect(100, 130, 720, 480)
+
+-- A window moved off full width by other means is maximized again rather than
+-- sent back to the geometry saved before the first maximize.
+keys["SUPER + ALT + F"]()
+expect(0, 56, 1920, 1024)
+keys["SUPER + LEFT"]()
+expect(12, 68, 941, 1000)
+window.fullscreen = 1
+events["window.fullscreen"](window)
+expect(0, 56, 1920, 1024)
+window.fullscreen = 1
+events["window.fullscreen"](window)
+expect(12, 68, 941, 1000)
+-- Snapping back restores what the window had before the snap: full width.
+keys["SUPER + LEFT"]()
+expect(0, 56, 1920, 1024)
+window.at, window.size = { x = 100, y = 130 }, { x = 720, y = 480 }
+
+keys["SUPER + LEFT"]()
+expect(12, 68, 941, 1000)
+keys["SUPER + UP"]()
+expect(12, 68, 941, 478)
+keys["SUPER + RIGHT"]()
+expect(967, 68, 941, 478)
+keys["SUPER + RIGHT"]()
+expect(967, 68, 941, 1000)
+keys["SUPER + LEFT"]()
+expect(12, 68, 941, 1000)
+keys["SUPER + LEFT"]()
+expect(100, 130, 720, 480)
+keys["SUPER + UP"]()
+expect(12, 68, 1896, 478)
+keys["SUPER + UP"]()
+expect(100, 130, 720, 480)
+keys["SUPER + LEFT"]()
+keys["SUPER + DOWN"]()
+expect(12, 590, 941, 478)
+keys["SUPER + UP"]()
+expect(12, 68, 941, 478)
+keys["SUPER + UP"]()
+expect(12, 68, 1896, 478)
+keys["SUPER + UP"]()
+expect(100, 130, 720, 480)
+
+window.floating = false
+keys["SUPER + RIGHT"]()
+expect(967, 68, 941, 1000)
+keys["SUPER + UP"]()
+expect(967, 68, 941, 478)
+keys["SUPER + RIGHT"]()
+expect(967, 68, 941, 1000)
+keys["SUPER + RIGHT"]()
+assert(not window.floating)
+
+keys["SUPER + ALT + C"]()
+expect(192, 161, 1536, 813)
+keys["SUPER + ALT + C"]()
+assert(not window.floating)
+
+window.floating = true
+window.at = { x = 100, y = 130 }
+window.size = { x = 720, y = 480 }
+keys["SUPER + ALT + C"]()
+expect(192, 161, 1536, 813)
+keys["SUPER + ALT + C"]()
+expect(100, 130, 720, 480)
+
+-- A centered window moved elsewhere is centered again, not restored.
+keys["SUPER + ALT + C"]()
+expect(192, 161, 1536, 813)
+keys["SUPER + RIGHT"]()
+expect(967, 68, 941, 1000)
+keys["SUPER + ALT + C"]()
+expect(192, 161, 1536, 813)
+keys["SUPER + ALT + C"]()
+expect(967, 68, 941, 1000)
+
+-- Single-number gaps (older configs) are still honoured.
+config["general.gaps_out"], config["general.gaps_in"] = 10, 5
+window.floating, window.at, window.size = true, { x = 100, y = 130 }, { x = 720, y = 480 }
+keys["SUPER + RIGHT"]()
+expect(967, 68, 941, 1000)
+keys["SUPER + RIGHT"]()
+expect(100, 130, 720, 480)
+
+print("Geometría flotante con gaps de tiling, centrado, restauración y cuadrantes verificados.")
