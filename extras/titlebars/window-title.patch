@@ -1,0 +1,12 @@
+diff --git barDeco.cpp barDeco.cpp
+index 8fcfd85..8f6e9a5 100644
+--- barDeco.cpp
++++ barDeco.cpp
+@@ -947,3 +947 @@ void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR
+-    // The app's name is steadier than a window title, which for a web app is often
+-    // just its domain or the page it is on. Windows no launcher claims keep theirs.
+-    std::string title = omarchyAppName(PWINDOW->metadata().appID());
++    std::string title = PWINDOW->metadata().title();
+@@ -951 +949 @@ void COmarchyFloatingHyprBar::renderPass(Render::CRenderContext &ctx, PHLMONITOR
+-      title = PWINDOW->metadata().title();
++      title = omarchyAppName(PWINDOW->metadata().appID());
