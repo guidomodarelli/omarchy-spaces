@@ -1,6 +1,6 @@
 -- Window titlebars like on a Mac: three round buttons on the left (close,
 -- minimize, maximize, in red, yellow and green) that show their symbol on
--- hover, and the title centered. Omarchy's "tile" button goes away: Super + T
+-- hover, and the app icon and title after the buttons. Omarchy's "tile" button goes away: Super + T
 -- still tiles a window.
 --
 -- Omarchy draws the titlebars of floating desktops with its hyprbars plugin
@@ -29,6 +29,8 @@ local button_size = 14
 local file = io.open(titlebars_plugin, "r")
 if not file then return end
 file:close()
+local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$")
+dofile(directory .. "/titlebar-library.lua")
 hl.plugin.load(titlebars_plugin)
 local hyprbars = hl.plugin and hl.plugin.hyprbars
 if not hyprbars or type(hyprbars.add_button) ~= "function" then return end
@@ -58,7 +60,8 @@ hyprbars.add_button = function(button)
         bar_buttons_alignment = "left",
         button_rounding = button_size // 2,
         icon_on_hover = true,
-        bar_text_align = "center",
+        bar_text_align = "left",
+        bar_title_enabled = true,
       },
     },
   })
