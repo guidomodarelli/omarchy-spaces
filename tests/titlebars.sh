@@ -13,6 +13,10 @@ dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
 dofile("$PWD/hypr/titlebars.lua")
 require("default.hypr.workspace-modes").apply()
 LUA
+trap 'rm -rf "$XDG_RUNTIME_DIR"' EXIT
+export XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache"
+CXXFLAGS="${CXXFLAGS:-} -Werror=narrowing" bash extras/titlebars/build.sh
+[[ -s "$XDG_CACHE_HOME/omarchy-spaces/titlebars/titlebars.so" ]]
 AQ_BACKEND=wayland WAYLAND_DISPLAY="$parent" HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1 Hyprland --config "$XDG_RUNTIME_DIR/hyprland.lua" >"$XDG_RUNTIME_DIR/compositor.log" 2>&1 &
 compositor=$!
 trap 'kill "$compositor" || true; wait "$compositor" || true; rm -rf "$XDG_RUNTIME_DIR"' EXIT
