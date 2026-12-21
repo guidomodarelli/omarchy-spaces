@@ -9,9 +9,9 @@
 -- Hyprland's history, and following it would bounce between the first two.
 local modifier_release = ... or dofile(debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$") .. "/modifier-release.lua")
 
--- Event the overview (Overview.qml) listens to, and the namespace of its layer.
+-- Capas que pueden retener el teclado hasta el siguiente cuadro.
 local switcher_event = "omarchy-spaces-switcher"
-local overview_layer_namespace = "omarchy-spaces-overview"
+local keyboard_layers = { "omarchy-spaces-overview", "omarchy-spaces-snap" }
 -- Addresses of the cycle's windows, most recently used first, and the
 -- position of the focused one. nil when there is no cycle (Alt released).
 local cycle_windows
@@ -30,9 +30,11 @@ local function windows_by_recent_use()
   return addresses
 end
 
-local function overview_open()
-  for _, layer in ipairs(hl.get_layers({ namespace = overview_layer_namespace }) or {}) do
-    if layer.mapped ~= false then return true end
+local function panel_open()
+  for _, namespace in ipairs(keyboard_layers) do
+    for _, layer in ipairs(hl.get_layers({ namespace = namespace }) or {}) do
+      if layer.mapped ~= false then return true end
+    end
   end
   return false
 end
@@ -65,9 +67,8 @@ local function step(direction)
   if count < 2 then return end
   cycle_position = (cycle_position - 1 + direction) % count + 1
   local address = cycle_windows[cycle_position]
-  if overview_open() then
-    -- The open overview holds the keyboard and Hyprland would ignore the
-    -- focus: the overview closes and focuses this window itself.
+  if panel_open() then
+    -- Spaces cierra el panel y reintenta el foco cuando Hyprland lo libera.
     hl.dispatch(hl.dsp.event(switcher_event .. " focus-elsewhere " .. address))
     return
   end

@@ -13,8 +13,7 @@ local window_filters = {}
 -- Events sent to the overview (Overview.qml), in order, with the focus they
 -- precede: "event" or "focus <address>".
 local timeline = {}
--- Layers of the overview returned by hl.get_layers: empty means it is closed.
-local overview_layers = {}
+local layers = {}
 
 local function set_windows(list)
   windows = {}
@@ -43,8 +42,7 @@ o = {
 hl = {
   get_active_workspace = function() return active_workspace end,
   get_layers = function(filter)
-    assert(filter and filter.namespace == "omarchy-spaces-overview", "It must look up only the overview layer")
-    return overview_layers
+    return layers[filter.namespace] or {}
   end,
   get_windows = function(filter)
     table.insert(window_filters, filter)
@@ -153,16 +151,17 @@ press("ALT + TAB")
 assert(last_focused() == "0xa", "A window closed during the cycle must be skipped, got " .. tostring(last_focused()))
 release("ALT")
 
--- With the overview open (Super + Tab left it open) it holds the keyboard:
--- Alt + Tab asks it to close and focus the window, and does not focus itself.
-set_windows({ { "0xa", 0 }, { "0xb", 1 } })
-overview_layers = { { namespace = "omarchy-spaces-overview", mapped = true } }
-local focus_before = #focused
-press("ALT + TAB")
-assert(#focused == focus_before, "With the overview open, Alt + Tab must not focus directly")
-assert(timeline[#timeline] == "omarchy-spaces-switcher focus-elsewhere 0xb",
-  "With the overview open, Alt + Tab must send the window to the overview: " .. tostring(timeline[#timeline]))
-release("ALT")
-overview_layers = {}
+-- El panel que retiene el teclado debe liberar el foco antes de cambiarlo.
+for _, namespace in ipairs({ "omarchy-spaces-overview", "omarchy-spaces-snap" }) do
+  set_windows({ { "0xa", 0 }, { "0xb", 1 } })
+  layers[namespace] = { { namespace = namespace, mapped = true } }
+  local focus_before = #focused
+  press("ALT + TAB")
+  assert(#focused == focus_before, "Alt + Tab intentó enfocar mientras seguía abierta la capa " .. namespace)
+  assert(timeline[#timeline] == "omarchy-spaces-switcher focus-elsewhere 0xb",
+    "Alt + Tab perdió el destino al cerrar la capa " .. namespace)
+  release("ALT")
+  layers[namespace] = nil
+end
 
 print("Alt + Tab in order of use verified: back and forth, cycle while holding Alt, Shift + Tab, hidden windows and a single window.")
