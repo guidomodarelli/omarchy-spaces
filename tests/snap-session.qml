@@ -29,7 +29,11 @@ ShellRoot {
     snap.workspaceId = 1
     snap.notice(["snap", "area", snap.targetScreen.name, 0, 0, 1600, 960, 10, 10, 10, 10, 5, 5, 5, 5, 2])
     snap.focusRequested.connect(address => focused.push(address))
+    snap.notice(["snap", "reset", "0xabc"])
+    overview.open(true)
     snap.openPicker()
+    snap.notice(["snap", "key", "0xabc", snap.targetScreen.name, "start", "full"])
+    expect(snap.showingPicker, "Soltar Super al final de un ajuste viejo cerró el selector nuevo")
     expect(!snap.observingClicks, "El selector dejó pasar el clic sin observador")
     snap.drag("watch")
     expect(snap.observingClicks, "El observador activo no pudo iniciar un arrastre")

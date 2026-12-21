@@ -23,6 +23,7 @@ Item {
   property var occupied: []
   property var groups: []
   property var pending: null
+  property string pendingShortcutAddress: ""
   property double sequence: 0
   property int editing: -1
   property bool observingClicks: false
@@ -59,6 +60,7 @@ Item {
   function cancel() {
     confirmation.stop()
     pending = null
+    pendingShortcutAddress = ""
     mode = "idle"
     choice = null
     draggingPicker = false
@@ -141,6 +143,9 @@ Item {
   }
 
   function keyboard(action, id, monitor, horizontal, vertical) {
+    // Hyprland puede restaurar el mapa de teclas antes de avisar que se
+    // soltó Super. Si ya se abrió otra vista, su cancelación tiene prioridad.
+    if (action === "key" && pendingShortcutAddress !== id) return
     cancel()
     if (!start(id, Quickshell.screens.find(screen => screen.name === monitor))) return
     if (action === "open") openPicker()
@@ -255,7 +260,8 @@ Item {
     } else if (action === "applied" || action === "rejected") confirmed(Number(parts[2]), action === "applied")
     else if (action === "reset") {
       cancel()
-      groups = Groups.withoutWindows(groups, [parts[2].replace(/^0x/, "")])
+      pendingShortcutAddress = parts[2].replace(/^0x/, "")
+      groups = Groups.withoutWindows(groups, [pendingShortcutAddress])
     } else if (action === "open" || action === "key") {
       if (action === "open") observingClicks = false
       keyboard(action, parts[2].replace(/^0x/, ""), parts[3], parts[4], parts[5])

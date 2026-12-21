@@ -1,0 +1,101 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/snap-groups",
+    "commit": "73673eeff19404e5014fd47266926452b0afd3e4",
+    "fingerprint": "sha256:26799e4cf90fce513fb1dda489f5bba855bc139775b4f8130b628aff2adbdadb",
+    "uncommittedFiles": [
+      "SnapSession.qml"
+    ],
+    "fileCount": 20,
+    "inputCount": 20
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T18:35:07.216Z",
+      "source": "attested",
+      "summary": "Cada suelta y elección del selector se confirma en Hyprland antes de sugerir una ventana o agruparla. Un clic exterior, Escape o una acción posterior descartan las respuestas pendientes. Super + Tab y Mission Control anulan la sugerencia pendiente al soltar Super. El ajuste conserva el último tamaño manual y admite pasar de un tercio a una mitad.",
+      "tool": "Hyprland y Quickshell"
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T18:35:07.281Z",
+      "source": "attested",
+      "summary": "En Hyprland aislado, Super + Z con clic, teclado, barra de título y Super + arrastre. Clic exterior y Escape con y sin observador. Super + Tab permitió recuperar el grupo y reabrir la grilla antes de concluir el cierre. Las flechas encadenadas abren la sugerencia solo si otra vista no tomó el teclado.",
+      "tool": "Hyprland y Quickshell"
+    },
+    {
+      "command": "node --test tests/snap*.test.mjs && bash tests/snap-session.sh",
+      "durationMs": 3806,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "1aed073c0c3485adeb238e44fa84c2ddcb6711068be841330cd5b0f0e588386d",
+      "recordedAt": "2026-12-21T18:35:11.154Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-21T18:35:11.243Z",
+  "result": "verified",
+  "runId": "20261221T183507Z-892933",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit cc66941e27ca is no longer in history: compared by content fingerprints",
+      "4 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "hypr/window-snap.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "Overview.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "SnapSession.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "Spaces.qml#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "hypr/window-snap.lua (whole file) — behavior of this code in every state of the unit that uses it",
+      "Overview.qml (whole file) — behavior of this code in every state of the unit that uses it",
+      "SnapSession.qml (whole file) — behavior of this code in every state of the unit that uses it",
+      "Spaces.qml (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "3293ab8cea9b9bd3",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.0"
+  },
+  "summary": "Cada suelta y elección del selector se confirma en Hyprland antes de sugerir una ventana o agruparla. Un clic exterior, Escape o una acción posterior descartan las respuestas pendientes. Super + Tab y Mission Control anulan la sugerencia pendiente al soltar Super. El ajuste conserva el último tamaño manual y admite pasar de un tercio a una mitad.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-21T18:35:07.150Z",
+  "unitId": "spaces.snap"
+}

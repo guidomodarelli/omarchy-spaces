@@ -32,6 +32,33 @@ show_grid() {
   exit 1
 }
 
+# Mantener Super entre la flecha y el atajo siguiente. Separar la ventana
+# de la mitad antes de cada caso evita que la flecha restaure su tamaño.
+chain_after_left() {
+  local address
+  address=$(hyprctl -j activewindow | jq -er .address)
+  hyprctl dispatch "hl.dsp.window.move({window=\"address:$address\",x=85,y=50,relative=true})" >/dev/null
+  wtype -M logo -P Super_L -s 40 -k Left -s 80 "$@" -s 80 -p Super_L -m logo
+}
+interrupt_suggestion() {
+  chain_after_left "$@"
+  sleep .65
+  if ! overview | jq -e "$grid and .reveal == 1" >/dev/null; then
+    echo "Soltar Super después de $* desplazó la grilla del escritorio $workspace" >&2
+    exit 1
+  fi
+  wait_for_layer 0
+  wtype -k Escape
+  sleep .5
+}
+interrupt_suggestion -k Tab
+interrupt_suggestion -M ctrl -k Up -m ctrl
+# Al encadenar dos flechas sí se ofrece completar el cuadrante.
+chain_after_left -k Up
+wait_for_layer 1
+wtype -k Escape
+wait_for_layer 0
+
 # La grilla consulta la ventana mientras está fijada. Super + Z debe
 # responder al primer toque después de desfijarla, aunque esa consulta sea vieja.
 origin=$(hyprctl -j activewindow | jq -er 'select(.pinned == false) | .address')

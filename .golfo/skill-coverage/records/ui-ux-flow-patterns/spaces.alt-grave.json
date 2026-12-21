@@ -6,10 +6,10 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/snap-layouts",
-      "commit": "cc66941e27ca4268242cddbe6c7b883ff61c2ed2",
+      "branch": "feature/snap-groups",
+      "commit": "73673eeff19404e5014fd47266926452b0afd3e4",
       "files": {
-        "Overview.qml": "6ad8d0687eda9b50",
+        "Overview.qml": "7b4d0d5760b0bf59",
         "PreviewFade.qml": "1dc220db930a4769",
         "PreviewMotion.qml": "22dc4d18d7e558c0",
         "WindowCapture.qml": "43ac885e2bcfc4d9",
@@ -23,9 +23,9 @@
         "hypr/window-frame.lua": "0bff413b3cc51071",
         "lib/switcher.js": "350790e033a5f0f8"
       },
-      "fingerprint": "sha256:f3510f273c7fb3e376083a292a31636e585281a8dc3322496d1cde3e42c6a999",
+      "fingerprint": "sha256:ee30f1a4e899b49d3f8f418d8c6f5190fb6b7afe4ca5b4d6f8410ed81ba7c58c",
       "inputs": {
-        "Overview.qml#*": "6ad8d0687eda9b50",
+        "Overview.qml#*": "7b4d0d5760b0bf59",
         "PreviewFade.qml#*": "1dc220db930a4769",
         "PreviewMotion.qml#*": "22dc4d18d7e558c0",
         "WindowCapture.qml#*": "43ac885e2bcfc4d9",
@@ -39,36 +39,33 @@
         "hypr/window-frame.lua#*": "0bff413b3cc51071",
         "lib/switcher.js#*": "350790e033a5f0f8"
       },
-      "uncommittedFiles": [
-        "Overview.qml",
-        "hypr/spaces.lua"
-      ]
+      "uncommittedFiles": []
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-21T17:56:01.622Z",
+        "recordedAt": "2026-12-21T18:35:15.664Z",
         "source": "attested",
-        "summary": "La vista de Alt + acento grave conserva el foco hasta confirmar y mantiene el orden del resto. Las selecciones e interrupciones se comprobaron con y sin animación.",
+        "summary": "La vista de Alt + acento grave conserva el foco hasta confirmar y mantiene el orden del resto. Alt + Tab toma el foco después de cerrar la grilla o el selector. Las selecciones e interrupciones se comprobaron con y sin animación.",
         "tool": "Hyprland y Quickshell"
       },
       {
         "kind": "accessibility",
         "outcome": "pass",
-        "recordedAt": "2026-12-21T17:56:01.689Z",
+        "recordedAt": "2026-12-21T18:35:15.730Z",
         "source": "attested",
         "summary": "En Hyprland, Alt, Shift, Escape y Tab interrumpen, invierten o confirman la vista sin enfocar una ventana anterior.",
         "tool": "Hyprland y Quickshell"
       },
       {
         "command": "QT_QUICK_BACKEND=software bash tests/run.sh",
-        "durationMs": 16490,
+        "durationMs": 17101,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "b8bd9e9d96ccf305820c1e864f4b43c9c95e59df9233ee9368671fed74270f98",
-        "recordedAt": "2026-12-21T17:56:18.246Z",
+        "outputSha256": "abe67ae93a813b03badab2ca830090742cf7fe37e8b750b3052ffdf109e6e68e",
+        "recordedAt": "2026-12-21T18:35:32.898Z",
         "source": "witnessed",
         "summary": "exit code 0"
       }
@@ -76,20 +73,16 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-21T17:56:18.335Z",
+    "recordedAt": "2026-12-21T18:35:32.981Z",
     "result": "verified",
-    "runId": "20261221T175601Z-10386c",
+    "runId": "20261221T183515Z-6cb3c7",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "2 relevant change(s) since the verified run"
+        "baseline commit cc66941e27ca is no longer in history: compared by content fingerprints",
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
-        {
-          "change": "modified",
-          "key": "hypr/spaces.lua#*",
-          "reason": "visible or interactive code changed"
-        },
         {
           "change": "modified",
           "key": "Overview.qml#*",
@@ -97,7 +90,6 @@
         }
       ],
       "suggestedScope": [
-        "hypr/spaces.lua (whole file) — behavior of this code in every state of the unit that uses it",
         "Overview.qml (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
@@ -115,7 +107,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.0"
     },
-    "summary": "La vista de Alt + acento grave conserva el foco hasta confirmar y mantiene el orden del resto. Las selecciones e interrupciones se comprobaron con y sin animación.",
-    "report": "runs/20261221T175601Z-10386c.json"
+    "summary": "La vista de Alt + acento grave conserva el foco hasta confirmar y mantiene el orden del resto. Alt + Tab toma el foco después de cerrar la grilla o el selector. Las selecciones e interrupciones se comprobaron con y sin animación.",
+    "report": "runs/20261221T183515Z-6cb3c7.json"
   }
 }
