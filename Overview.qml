@@ -351,7 +351,8 @@ Item {
   }
 
   function selectGroup(group) {
-    if (!group || !gridOpen || closing) return
+    if (!group || !gridOpen) return
+    if (closing) beginGridInput()
     dismiss()
     snapSession.restore(group, targetScreen, currentWorkspaceId)
   }
@@ -1517,6 +1518,7 @@ Item {
       opacity: root.reveal
       session: root.snapSession
       groups: root.gridOpen && session ? session.groupsFor(root.windows, root.gridWorkspaceId) : []
+      onPressed: root.beginGridInput()
       onChosen: group => root.selectGroup(group)
     }
 

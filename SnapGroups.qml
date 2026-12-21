@@ -8,6 +8,7 @@ Item {
   id: strip
   required property var session
   required property var groups
+  signal pressed()
   signal chosen(var group)
   readonly property real thumbnailWidth: Math.min(172, Math.max(114, width / 6 - 14))
   visible: groups.length > 0
@@ -82,6 +83,9 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+        // El cierre puede terminar antes de soltar el botón. Interrumpirlo
+        // al pulsar, pero confirmar el grupo solo con el clic completo.
+        onPressed: strip.pressed()
         onClicked: strip.chosen(group.modelData)
       }
     }

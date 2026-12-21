@@ -98,3 +98,23 @@ wtype -k Escape
 sleep .6
 overview | jq -e '.opened == false' >/dev/null
 [[ $(hyprctl submap) == default ]]
+
+# Pulsar la primera miniatura mientras Esc está cerrando la grilla. El botón
+# sigue apretado más tiempo que la animación para comprobar que la interrumpe.
+if hyprctl -j getoption animations:enabled | jq -e .bool >/dev/null; then
+  hyprctl dispatch "hl.dsp.window.move({window=\"address:$address\",x=85,y=50,relative=true})" >/dev/null
+  show_grid
+  read -r x y < <(hyprctl -j monitors | jq -er '.[] | select(.focused) | [.x + 200, .y + 110] | @tsv')
+  hyprctl dispatch "hl.dsp.cursor.move({x=$x,y=$y})" >/dev/null
+  wtype -k Escape
+  overview | jq -e '.opened and .closing' >/dev/null
+  for state in down up; do
+    hyprctl dispatch "hl.dsp.send_key_state({mods=\"\",key=\"mouse:272\",state=\"$state\"})" >/dev/null
+    # El movimiento entrega el cuadro del puntero que contiene el botón.
+    x=$((x + 1))
+    hyprctl dispatch "hl.dsp.cursor.move({x=$x,y=$y})" >/dev/null
+    sleep .55
+  done
+  overview | jq -e '.opened == false' >/dev/null
+  [[ $(windows | jq -c '.[0:2]') == "$pair" ]]
+fi
