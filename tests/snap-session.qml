@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "Plugin" as Plugin
+import "Plugin/lib/snap-layouts.mjs" as Layouts
 
 // La sesión aislada usa un compositor Wayland sin Hyprland para controlar
 // cuándo llega cada confirmación, incluso después de cancelar o vencer.
@@ -28,6 +29,26 @@ ShellRoot {
     snap.targetScreen = Quickshell.screens[0]
     snap.workspaceId = 1
     snap.notice(["snap", "area", snap.targetScreen.name, 0, 0, 1600, 960, 10, 10, 10, 10, 5, 5, 5, 5, 2])
+    // Dos grupos que se asientan en el mismo cuadro se confirman por separado,
+    // aunque las respuestas del compositor lleguen en el orden inverso.
+    const area = snap.areas[snap.targetScreen.name]
+    const design = snap.available[0]
+    const groupFor = (prefix, workspace) => ({ layout: design, workspaceId: workspace, screen: snap.targetScreen.name, area,
+      panes: design.zones.map(tile => Layouts.zoneBounds(area, tile)),
+      members: [0, 1].map(index => ({ address: prefix + index, index, stable: "" })) })
+    snap.groups = [groupFor("a", 1), groupFor("b", 2)]
+    const corner = Layouts.insetBox(area, Layouts.zoneBounds(area, Layouts.zone(0, 0, 60, 60)))
+    snap.adjusted("a0", corner.x, corner.y, corner.width, corner.height)
+    const firstAdoption = snap.sequence
+    snap.adjusted("b0", corner.x, corner.y, corner.width, corner.height)
+    const secondAdoption = snap.sequence
+    expect(firstAdoption !== secondAdoption && snap.adjustments.length === 2, "Una adopción pisó a la otra")
+    snap.confirmed(secondAdoption, true)
+    snap.confirmed(firstAdoption, true)
+    expect(snap.groups.length === 2 && snap.groups.every(group => group.layout.zones.length === 3)
+      && !snap.adjustments.length, "Una adopción confirmada no actualizó su grupo")
+    snap.groups = []
+
     snap.focusRequested.connect(address => focused.push(address))
     snap.notice(["snap", "reset", "0xabc"])
     overview.open(true)

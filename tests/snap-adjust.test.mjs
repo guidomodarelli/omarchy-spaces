@@ -100,3 +100,18 @@ test("el doble clic sobre un separador ya ubicado no cambia nada", () => {
   const [divider] = dividersFor(group)
   assert.equal(restoredPanes(group, divider), group.panes)
 })
+
+test("dos separadores independientes alineados a mano siguen admitiendo ajustes", () => {
+  const layout = { name: "Escalonado", zones: [zone(0, 0, half, half), zone(half, 0, half, half),
+    zone(0, half, 40, half), zone(40, half, 80, half)] }
+  const group = groupFor(layout, [0, 1, 2, 3])
+  const bottom = dividersFor(group).find(divider => divider.axis === "x" && divider.indices.includes(2))
+  const aligned = Object.assign({}, group, { panes: resizedPanes(group, bottom, group.panes[0].width - group.panes[2].width) })
+  assert.equal(aligned.panes[2].x + aligned.panes[2].width, aligned.panes[0].x + aligned.panes[0].width)
+  const shrunk = Object.assign({}, aligned.panes[0], { height: zoneBounds(area, zone(0, 0, half, 40)).height })
+  const adopted = adoptedGroup(aligned, "a0", insetBox(area, shrunk))
+  assert.ok(adopted)
+  assert.ok(validZones(adopted.layout.zones))
+  assert.deepEqual(adopted.layout.zones[0], zone(0, 0, half, 40))
+  checkCoverage(adopted.panes)
+})

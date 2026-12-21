@@ -26,7 +26,9 @@ Item {
   readonly property string watched: Groups.watchCommand(groups)
   onWatchedChanged: if (watched) Hyprland.dispatch(watched)
   property var pending: null
-  property var adjustment: null
+  // Adopciones enviadas y todavía sin confirmar, una por pedido. Dos grupos
+  // pueden asentarse en el mismo cuadro y confirmarse en cualquier orden.
+  property var adjustments: []
   // Ventana que el usuario está redimensionando con el ratón. Su forma
   // intermedia no cuenta: el grupo decide recién al soltar.
   property string resizing: ""
@@ -235,39 +237,51 @@ Item {
     const group = groups.find(candidate => candidate.members.some(member => member.address === id))
     const screen = group ? Quickshell.screens.find(monitor => monitor.name === group.screen) : null
     if (!group || !screen) return
-    if (adjustment) adjustmentTimeout.stop()
-    const adopted = Adjust.adoptedGroup(group, id, { x: x - screen.x, y: y - screen.y, width, height })
+    // Si el grupo ya tiene una adopción en vuelo, partir del diseño que pidió.
+    const previous = adjustments.filter(operation => operation.root === group).pop()
+    const base = previous ? previous.to : group
+    const adopted = Adjust.adoptedGroup(base, id, { x: x - screen.x, y: y - screen.y, width, height })
     const boxes = adopted?.panes.map(pane => Layouts.insetBox(adopted.area, pane))
     const command = adopted ? placement(adopted.members, boxes, screen, group.workspaceId, "adopt", false) : ""
     if (!command) {
-      adjustment = null
+      adjustments = adjustments.filter(operation => operation.root !== group)
       groups = Groups.detach(groups, id)
       return
     }
-    adjustment = { sequence, address: id, from: group, to: adopted }
-    adjustmentTimeout.restart()
+    adjustments = adjustments.concat([{ sequence, address: id, root: group, from: base, to: adopted, sent: Date.now() }])
+    adjustmentTimeout.start()
     Hyprland.dispatch(command)
   }
 
   function adjustmentConfirmed(request, accepted) {
-    if (!adjustment || request !== adjustment.sequence) return false
-    adjustmentTimeout.stop()
-    const operation = adjustment
-    adjustment = null
-    if (!accepted) groups = Groups.detach(groups, operation.address)
-    else if (groups.includes(operation.from))
-      groups = groups.map(candidate => candidate === operation.from ? operation.to : candidate)
+    const operation = adjustments.find(candidate => candidate.sequence === request)
+    if (!operation) return false
+    adjustments = adjustments.filter(candidate => candidate !== operation)
+    const current = groups.find(candidate => candidate === operation.from || candidate === operation.root)
+    if (!accepted) {
+      adjustments = adjustments.filter(candidate => candidate.root !== operation.root)
+      groups = Groups.detach(groups, operation.address)
+    } else if (current) {
+      // Las adopciones siguientes del mismo grupo apuntan al grupo publicado.
+      adjustments = adjustments.map(candidate => candidate.root === operation.root
+        ? Object.assign({}, candidate, { root: operation.to }) : candidate)
+      groups = groups.map(candidate => candidate === current ? operation.to : candidate)
+    }
     return true
   }
 
   Timer {
     id: adjustmentTimeout
-    interval: 1200
+    interval: 300
+    repeat: true
     onTriggered: {
-      if (!root.adjustment) return
-      console.warn("Spaces.snap operación=adoptar dependencia=Hyprland motivo=sin_confirmación solicitud=" + root.adjustment.sequence)
-      root.groups = Groups.detach(root.groups, root.adjustment.address)
-      root.adjustment = null
+      const now = Date.now()
+      for (const operation of root.adjustments.filter(candidate => now - candidate.sent > 1200)) {
+        console.warn("Spaces.snap operación=adoptar dependencia=Hyprland motivo=sin_confirmación solicitud=" + operation.sequence)
+        root.adjustments = root.adjustments.filter(candidate => candidate.root !== operation.root)
+        root.groups = Groups.detach(root.groups, operation.address)
+      }
+      if (!root.adjustments.length) stop()
     }
   }
 
