@@ -22,11 +22,14 @@ Item {
   property int zoneIndex: -1
   property var occupied: []
   property var groups: []
+  readonly property string watched: Groups.watchCommand(groups)
+  onWatchedChanged: if (watched) Hyprland.dispatch(watched)
   property var pending: null
   property string pendingShortcutAddress: ""
   property double sequence: 0
   property int editing: -1
   property bool observingClicks: false
+  property bool suspendDividers: false
   readonly property var windows: Hyprland.toplevels.values
   readonly property var candidates: mode === "assist" ? Groups.candidates(windows, workspaceId, occupied) : []
   readonly property bool interactive: mode === "picker" || mode === "assist" || mode === "edit"
@@ -38,6 +41,7 @@ Item {
   // Pasar el puntero por otro monitor no debe cerrar el editor ni el selector.
   readonly property int activeWorkspace: targetScreen ? Hyprland.monitorFor(targetScreen)?.activeWorkspace?.id ?? 0 : 0
   signal focusRequested(string address)
+  signal groupActivated(var members)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   function translate(key) { return strings.t(key) }
@@ -57,8 +61,15 @@ Item {
     session: root
   }
 
+  SnapDividers {
+    id: dividers
+    session: root
+    suspended: root.suspendDividers || root.mode !== "idle" || !!root.pending
+  }
+
   function cancel() {
     confirmation.stop()
+    retryActivation.stop()
     pending = null
     pendingShortcutAddress = ""
     mode = "idle"
@@ -116,6 +127,7 @@ Item {
       if (mode === "drag") cancel()
       return
     }
+    if (mode !== "drag" || id !== address) groups = Groups.detach(groups, id)
     const screen = Quickshell.screens.find(monitor => x >= monitor.x && y >= monitor.y
       && x < monitor.x + monitor.width && y < monitor.y + monitor.height)
     if (mode !== "drag" || id !== address || targetScreen !== screen) {
@@ -168,26 +180,32 @@ Item {
 
   function restore(group, screen, workspace) {
     cancel()
+    if (group.workspaceId && (group.workspaceId !== workspace || group.screen !== screen?.name)) return
     targetScreen = screen
     workspaceId = workspace
     submit(group.layout, group.members, group.members, true)
   }
 
-  function submit(design, members, changes, restoring) {
-    if (!area || !targetScreen) return
+  function placement(changes, boxes, screen, workspace, action, drop) {
     const items = changes.map(change => {
-      const box = Layouts.boxFor(area, design.zones[change.index])
-      return Object.assign({}, change, box, { x: box.x + targetScreen.x, y: box.y + targetScreen.y })
+      const box = boxes[change.index]
+      return Object.assign({}, change, box, { x: box.x + screen.x, y: box.y + screen.y })
     })
     sequence = Math.max(sequence + 1, Date.now())
-    const command = Groups.placementCommand(sequence, workspaceId, items, dropped)
+    return Groups.placementCommand(sequence, workspace, items, drop, action)
+  }
+
+  function submit(design, members, changes, restoring) {
+    if (!area || !targetScreen) return
+    const boxes = design.zones.map(tile => Layouts.boxFor(area, tile))
+    const command = placement(changes, boxes, targetScreen, workspaceId, restoring ? "activate" : "place", dropped)
     dropped = false
     if (!command) {
       console.warn("Spaces.snap operación=ubicar motivo=geometría_inválida")
       cancel()
       return
     }
-    pending = { sequence, design, members, restoring }
+    pending = { sequence, design, members, restoring, command }
     mode = "idle"
     choice = null
     draggingPicker = false
@@ -197,6 +215,7 @@ Item {
 
   // Solo una confirmación del compositor incorpora ventanas a un grupo.
   function confirmed(request, accepted) {
+    if (dividers.confirmed(request, accepted)) return
     if (!pending || request !== pending.sequence) return
     const operation = pending
     pending = null
@@ -208,7 +227,7 @@ Item {
     const last = operation.members[operation.members.length - 1]
     if (operation.restoring) {
       cancel()
-      focusRequested(last.address)
+      groupActivated(operation.members)
     } else {
       complete(operation.design, operation.members)
       if (mode === "idle") focusRequested(last.address)
@@ -216,7 +235,8 @@ Item {
   }
 
   function complete(design, members) {
-    groups = Groups.remember(groups, { layout: design, members })
+    const panes = design.zones.map(tile => Layouts.zoneBounds(area, tile))
+    groups = Groups.remember(groups, { layout: design, members, workspaceId, screen: targetScreen.name, area, panes })
     const next = design.zones.findIndex((tile, index) => !members.some(item => item.index === index))
     if (next < 0 || !Groups.candidates(windows, workspaceId, members).length) {
       cancel()
@@ -231,6 +251,14 @@ Item {
 
   function groupsFor(windows, workspace) {
     return Groups.visibleGroups(groups, windows, workspace)
+  }
+
+  // Solo se reintenta cuando el compositor aún tiene el teclado de la
+  // grilla. El vencimiento y la cancelación pertenecen a la solicitud original.
+  Timer {
+    id: retryActivation
+    interval: 16
+    onTriggered: if (root.pending?.restoring) Hyprland.dispatch(root.pending.command)
   }
 
   Timer {
@@ -257,11 +285,14 @@ Item {
       const sides = offset => ({ left: values[offset], top: values[offset + 1], right: values[offset + 2], bottom: values[offset + 3] })
       areas = Object.assign({}, areas, { [parts[2]]: { x: values[0], y: values[1], width: values[2], height: values[3],
         outer: sides(4), inner: sides(8), border: values[12] } })
+    } else if (action === "detached") groups = Groups.detach(groups, parts[2].replace(/^0x/, ""))
+    else if (action === "waiting") {
+      if (pending?.restoring && pending.sequence === Number(parts[2])) retryActivation.restart()
     } else if (action === "applied" || action === "rejected") confirmed(Number(parts[2]), action === "applied")
     else if (action === "reset") {
       cancel()
       pendingShortcutAddress = parts[2].replace(/^0x/, "")
-      groups = Groups.withoutWindows(groups, [pendingShortcutAddress])
+      groups = Groups.detach(groups, pendingShortcutAddress)
     } else if (action === "open" || action === "key") {
       if (action === "open") observingClicks = false
       keyboard(action, parts[2].replace(/^0x/, ""), parts[3], parts[4], parts[5])
@@ -292,6 +323,7 @@ Item {
         if (root.address === id || root.occupied.some(member => member.address === id)) root.cancel()
       } else if (event.name === "configreloaded" || event.name === "monitoradded" || event.name === "monitorremoved") {
         root.cancel()
+        if (event.name === "configreloaded") root.groups = []
         root.refreshAreas()
       }
     }

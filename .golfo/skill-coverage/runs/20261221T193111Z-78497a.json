@@ -1,0 +1,195 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": null,
+    "commit": "f96deb4e72450b4aab24f905e2359c3894a96ab0",
+    "fingerprint": "sha256:413ca6ddfb4a3c4d59c3e0950b39c4c2c687bfb91aa6ea4590b3476cf42bfa3a",
+    "uncommittedFiles": [
+      "Overview.qml",
+      "SnapAssist.qml",
+      "SnapDividers.qml",
+      "SnapGroupPreview.qml",
+      "SnapOverlay.qml",
+      "SnapSession.qml",
+      "Spaces.qml",
+      "hypr/snap-groups.lua",
+      "hypr/snap-session.lua",
+      "hypr/window-snap.lua",
+      "i18n/en.json",
+      "i18n/es.json",
+      "lib/snap-dividers.mjs",
+      "lib/snap-groups.mjs",
+      "lib/snap-layouts.mjs"
+    ],
+    "fileCount": 23,
+    "inputCount": 23
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T19:31:11.930Z",
+      "source": "attested",
+      "summary": "Matriz por región: selector, sugerencias, miniatura del grupo en Super + Tab y separador. Sin grupos solo se ven las ventanas; con grupo aparece un escritorio en miniatura entre ellas con el rótulo Grupo. Al elegirlo la grilla queda visible sin teclado hasta que Hyprland eleva todos los miembros; si rechaza, la grilla recupera el teclado para elegir otra opción. El separador resalta con el color de acento al pasar o arrastrar; mover o redimensionar un miembro disuelve el grupo y deja de mostrarse. Esc cancela sin elevar la ventana marcada.",
+      "tool": "Hyprland y Quickshell"
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T19:31:11.996Z",
+      "source": "attested",
+      "summary": "En Hyprland aislado, con y sin animaciones: Super + Tab con flechas, Tab, números y Enter elige el grupo; Esc cancela conservando el foco; reapertura durante la recuperación; separador con el puntero. Con Chrome real detrás de dos terminales en mitades, la salida de la grilla no lo mostró encima.",
+      "tool": "Hyprland y Quickshell"
+    },
+    {
+      "command": "node --test tests/snap*.test.mjs",
+      "durationMs": 144,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "ba622666767c33ea33688412d6ab94069c64b4803f992fd38debb1e2a9e82321",
+      "recordedAt": "2026-12-21T19:31:12.205Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "command": "bash -c \"cd /home/gmodarelli/.cache/folio-diagnostico.X1GH5ltx/laboratorio && source ./env && bash ordenar >/dev/null && cd ../revision-visual && bash tests/snap-keyboard.sh\"",
+      "durationMs": 12666,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "recordedAt": "2026-12-21T19:31:24.935Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "command": "bash -c \"cd /home/gmodarelli/.cache/folio-diagnostico.X1GH5ltx/laboratorio && source ./env && bash ordenar >/dev/null && cd ../revision-visual && bash tests/overview-cancel.sh\"",
+      "durationMs": 3067,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "49630256668904e7383f5264b11aee56818566e3d58c2ce51bd80485def245a9",
+      "recordedAt": "2026-12-21T19:31:28.065Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [
+    "Sin lector de pantalla en el recorrido; la accesibilidad se comprobó con teclado."
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-21T19:31:28.150Z",
+  "result": "verified",
+  "runId": "20261221T193111Z-78497a",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "16 of 23 parts changed: the unit is reviewed as a whole"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "hypr/snap-groups.lua#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "hypr/snap-session.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "hypr/window-snap.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "i18n/en.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "i18n/es.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "lib/snap-dividers.mjs#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "lib/snap-groups.mjs#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "lib/snap-layouts.mjs#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "Overview.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "SnapAssist.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "SnapDividers.qml#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "SnapGroupPreview.qml#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "removed",
+        "key": "SnapGroups.qml#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "modified",
+        "key": "SnapOverlay.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "SnapSession.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "Spaces.qml#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "whole unit spaces.snap: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "3293ab8cea9b9bd3",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.0"
+  },
+  "summary": "Matriz por región: selector, sugerencias, miniatura del grupo en Super + Tab y separador. Sin grupos solo se ven las ventanas; con grupo aparece un escritorio en miniatura entre ellas con el rótulo Grupo. Al elegirlo la grilla queda visible sin teclado hasta que Hyprland eleva todos los miembros; si rechaza, la grilla recupera el teclado para elegir otra opción. El separador resalta con el color de acento al pasar o arrastrar; mover o redimensionar un miembro disuelve el grupo y deja de mostrarse. Esc cancela sin elevar la ventana marcada.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-21T19:31:11.865Z",
+  "unitId": "spaces.snap"
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { execFileSync } from "node:child_process"
-import { candidates, inRegularWorkspace, placementCommand, remember, visibleGroups, withoutWindows } from "../lib/snap-groups.mjs"
+import { candidates, detach, inRegularWorkspace, placementCommand, remember, visibleGroups, watchCommand, withoutWindows } from "../lib/snap-groups.mjs"
 
 const item = { address: "5627fea21cc0", stable: "1800000b", x: 807, y: 12, width: 781, height: 936 }
 
@@ -90,4 +90,27 @@ test("Super + Tab excluye de un grupo las ventanas cerradas, ocultas, desplazada
 test("Una identidad inválida impide enviar el lote completo al compositor", () => {
   for (const invalid of [{ address: "0x23" }, { stable: '18");end' }, { y: NaN }, { width: -1 }])
     assert.equal(placementCommand(25, 1, [item, { ...item, ...invalid }]), "")
+})
+
+test("mover una ventana rompe el grupo entero, sin afectar otra distribución", () => {
+  const first = { members: members.slice(0, 3), workspaceId: 1 }
+  const second = { members: [{ address: "4" }, { address: "5" }], workspaceId: 2 }
+  const groups = [first, second]
+  assert.equal(detach(groups, "ff"), groups)
+  assert.deepEqual(detach(groups, "a"), [second])
+  assert.deepEqual(visibleGroups([first], [windowFor("a", 1, {}, 2), windowFor("b", 0, {}, 2)], 2), [])
+  assert.equal(groups.length, 2)
+})
+
+test("la vigilancia se apaga sin grupos y rechaza direcciones ajenas al protocolo", () => {
+  for (const group of [[], [{ members: [{ address: "01b" }, { address: "c" }] }]]) {
+    const output = execFileSync("lua", ["-"], {
+      input: `function omarchy_spaces_snap_watch(addresses) print(table.concat(addresses, ",")) end
+        (${watchCommand(group)})()`, encoding: "utf8"
+    })
+    assert.equal(output.trim(), group.length ? "0x01b,0xc" : "")
+  }
+  assert.equal(watchCommand([{ members: [{ address: '42");' }] }]), "")
+  assert.equal(placementCommand(22, 1, [item], false, "activate"), "")
+  assert.equal(placementCommand(22, 1, [item, item], false, 'resize"'), "")
 })

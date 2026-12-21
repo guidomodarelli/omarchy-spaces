@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.Commons as Commons
+import "lib/snap-layouts.mjs" as Layouts
 
 PanelWindow {
   id: panel
@@ -14,6 +15,9 @@ PanelWindow {
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.namespace: "omarchy-spaces-snap"
   WlrLayershell.keyboardFocus: session.interactive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+  // Pedir el desenfoque al compositor solo en el hueco por completar. El
+  // resto del escritorio conserva la nitidez y no hay que capturarlo.
+  BackgroundEffect.blurRegion: Region { item: assist.active ? assist : null }
   // La capa de arrastre nunca intercepta el botón que tiene que soltar Hyprland.
   mask: Region {
     item: panel.session.mode === "picker" && panel.session.observingClicks
@@ -41,12 +45,12 @@ PanelWindow {
     Rectangle {
       anchors.fill: parent
       color: Qt.alpha(Commons.Color.background, panel.session.mode === "edit" ? 0.68 : 0.16)
-      visible: panel.session.interactive
+      visible: panel.session.interactive && !assist.active
     }
     Rectangle {
       id: preview
       readonly property var box: panel.session.preview
-      visible: !!box
+      visible: !!box && !assist.active
       x: box?.x ?? 0
       y: box?.y ?? 0
       width: box?.width ?? 0
@@ -59,8 +63,16 @@ PanelWindow {
 
     Loader {
       id: assist
-      active: panel.session.mode === "assist"
-      anchors.fill: preview
+      readonly property var area: panel.session.area
+      readonly property var zone: panel.session.layout?.zones[panel.session.zoneIndex]
+      active: panel.session.mode === "assist" && !!zone && !!area
+      // El fondo llega a los límites de la zona, incluidos los márgenes
+      // que Hyprland deja entre ventanas.
+      readonly property var bounds: active ? Layouts.zoneBounds(area, zone) : null
+      x: bounds?.x ?? 0
+      y: bounds?.y ?? 0
+      width: bounds?.width ?? 0
+      height: bounds?.height ?? 0
       sourceComponent: SnapAssist { session: panel.session }
     }
     SnapPicker {

@@ -199,7 +199,9 @@ Con **Super + Z**, señalá una zona para ver el espacio que ocupará la ventana
 
 Para abrir el selector directamente al mover la ventana, acercá el puntero al centro del borde superior. En los laterales y abajo se previsualiza la mitad correspondiente. En las esquinas se muestra un cuadrante. Soltá para confirmar o alejate del borde para moverla libremente.
 
-Cuando quede una zona libre, elegí la siguiente ventana entre las del mismo escritorio o pulsá **Esc** para terminar. También funciona con **Super + flechas**. Para un cuadrante mantené **Super** mientras combinás dos flechas y soltalo al terminar. Al ubicar dos o más ventanas, **Super + Tab** permite recuperar el grupo por su miniatura o por el número indicado. Las ventanas también se pueden seleccionar por separado.
+Cuando quede una zona libre, elegí la siguiente ventana entre las del mismo escritorio o pulsá **Esc** para terminar. También funciona con **Super + flechas**. Para un cuadrante mantené **Super** mientras combinás dos flechas y soltalo al terminar. Al ubicar dos o más ventanas, **Super + Tab** muestra el grupo como un escritorio en miniatura entre las demás ventanas. Al elegirlo, todas sus ventanas vuelven al frente juntas. Las ventanas también se pueden seleccionar por separado.
+
+Para cambiar las proporciones del grupo, arrastrá el separador que comparten dos ventanas vecinas: se ajustan juntas y el grupo se conserva, sin modificar el diseño guardado. Si movés o redimensionás una ventana del grupo por su cuenta, el grupo se disuelve y deja de aparecer en **Super + Tab**.
 
 **Nuevo diseño** (**N**) abre el editor. Dividí las zonas en filas o columnas, arrastrá los separadores y guardá el resultado. Para modificar o eliminar un diseño guardado hacé clic en su nombre o seleccionalo y pulsá **E**. Se admiten seis diseños propios de hasta ocho zonas. Sus nombres y proporciones se guardan en `${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-spaces/snap-layouts.json`. Los grupos duran hasta que se cierren sus ventanas o se reinicie el shell.
 
@@ -218,4 +220,4 @@ El observador se compila para los paquetes locales y queda en la caché del usua
 
 Si están instalados Sway y Quickshell en Omarchy, la misma suite ejecuta el plugin en una sesión Wayland aislada para simular respuestas tardías del compositor.
 
-En un escritorio de prueba con dos o más ventanas flotantes, `wtype` y `input.resolve_binds_by_sym` activado, `bash tests/snap-keyboard.sh` distribuye dos ventanas en mitades y recupera el grupo mientras se vuelve a abrir **Super + Tab**.
+En un escritorio de prueba con dos o más ventanas flotantes, `wtype` y `input.resolve_binds_by_sym` activado, `bash tests/snap-keyboard.sh` distribuye dos ventanas en mitades y recupera el grupo mientras se vuelve a abrir **Super + Tab**. En el mismo escritorio, con `foot`, `grim` e ImageMagick, `bash tests/overview-cancel.sh` comprueba que cancelar **Super + Tab** con **Esc** deja delante y con el foco la ventana que ya estaba activa.

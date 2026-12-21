@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { test } from "node:test"
-import { boxFor, divide, fromSides, readLayouts, zone } from "../lib/snap-layouts.mjs"
+import { boxFor, divide, fromSides, insetBox, readLayouts, zone, zoneBounds } from "../lib/snap-layouts.mjs"
+import { dividersFor, resizedPanes } from "../lib/snap-dividers.mjs"
 
 // Contrato compartido con geometry.tiled_box. El monitor de Lua es global,
 // la vista de QML local. El protocolo compara x, y, ancho y alto globales.
@@ -42,6 +43,16 @@ test("la previsualización coincide píxel a píxel con Lua en las ocho posicion
         const design = saved.find(layout => layout.name === choice.layout.id)
         const index = design.name === "quarters" ? [0, 2, 1, 3][choice.index] : choice.index
         assert.deepEqual(boxFor(area, design.zones[index]), box)
+        // Volver al punto de partida con el tirador de un grupo debe
+        // reproducir la caja de Lua, incluso con escalas y márgenes impares.
+        const group = { area, panes: design.zones.map(tile => zoneBounds(area, tile)),
+          members: design.zones.map((tile, index) => ({ index })) }
+        for (const divider of dividersFor(group).filter(handle => handle.indices.includes(index))) {
+          const moved = { ...group, panes: resizedPanes(group, divider, 7) }
+          const next = dividersFor(moved).find(handle => handle.id === divider.id)
+          const returned = resizedPanes(moved, next, -7)
+          assert.deepEqual(insetBox(area, returned[index]), box)
+        }
         previews.push([box.x + monitor.x, box.y + monitor.y, box.width, box.height, "."].join(separator))
         input.push([...Object.values(monitor), ...Object.values(reserved), ...Object.values(area.outer),
           ...Object.values(area.inner), area.border, horizontal, vertical, "."].join(separator))

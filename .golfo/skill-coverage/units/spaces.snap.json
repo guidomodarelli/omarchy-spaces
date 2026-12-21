@@ -26,7 +26,15 @@
       "symbol": "*"
     },
     {
-      "path": "SnapGroups.qml",
+      "path": "SnapGroupPreview.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapDividers.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/snap-dividers.mjs",
       "symbol": "*"
     },
     {
@@ -51,6 +59,10 @@
     },
     {
       "path": "hypr/snap-session.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/snap-groups.lua",
       "symbol": "*"
     },
     {

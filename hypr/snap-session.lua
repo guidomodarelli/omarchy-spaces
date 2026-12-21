@@ -8,9 +8,11 @@ if drag then hl.plugin.load(drag) end
 
 local namespace = "omarchy-spaces-snap"
 hl.layer_rule({ match = { namespace = "^" .. namespace .. "$" }, no_anim = true, animation = "none" })
+hl.layer_rule({ match = { namespace = "^omarchy-spaces-divider$" }, no_anim = true, animation = "none" })
 local function send(...)
   hl.dispatch(hl.dsp.event(namespace .. " " .. table.concat({ ... }, " ")))
 end
+local group_action = loadfile(directory .. "/snap-groups.lua")(placement, geometry, send)
 
 -- La previsualización usa la misma área que los atajos, incluidos los márgenes
 -- asimétricos y las barras de escritorio, en píxeles lógicos del monitor.
@@ -95,11 +97,15 @@ local function resolve(workspace_id, items, dropped)
   return matches
 end
 
-function _G.omarchy_spaces_snap_apply(request, workspace_id, items, dropped)
+function _G.omarchy_spaces_snap_apply(request, workspace_id, items, dropped, action)
   if not integer(request) then return end
   local matches = resolve(workspace_id, items, dropped)
   if not matches then
     send("rejected", request)
+    return
+  end
+  if action and action ~= "place" then
+    send(group_action(action, matches), request)
     return
   end
   for _, match in ipairs(matches) do

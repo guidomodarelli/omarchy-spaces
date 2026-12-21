@@ -6,10 +6,10 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/snap-groups",
-      "commit": "73673eeff19404e5014fd47266926452b0afd3e4",
+      "branch": null,
+      "commit": "f96deb4e72450b4aab24f905e2359c3894a96ab0",
       "files": {
-        "Overview.qml": "7b4d0d5760b0bf59",
+        "Overview.qml": "b3f3ec0bebe0960c",
         "PreviewFade.qml": "1dc220db930a4769",
         "PreviewMotion.qml": "22dc4d18d7e558c0",
         "WindowCapture.qml": "43ac885e2bcfc4d9",
@@ -18,14 +18,14 @@
         "WindowTitlebar.qml": "b76ff7ece5fabbbf",
         "hypr/focus-highlight.lua": "e19fad24b458c642",
         "hypr/modifier-release.lua": "4d3a78acac9bbdca",
-        "hypr/overview.lua": "b7c9823dc615e6ae",
+        "hypr/overview.lua": "60ab4e3ccd17b80e",
         "hypr/spaces.lua": "e776ac5bc38b1b75",
         "hypr/window-frame.lua": "0bff413b3cc51071",
         "lib/switcher.js": "350790e033a5f0f8"
       },
-      "fingerprint": "sha256:ee30f1a4e899b49d3f8f418d8c6f5190fb6b7afe4ca5b4d6f8410ed81ba7c58c",
+      "fingerprint": "sha256:ccde6d454c3cabc8878360dcecc12593bf9a335a1212792e210b4559ae4afd6c",
       "inputs": {
-        "Overview.qml#*": "7b4d0d5760b0bf59",
+        "Overview.qml#*": "b3f3ec0bebe0960c",
         "PreviewFade.qml#*": "1dc220db930a4769",
         "PreviewMotion.qml#*": "22dc4d18d7e558c0",
         "WindowCapture.qml#*": "43ac885e2bcfc4d9",
@@ -34,55 +34,75 @@
         "WindowTitlebar.qml#*": "b76ff7ece5fabbbf",
         "hypr/focus-highlight.lua#*": "e19fad24b458c642",
         "hypr/modifier-release.lua#*": "4d3a78acac9bbdca",
-        "hypr/overview.lua#*": "b7c9823dc615e6ae",
+        "hypr/overview.lua#*": "60ab4e3ccd17b80e",
         "hypr/spaces.lua#*": "e776ac5bc38b1b75",
         "hypr/window-frame.lua#*": "0bff413b3cc51071",
         "lib/switcher.js#*": "350790e033a5f0f8"
       },
-      "uncommittedFiles": []
+      "uncommittedFiles": [
+        "Overview.qml",
+        "hypr/overview.lua"
+      ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-21T18:35:15.664Z",
+        "recordedAt": "2026-12-21T19:31:41.462Z",
         "source": "attested",
-        "summary": "La vista de Alt + acento grave conserva el foco hasta confirmar y mantiene el orden del resto. Alt + Tab toma el foco después de cerrar la grilla o el selector. Las selecciones e interrupciones se comprobaron con y sin animación.",
+        "summary": "Alcance incremental en Overview.qml y hypr/overview.lua: la grilla cuenta grupos y ventanas como opciones, Enter y los números eligen cualquiera, y al cancelar las miniaturas respetan el apilado real leído de Hyprland, así que la ventana marcada no tapa a la activa.",
         "tool": "Hyprland y Quickshell"
       },
       {
         "kind": "accessibility",
         "outcome": "pass",
-        "recordedAt": "2026-12-21T18:35:15.730Z",
+        "recordedAt": "2026-12-21T19:31:41.527Z",
         "source": "attested",
-        "summary": "En Hyprland, Alt, Shift, Escape y Tab interrumpen, invierten o confirman la vista sin enfocar una ventana anterior.",
+        "summary": "En Hyprland aislado, con y sin animaciones, Esc después de marcar otra ventana conservó delante y con foco la ventana original.",
         "tool": "Hyprland y Quickshell"
       },
       {
         "command": "QT_QUICK_BACKEND=software bash tests/run.sh",
-        "durationMs": 17101,
+        "durationMs": 17075,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "abe67ae93a813b03badab2ca830090742cf7fe37e8b750b3052ffdf109e6e68e",
-        "recordedAt": "2026-12-21T18:35:32.898Z",
+        "outputSha256": "c5009fb402aaecc98ffd72562719624f1021200f2e19a33f34868662434b8186",
+        "recordedAt": "2026-12-21T19:31:58.666Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      },
+      {
+        "command": "bash -c \"cd /home/gmodarelli/.cache/folio-diagnostico.X1GH5ltx/laboratorio && source ./env && bash ordenar >/dev/null && cd ../revision-visual && bash tests/overview-cancel.sh\"",
+        "durationMs": 3071,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "49630256668904e7383f5264b11aee56818566e3d58c2ce51bd80485def245a9",
+        "recordedAt": "2026-12-21T19:32:01.802Z",
         "source": "witnessed",
         "summary": "exit code 0"
       }
     ],
-    "limitations": [],
+    "limitations": [
+      "Sin lector de pantalla en el recorrido; la accesibilidad se comprobó con teclado."
+    ],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-21T18:35:32.981Z",
+    "recordedAt": "2026-12-21T19:32:01.885Z",
     "result": "verified",
-    "runId": "20261221T183515Z-6cb3c7",
+    "runId": "20261221T193141Z-30574c",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "baseline commit cc66941e27ca is no longer in history: compared by content fingerprints",
-        "1 relevant change(s) since the verified run"
+        "2 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "hypr/overview.lua#*",
+          "reason": "visible or interactive code changed"
+        },
         {
           "change": "modified",
           "key": "Overview.qml#*",
@@ -90,6 +110,7 @@
         }
       ],
       "suggestedScope": [
+        "hypr/overview.lua (whole file) — behavior of this code in every state of the unit that uses it",
         "Overview.qml (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
@@ -107,7 +128,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.0"
     },
-    "summary": "La vista de Alt + acento grave conserva el foco hasta confirmar y mantiene el orden del resto. Alt + Tab toma el foco después de cerrar la grilla o el selector. Las selecciones e interrupciones se comprobaron con y sin animación.",
-    "report": "runs/20261221T183515Z-6cb3c7.json"
+    "summary": "Alcance incremental en Overview.qml y hypr/overview.lua: la grilla cuenta grupos y ventanas como opciones, Enter y los números eligen cualquiera, y al cancelar las miniaturas respetan el apilado real leído de Hyprland, así que la ventana marcada no tapa a la activa.",
+    "report": "runs/20261221T193141Z-30574c.json"
   }
 }

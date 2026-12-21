@@ -34,6 +34,10 @@ Item {
 
   property bool opened: false
   readonly property bool gridOpen: opened && mode === "grid"
+  property int stackRequest: 0
+  property var stackingOrder: ({})
+  onGridOpenChanged: refreshStack()
+  onGridWorkspaceIdChanged: if (gridOpen) refreshStack()
   readonly property bool previewOpen: opened && mode === "single"
   readonly property var workspace: Hyprland.focusedMonitor?.activeWorkspace ?? Hyprland.focusedWorkspace
   property var targetScreen: null
@@ -41,11 +45,18 @@ Item {
   // muestra el destino. Al interrumpir, la grilla usa el escritorio real.
   readonly property int gridWorkspaceId: exitView.zooming ? exitView.departing : currentWorkspaceId
   readonly property var windows: Spaces.windowsForWorkspace(Hyprland.toplevels.values, gridWorkspaceId)
+  readonly property var gridGroups: mode === "grid" && snapSession?.groups.length
+    ? snapSession.groupsFor(windows, gridWorkspaceId) : []
+  readonly property int choiceCount: windows.length + gridGroups.length
+  readonly property int selectedGroup: currentIndex >= windows.length ? currentIndex - windows.length : -1
+  onChoiceCountChanged: if (opened && currentIndex >= choiceCount) currentIndex = choiceCount - 1
   property real latestSerial: 0
   property real activeGesture: 0
   property real cancelledGesture: 0
   property int initialIndex: -1
   property int currentIndex: -1
+  property var departingMembers: []
+  readonly property bool groupPending: snapSession?.pending?.restoring ?? false
   property int originWorkspaceId: 0
   // El índice de una ventana solo tiene sentido dentro de su escritorio.
   onCurrentWorkspaceIdChanged: {
@@ -221,6 +232,13 @@ Item {
 
   Component.onCompleted: refreshBackground()
 
+  function refreshStack() {
+    stackRequest++
+    stackingOrder = ({})
+    if (gridOpen && gridWorkspaceId > 0)
+      Hyprland.dispatch("function() omarchy_spaces_overview_stack(" + gridWorkspaceId + "," + stackRequest + ") end")
+  }
+
   /**
    * Opens the picker, or resumes one that was closing. With animate, the grid
    * starts with the windows in their place and unfolds by itself; without it,
@@ -231,6 +249,7 @@ Item {
     if (opened) {
       if (closing) {
         Hyprland.refreshToplevels()
+        refreshStack()
         closing = false
         if (animate) animateReveal(1)
       }
@@ -262,7 +281,7 @@ Item {
   }
 
   // La grilla vuelve a su posición. La vista previa resuelve su propio zoom.
-  function close() {
+  function close(confirmed = []) {
     if (!opened) return
     takeControl()
     if (mode === "single" || reveal <= 0) {
@@ -272,6 +291,7 @@ Item {
       opened = false
       return
     }
+    departingMembers = confirmed
     closing = true
     animateReveal(0)
   }
@@ -329,7 +349,7 @@ Item {
       root.opened = false
       root.closing = false
       root.reveal = 0
-    } else if (root.opened && !root.closing) root.dismiss()
+    } else if (root.opened && !root.closing) root.dismiss([hex])
     // Several Tabs while it is still closing keep only the latest window.
     pendingFocus.start(hex)
   }
@@ -352,9 +372,23 @@ Item {
 
   function selectGroup(group) {
     if (!group || !gridOpen) return
-    if (closing) beginGridInput()
-    dismiss()
+    beginGridInput()
+    releaseGesture()
     snapSession.restore(group, targetScreen, currentWorkspaceId)
+  }
+
+  function selectAt(index) {
+    if (index < 0 || index >= choiceCount) return
+    if (index < windows.length) select(windows[index])
+    else selectGroup(gridGroups[index - windows.length])
+  }
+
+  // Mantener la grilla delante hasta que Hyprland confirme todo el grupo.
+  // Durante la salida el orden de las miniaturas debe coincidir con el real.
+  function finishGroup(members) {
+    if (!gridOpen) return
+    currentIndex = -1
+    close(members.map(member => member.address))
   }
 
   function select(window) {
@@ -374,7 +408,7 @@ Item {
     }
     // The keyboard is released first (dismiss goes to closing): while the
     // layer holds it exclusively, Hyprland ignores any focus change.
-    root.dismiss()
+    root.dismiss([address])
     pendingFocus.start(address)
   }
 
@@ -432,9 +466,9 @@ Item {
   // Closing with the mouse also leaves the picker submap: Hyprland does not
   // fire the modifier-release shortcut after a click, and without this the next
   // Alt + ` would follow the already cancelled gesture.
-  function dismiss() {
+  function dismiss(confirmed = []) {
     releaseGesture()
-    close()
+    close(confirmed)
   }
 
   function releaseGesture() {
@@ -722,6 +756,8 @@ Item {
   }
 
   function interruptInput() {
+    departingMembers = []
+    if (groupPending) snapSession.cancel()
     if (swipeDirection && opened && !closing && reveal < 1) animateReveal(1)
     swipeDirection = ""
     pendingFocus.stop()
@@ -903,6 +939,13 @@ Item {
         root.beginSwitch(Number(parts[1]), Number(parts[2]), Number(parts[3]))
         return
       }
+      if (parts[0] === root.swipeEventName && parts[1] === "stack") {
+        if (!root.gridOpen || Number(parts[2]) !== root.stackRequest) return
+        const order = {}
+        for (let index = 3; index < parts.length; index++) order[parts[index].replace(/^0x/, "")] = index
+        root.stackingOrder = order
+        return
+      }
       if (parts[0] !== root.swipeEventName || parts.length < 4) return
       const progress = Number(parts[3])
       root.handleSwipe(parts[1], parts[2], isNaN(progress) ? 0 : Math.max(0, Math.min(1, progress)))
@@ -912,7 +955,7 @@ Item {
   // Opened from the touchpad there is no modifier to release: the keyboard picks.
   function moveSelection(offset) {
     beginGridInput()
-    const count = windows.length
+    const count = choiceCount
     if (!count) return
     currentIndex = ((Math.max(0, currentIndex) + offset) % count + count) % count
   }
@@ -953,11 +996,11 @@ Item {
           root.reveal = 0
           root.mode = nextMode
         }
-        root.initialIndex = reuse ? root.currentIndex : root.activeWindowIndex()
+        root.initialIndex = reuse && root.currentIndex < root.choiceCount ? root.currentIndex : root.activeWindowIndex()
         root.gesturePresses = 0
         if (nextMode === "single") singlePanel.decoration = decoration
       }
-      const count = root.windows.length
+      const count = root.choiceCount
       // steps is negative when going backwards (a held gesture with direction -1).
       const index = count ? ((root.initialIndex + steps) % count + count) % count : -1
       if (finish) {
@@ -966,7 +1009,7 @@ Item {
         if (root.opened && !root.closing && Switcher.staysOpenOnRelease(root.mode, root.gesturePresses)) {
           root.source = "shortcut"
           root.currentIndex = index
-        } else if (index >= 0) root.select(root.windows[index])
+        } else if (index >= 0) root.selectAt(index)
         else root.close()
       } else {
         root.gesturePresses += 1
@@ -991,6 +1034,11 @@ Item {
         if (card.previewReady) previews++
         placed.push(card.windowBox)
       }
+      const groupBoxes = []
+      for (let index = 0; index < groupCards.count; index++) {
+        const group = groupCards.itemAt(index)
+        if (group) groupBoxes.push(group.box)
+      }
       return JSON.stringify({ opened: root.opened, reveal: root.reveal, closing: root.closing, source: root.source, workspace: root.workspace?.lastIpcObject?.id ?? root.workspace?.id,
         zoomWorkspaceId: root.zoomWorkspaceId, zoomProgress: root.zoomProgress, fade: root.fade,
         switchProgress: horizontalSwitch.progress, pendingSwitch: horizontalSwitch.pendingToken, origin: root.originWorkspaceId,
@@ -1003,7 +1051,7 @@ Item {
         windowWorkspaces: root.windows.map(window => window.workspace?.id),
         selectedAddress: String(root.windows[root.currentIndex]?.address ?? ""), previews,
         background: root.backgroundPath, backdropReady: backdropImage.status === Image.Ready, backgroundReady: backdropImage.status === Image.Ready,
-        placed,
+        placed, groupBoxes, selectedGroup: root.selectedGroup,
         spaces: root.spaces, spacesExpanded: root.spacesExpanded, spacesReveal: root.spacesReveal, spaceBoxes: root.spaceBoxes(),
         dragging: String(root.draggedWindow?.address ?? ""), dropTarget: root.dropTargetId })
     }
@@ -1046,7 +1094,7 @@ Item {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     // Los gestos con un modificador todavía apretado los controla Hyprland.
-    WlrLayershell.keyboardFocus: root.gridOpen && root.ownsKeyboard && !root.closing && !pendingWorkspace.running
+    WlrLayershell.keyboardFocus: root.gridOpen && root.ownsKeyboard && !root.closing && !root.groupPending && !pendingWorkspace.running
       ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-spaces-overview"
 
@@ -1061,8 +1109,8 @@ Item {
       focus: root.renamingSpaceId === 0
       Keys.onPressed: event => {
         if (!root.ownsKeyboard) return
-        if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && groupStrip.groups[event.key - Qt.Key_1]) {
-          root.selectGroup(groupStrip.groups[event.key - Qt.Key_1])
+        if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && root.gridGroups[event.key - Qt.Key_1]) {
+          root.selectGroup(root.gridGroups[event.key - Qt.Key_1])
         } else if (event.key === Qt.Key_Escape) {
           // Evitar recrear un escritorio eliminado durante la navegación.
           const origin = root.originWorkspaceId
@@ -1070,8 +1118,7 @@ Item {
           else if (root.spaces.some(space => !space.isNew && space.id === origin)) root.goToSpace(origin)
           else root.goToSpace(root.currentWorkspaceId)
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-          const selected = root.windows[root.currentIndex]
-          if (selected) root.select(selected)
+          if (root.currentIndex >= 0 && root.currentIndex < root.choiceCount) root.selectAt(root.currentIndex)
           else if (root.currentWorkspaceId !== root.originWorkspaceId) root.goToSpace(root.currentWorkspaceId)
           else root.dismiss()
         } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down || event.key === Qt.Key_Tab) root.moveSelection(1)
@@ -1509,19 +1556,6 @@ Item {
       onCommitted: token => root.finishSwitch(token)
     }
 
-    SnapGroups {
-      id: groupStrip
-      parent: horizontalSwitch.contentLayer
-      x: heading.x
-      y: heading.y + 8
-      width: panel.width - 2 * heading.x
-      opacity: root.reveal
-      session: root.snapSession
-      groups: root.gridOpen && session ? session.groupsFor(root.windows, root.gridWorkspaceId) : []
-      onPressed: root.beginGridInput()
-      onChosen: group => root.selectGroup(group)
-    }
-
     // Grid mode (Super + Tab or three fingers up): every window on the same
     // background, like Mission Control on a Mac (lib/layout.mjs). Each window
     // is placed in its slot and slides to the new one when the grid changes:
@@ -1539,7 +1573,7 @@ Item {
       // Even a single window looks shrunk, like on a Mac.
       readonly property real maximumScale: 0.8
       readonly property real availableWidth: panel.width - 2 * heading.x
-      readonly property real gridTop: heading.y + 12 + groupStrip.height
+      readonly property real gridTop: heading.y + 12
       readonly property real availableHeight: panel.height - gridTop - heading.y
       // Windows outside the grid: the one dropped on another space (until
       // Hyprland moves it). The one being dragged keeps its place, as on the
@@ -1547,6 +1581,13 @@ Item {
       readonly property var excludedWindows: [root.droppedWindow].filter(window => !!window)
       readonly property var positions: root.gridOpen ? Layout.slotPositions(root.windows, excludedWindows) : []
       readonly property int placedCount: positions.filter(position => position >= 0).length
+      // Dar al grupo el aspecto del monitor y un tamaño comparable al de
+      // una ventana grande. El mismo algoritmo reparte todas las opciones.
+      readonly property real desktopScale: 0.78
+      readonly property var groupSizes: root.gridGroups.map(() => ({
+        x: screenWidth * (1 - desktopScale) / 2, y: screenHeight * (1 - desktopScale) / 2,
+        width: screenWidth * desktopScale, height: screenHeight * desktopScale
+      }))
       // Every window on the same background, like Mission Control on a Mac:
       // spread from where it is on screen, with one common scale that keeps
       // their relative sizes (lib/layout.mjs). One not reported yet counts as
@@ -1555,7 +1596,7 @@ Item {
         const area = root.geometryOf(window)
         return area ? { x: area.x, y: area.y, width: area.width, height: area.height }
           : { x: screenWidth / 4, y: screenHeight / 4, width: screenWidth / 2, height: screenHeight / 2 }
-      })
+      }).concat(groupSizes)
       // Hyprland reports each window's geometry one by one (lastIpcObject):
       // after a close, retiling the rest changed currentSizes once per window,
       // and each change recomputed both layouts (lib/layout.mjs), freezing the
@@ -1571,12 +1612,12 @@ Item {
       // window goes in a straight line from one to the other, in step with it
       // (slotAt), instead of chasing a layout recomputed every frame.
       function topFor(spacesReveal) {
-        return spacesBar.y + spacesBar.labelHeight + (spacesBar.thumbnailHeight + spacesBar.thumbnailGap) * spacesReveal + 20 + 12 + groupStrip.height
+        return spacesBar.y + spacesBar.labelHeight + (spacesBar.thumbnailHeight + spacesBar.thumbnailGap) * spacesReveal + 20 + 12
       }
       function spaceFor(spacesReveal) {
         const top = topFor(spacesReveal)
         // Same bottom margin as the top one, like the heading.
-        return { width: availableWidth, height: Math.max(1, panel.height - top - (top - groupStrip.height - 12)), gap, labelHeight, maximumScale }
+        return { width: availableWidth, height: Math.max(1, panel.height - top - (top - 12)), gap, labelHeight, maximumScale }
       }
       // With many windows each layout takes tens of milliseconds: once the
       // view is open they are computed in a worker (AsyncLayout.qml), so
@@ -1607,6 +1648,30 @@ Item {
           { x: enlarged.x, y: topFor(1) + enlarged.y, width: enlarged.width, height: enlarged.height },
           root.spacesReveal)
         return { x: heading.x + place.x, y: place.y, width: place.width, height: place.height }
+      }
+
+      Repeater {
+        id: groupCards
+        model: root.gridOpen ? root.gridGroups.length : 0
+        delegate: SnapGroupPreview {
+          required property int index
+          readonly property var slot: cardGrid.slotAt(cardGrid.placedCount + index)
+          group: root.gridGroups[index] ?? null
+          title: group ? (index < 9 ? String(index + 1) + "  ·  " : "") + strings.t("snap.group") + "  ·  "
+            + root.snapSession.title(group.layout) : ""
+          selected: root.selectedGroup === index
+          background: desktopBackground
+          labelHeight: cardGrid.labelHeight
+          duration: cardGrid.relayoutAnimated ? Commons.Style.duration(cardGrid.relayoutMs) : 0
+          x: slot.x
+          y: slot.y
+          width: slot.width
+          height: slot.height
+          opacity: root.reveal
+          scale: 0.92 + 0.08 * root.reveal
+          onPressed: root.beginGridInput()
+          onChosen: root.selectGroup(group)
+        }
       }
 
       Repeater {
@@ -1779,12 +1844,15 @@ Item {
             y: dragged ? root.dragPoint.y - root.dragGrab.y * dragHeight : startY + (targetY - startY) * root.reveal
             width: dragged ? dragWidth : startWidth + (windowFrame.width - startWidth) * root.reveal
             height: dragged ? dragHeight : startHeight + (windowFrame.height - startHeight) * root.reveal
-            // Stacked as on screen (the most recently focused on top), and the
-            // chosen one above while it returns to its place.
-            z: dragged ? 2000 : (card.selected && root.closing ? 1000 : 500 - (card.modelData.lastIpcObject?.focusHistoryID ?? 0))
+            // La marca de navegación no confirma nada. Esc, clic fuera y
+            // gesto de cierre mantienen el apilado que había al entrar.
+            readonly property string address: String(card.modelData.address).replace(/^0x/, "")
+            readonly property bool confirmed: root.closing && root.departingMembers.includes(address)
+            readonly property int position: root.stackingOrder[address] ?? -(card.modelData.lastIpcObject?.focusHistoryID ?? 0)
+            z: dragged ? 3000 : confirmed ? 2000 : (card.modelData.lastIpcObject?.floating ? 1000 : 0) + position
             // With no known place there is nowhere to come from: it appears with
             // the grid.
-            opacity: card.area ? 1 : root.reveal
+            opacity: !card.area || (root.closing && root.departingMembers.length > 1 && !confirmed) ? root.reveal : 1
             radius: 4 * root.reveal
             // With no capture yet, the real window underneath shows through.
             color: preview.hasContent ? "transparent" : Qt.rgba(0.149, 0.192, 0.243, root.reveal)

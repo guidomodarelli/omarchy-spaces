@@ -15,11 +15,13 @@ Item {
 
   SnapSession {
     id: snap
+    suspendDividers: overview.opened || slide.active
     onActiveChanged: if (active) {
       slide.interrupt()
       overview.interruptForSnap()
     }
     onFocusRequested: address => overview.focusSelection(address)
+    onGroupActivated: members => overview.finishGroup(members)
   }
 
   Overview {
