@@ -1,0 +1,83 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/snap-layouts",
+    "commit": "cc66941e27ca4268242cddbe6c7b883ff61c2ed2",
+    "fingerprint": "sha256:979649182d7b0e2b673564dfbeabcfb8d3cc5930b58cc5df96356491ac1a2a32",
+    "uncommittedFiles": [
+      "SnapButton.qml",
+      "SnapDiagram.qml",
+      "SnapEditor.qml",
+      "SnapLayouts.qml",
+      "SnapPicker.qml",
+      "i18n/en.json",
+      "i18n/es.json",
+      "lib/snap-layouts.mjs"
+    ],
+    "fileCount": 8,
+    "inputCount": 8
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T17:55:52.625Z",
+      "source": "attested",
+      "summary": "El editor conserva el borrador y la distribución anterior ante una escritura fallida. Admite el reintento sin modificar el diseño y protege archivos inválidos. La lista se actualiza al confirmar la escritura.",
+      "tool": "Hyprland y Quickshell"
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T17:55:52.690Z",
+      "source": "attested",
+      "summary": "Selector y editor en Omarchy con Nuevo diseño, guardado, reedición y Escape. Los atajos N y E y las acciones con ratón conservan la elección después de guardar.",
+      "tool": "Hyprland y Quickshell"
+    },
+    {
+      "command": "node --test tests/snap-layouts.test.mjs && bash tests/snap-storage.sh",
+      "durationMs": 515,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "517fc183130d974c2069dd80b9930cf9f9208b177662f222d668f0063bc73857",
+      "recordedAt": "2026-12-21T17:55:53.275Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-21T17:55:53.363Z",
+  "result": "verified",
+  "runId": "20261221T175552Z-d67664",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit spaces.layouts: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "3293ab8cea9b9bd3",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.0"
+  },
+  "summary": "El editor conserva el borrador y la distribución anterior ante una escritura fallida. Admite el reintento sin modificar el diseño y protege archivos inválidos. La lista se actualiza al confirmar la escritura.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-21T17:55:52.552Z",
+  "unitId": "spaces.layouts"
+}

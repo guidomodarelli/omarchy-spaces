@@ -19,7 +19,7 @@ ShellRoot {
   }
 
   function submit() {
-    snap.submit(snap.available[0], changes)
+    snap.submit(snap.available[0], changes, changes, false)
     expect(!!snap.pending, "Falta la solicitud de ubicación")
     return snap.pending.sequence
   }
@@ -71,7 +71,12 @@ ShellRoot {
       test.expect(overview.handlesSwitches && !snap.pending && focused.length === 1, "La grilla perdió el foco")
       overview.reveal = 1
       overview.dismiss()
+      const group = { layout: snap.available[0], members: test.changes.concat([{ address: "def", index: 1 }]) }
+      snap.restore(group, overview.targetScreen, 1)
+      test.expect(!!snap.pending, "No se envió la restauración del grupo")
+      const request = snap.pending.sequence
       overview.open(true)
+      snap.confirmed(request, true)
       afterReopen.start()
     }
   }

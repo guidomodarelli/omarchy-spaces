@@ -1,0 +1,86 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/snap-layouts",
+    "commit": "cc66941e27ca4268242cddbe6c7b883ff61c2ed2",
+    "fingerprint": "sha256:75edeed20ab1c510c448e29debe5703e0e69379bbe60f418fa813c51f8c20a5e",
+    "uncommittedFiles": [
+      "Overview.qml",
+      "SnapAssist.qml",
+      "SnapButton.qml",
+      "SnapDiagram.qml",
+      "SnapGroups.qml",
+      "SnapInput.qml",
+      "SnapOverlay.qml",
+      "SnapPicker.qml",
+      "SnapSession.qml",
+      "Spaces.qml",
+      "extras/snap/drag.cpp",
+      "hypr/compiled-library.lua",
+      "hypr/snap-session.lua",
+      "hypr/spaces.lua",
+      "hypr/window-geometry.lua",
+      "hypr/window-snap.lua",
+      "i18n/en.json",
+      "i18n/es.json",
+      "lib/snap-groups.mjs",
+      "lib/snap-layouts.mjs"
+    ],
+    "fileCount": 20,
+    "inputCount": 20
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T17:55:58.061Z",
+      "source": "attested",
+      "summary": "Cada suelta y elección del selector se confirma en Hyprland antes de sugerir una ventana o agruparla. Un clic exterior, Escape o una acción posterior descartan las respuestas pendientes. La suelta entre monitores se aplicó en el destino de la vista previa.",
+      "tool": "Hyprland y Quickshell"
+    },
+    {
+      "command": "node --test tests/snap*.test.mjs && bash tests/snap-session.sh",
+      "durationMs": 3170,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "e4f58f5365c558add615143173907be8594eb3d4b43f73ec609b76662b7bfe02",
+      "recordedAt": "2026-12-21T17:56:01.300Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-21T17:56:01.383Z",
+  "result": "verified",
+  "runId": "20261221T175557Z-b8c04c",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit spaces.snap: inventory every read, mutation and long-running operation, classify each mutation (optimistic, pending-first or server-confirmed) and review its transitions, concurrency, rollback and reconciliation"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "summary": "Cada suelta y elección del selector se confirma en Hyprland antes de sugerir una ventana o agruparla. Un clic exterior, Escape o una acción posterior descartan las respuestas pendientes. La suelta entre monitores se aplicó en el destino de la vista previa.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-21T17:55:57.992Z",
+  "unitId": "spaces.snap"
+}

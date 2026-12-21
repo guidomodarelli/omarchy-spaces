@@ -36,6 +36,7 @@ PanelWindow {
     onDismissed: panel.session.cancel()
     onNavigate: event => {
       if (panel.session.mode === "picker") event.accepted = selector.navigate(event.key)
+      else if (panel.session.mode === "assist" && assist.item) event.accepted = assist.item.navigate(event.key)
     }
     Rectangle {
       anchors.fill: parent
@@ -56,6 +57,12 @@ PanelWindow {
       color: Qt.alpha(Commons.Color.accent, 0.22)
     }
 
+    Loader {
+      id: assist
+      active: panel.session.mode === "assist"
+      anchors.fill: preview
+      sourceComponent: SnapAssist { session: panel.session }
+    }
     SnapPicker {
       id: selector
       session: panel.session

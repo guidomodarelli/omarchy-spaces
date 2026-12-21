@@ -1,0 +1,151 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "optimistic-action-mutations",
+  "unitId": "spaces.snap",
+  "verified": {
+    "baseline": {
+      "analyzer": "file-level/1",
+      "branch": "feature/snap-layouts",
+      "commit": "cc66941e27ca4268242cddbe6c7b883ff61c2ed2",
+      "files": {
+        "SnapSession.qml": "a5583c6ee958b337",
+        "SnapOverlay.qml": "108091da413eb266",
+        "SnapPicker.qml": "f86ec802f85febea",
+        "SnapAssist.qml": "85c71f075941968f",
+        "SnapGroups.qml": "954f8cf93d15fbe7",
+        "SnapDiagram.qml": "46feca4e5dbc1a11",
+        "Spaces.qml": "b98c40792479d0e7",
+        "Overview.qml": "6ad8d0687eda9b50",
+        "lib/snap-layouts.mjs": "5148a5d5ac64abae",
+        "lib/snap-groups.mjs": "3291905d9a084e7d",
+        "hypr/snap-session.lua": "95218101376e0875",
+        "hypr/window-snap.lua": "69fb468aef20ca00",
+        "extras/snap/drag.cpp": "3de0e9ce80746129",
+        "SnapButton.qml": "74b46a667ed375ae",
+        "i18n/es.json": "d9239f1a18a2a221",
+        "i18n/en.json": "745747433a87f5dd",
+        "SnapInput.qml": "0f7aac13ee4ea58b",
+        "hypr/spaces.lua": "e776ac5bc38b1b75",
+        "hypr/window-geometry.lua": "6649ba442bccb36c",
+        "hypr/compiled-library.lua": "3c1ab2eec41562a1"
+      },
+      "fingerprint": "sha256:0a27d44b21b6e401ea8ffb0f55bf96a5b9bd15c5845af3397f35f32b3a17feaa",
+      "inputs": {
+        "SnapSession.qml#*": "a5583c6ee958b337",
+        "SnapOverlay.qml#*": "108091da413eb266",
+        "SnapPicker.qml#*": "f86ec802f85febea",
+        "SnapAssist.qml#*": "85c71f075941968f",
+        "SnapGroups.qml#*": "954f8cf93d15fbe7",
+        "SnapDiagram.qml#*": "46feca4e5dbc1a11",
+        "Spaces.qml#*": "b98c40792479d0e7",
+        "Overview.qml#*": "6ad8d0687eda9b50",
+        "lib/snap-layouts.mjs#*": "5148a5d5ac64abae",
+        "lib/snap-groups.mjs#*": "3291905d9a084e7d",
+        "hypr/snap-session.lua#*": "95218101376e0875",
+        "hypr/window-snap.lua#*": "69fb468aef20ca00",
+        "extras/snap/drag.cpp#*": "3de0e9ce80746129",
+        "SnapButton.qml#*": "74b46a667ed375ae",
+        "i18n/es.json#*": "d9239f1a18a2a221",
+        "i18n/en.json#*": "745747433a87f5dd",
+        "SnapInput.qml#*": "0f7aac13ee4ea58b",
+        "hypr/spaces.lua#*": "e776ac5bc38b1b75",
+        "hypr/window-geometry.lua#*": "6649ba442bccb36c",
+        "hypr/compiled-library.lua#*": "3c1ab2eec41562a1"
+      },
+      "signals": {},
+      "uncommittedFiles": [
+        "Overview.qml",
+        "SnapAssist.qml",
+        "SnapButton.qml",
+        "SnapDiagram.qml",
+        "SnapGroups.qml",
+        "SnapInput.qml",
+        "SnapOverlay.qml",
+        "SnapPicker.qml",
+        "SnapSession.qml",
+        "Spaces.qml",
+        "extras/snap/drag.cpp",
+        "hypr/compiled-library.lua",
+        "hypr/snap-session.lua",
+        "hypr/spaces.lua",
+        "hypr/window-geometry.lua",
+        "hypr/window-snap.lua",
+        "i18n/en.json",
+        "i18n/es.json",
+        "lib/snap-groups.mjs",
+        "lib/snap-layouts.mjs"
+      ]
+    },
+    "evidence": [
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-21T18:03:40.485Z",
+        "source": "attested",
+        "summary": "Cada suelta y elección del selector se confirma en Hyprland antes de sugerir una ventana o agruparla. Un clic exterior, Escape o una acción posterior descartan las respuestas pendientes. La suelta entre monitores se aplicó en el destino de la vista previa.",
+        "tool": "Hyprland y Quickshell"
+      },
+      {
+        "command": "node --test tests/snap*.test.mjs && bash tests/snap-session.sh",
+        "durationMs": 3179,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "ad165e8076c7139f637920c2aeb78795fed525e0ea95c6131597c3835c29b105",
+        "recordedAt": "2026-12-21T18:03:43.736Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      }
+    ],
+    "limitations": [],
+    "mode": "incremental",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-21T18:03:43.830Z",
+    "result": "verified",
+    "runId": "20261221T180340Z-8fb70c",
+    "scope": {
+      "decision": "incremental",
+      "reasons": [
+        "3 relevant change(s) since the verified run"
+      ],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "extras/snap/drag.cpp#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "lib/snap-groups.mjs#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "SnapSession.qml#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        }
+      ],
+      "suggestedScope": [
+        "extras/snap/drag.cpp (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "lib/snap-groups.mjs (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "SnapSession.qml (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "b27c2a155455a418",
+        "references/action-catalog.md": "559f6001b563cbca",
+        "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+        "references/framework-primitives.md": "16fc928cc9cc1f3c",
+        "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+        "references/optimistic-decision.md": "62c41b62a67ed97a"
+      },
+      "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+      "name": "optimistic-action-mutations",
+      "version": "1.3.0"
+    },
+    "summary": "Cada suelta y elección del selector se confirma en Hyprland antes de sugerir una ventana o agruparla. Un clic exterior, Escape o una acción posterior descartan las respuestas pendientes. La suelta entre monitores se aplicó en el destino de la vista previa.",
+    "report": "runs/20261221T180340Z-8fb70c.json"
+  }
+}

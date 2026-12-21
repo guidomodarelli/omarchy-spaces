@@ -67,10 +67,12 @@ local function snap(direction)
   if restore then
     placements[window.address] = nil
     geometry.restore(window, original)
+    if placement.changed then placement.changed(window) end
     return
   end
 
   fit(window, geometry.tiled_box(area, horizontal, vertical, gaps), titlebar, original)
+  if placement.changed then placement.changed(window, horizontal, vertical) end
 end
 
 -- Un ajuste desde el selector tiene la misma memoria de restauración que

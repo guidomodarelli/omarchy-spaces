@@ -24,6 +24,7 @@ Item {
 
   Overview {
     id: overview
+    snapSession: snap
     onHandlesSwitchesChanged: if (handlesSwitches) {
       snap.cancel()
       slide.interrupt()

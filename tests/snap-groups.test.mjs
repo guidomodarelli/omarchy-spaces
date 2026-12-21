@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { execFileSync } from "node:child_process"
-import { inRegularWorkspace, placementCommand } from "../lib/snap-groups.mjs"
+import { candidates, inRegularWorkspace, placementCommand, remember, visibleGroups, withoutWindows } from "../lib/snap-groups.mjs"
 
 const item = { address: "5627fea21cc0", stable: "1800000b", x: 807, y: 12, width: 781, height: 936 }
 
@@ -41,6 +41,50 @@ test("solo una suelta individual permite cruzar al escritorio visible de otro mo
     assert.deepEqual(result.trim().split("\t"), ["11", "1", String(dropped)])
   }
   assert.equal(placementCommand(26, 11, [item, { ...item, address: "23" }], true), "")
+})
+
+function windowFor(address, focusHistoryID, metadata = {}, workspace = 1) {
+  return { address: "0x" + address, workspace: { id: workspace },
+    lastIpcObject: { focusHistoryID, stableId: "1800000" + address, ...metadata } }
+}
+
+const members = ["a", "b", "c", "d"].map((address, index) => ({ address, index, stable: "1800000" + address }))
+
+test("las sugerencias siguen el orden de uso sin repetir ni incluir escritorios ajenos", () => {
+  const windows = [windowFor("a", 0), windowFor("b", 3), windowFor("c", 2), windowFor("d", 1, {}, 2),
+    windowFor("e", 5, { pinned: true }), windowFor("f", 4, { hidden: true }), windowFor("22", 6, { mapped: false })]
+  assert.deepEqual(candidates(windows, 1, [members[0]]), [windows[2], windows[1]])
+  assert.deepEqual(candidates(windows, 1, members), [])
+})
+
+test("el grupo se publica al confirmar la segunda ventana y se conserva al cerrar una de tres", () => {
+  const first = { members: members.slice(0, 1) }
+  const pair = { members: members.slice(0, 2) }
+  const triple = { members: members.slice(0, 3) }
+  assert.deepEqual(remember([], first), [])
+  const initial = remember([], pair)
+  assert.deepEqual(initial, [pair])
+  const extended = remember(initial, triple)
+  assert.deepEqual(extended, [triple])
+  assert.deepEqual(withoutWindows(extended, ["c"]), [pair])
+  assert.deepEqual(withoutWindows(initial, ["b"]), [])
+  assert.deepEqual(remember(extended, { members: members.slice(2) }), [{ members: members.slice(2) }, pair])
+  assert.equal(extended[0].members.length, 3)
+})
+
+test("Super + Tab excluye de un grupo las ventanas cerradas, ocultas, desplazadas o recicladas", () => {
+  const groups = [{ members: members.slice(0, 3) }]
+  const active = [windowFor("a", 1), windowFor("c", 0)]
+  for (const removed of [[], [windowFor("b", 2, {}, 2)], [windowFor("b", 2, { hidden: true })],
+    [windowFor("b", 2, { pinned: true })], [windowFor("b", 2, { mapped: false })],
+    [windowFor("b", 2, { stableId: "1800001b" })]]) {
+    const windows = active.concat(removed)
+    const shown = visibleGroups(groups, windows, 1)
+    assert.equal(shown.length, 1)
+    assert.deepEqual(shown[0].members.map(member => member.window), active)
+    assert.deepEqual(visibleGroups(groups, windows, 2), [])
+    assert.deepEqual(visibleGroups(groups, windows.slice(1), 1), [])
+  }
 })
 
 test("Una identidad inválida impide enviar el lote completo al compositor", () => {

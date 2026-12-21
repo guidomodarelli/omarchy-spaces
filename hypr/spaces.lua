@@ -19,6 +19,6 @@ dofile(directory .. "/titlebars.lua")
 dofile(directory .. "/focus-highlight.lua")
 -- Geometría de ventanas flotantes y traslado a escritorios en mosaico.
 dofile(directory .. "/floating-full-width.lua")
-dofile(directory .. "/snap-session.lua")
+loadfile(directory .. "/snap-session.lua")(modifier_release)
 dofile(directory .. "/window-center.lua")
 dofile(directory .. "/floating-workspace-move.lua")

@@ -28,6 +28,7 @@ Item {
   property string omarchyPath: ""
   property var shell: null
   property var manifest: null
+  property var snapSession: null
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -347,6 +348,12 @@ Item {
 
   function focusSelection(address) {
     if (!opened || closing) pendingFocus.start(address)
+  }
+
+  function selectGroup(group) {
+    if (!group || !gridOpen || closing) return
+    dismiss()
+    snapSession.restore(group, targetScreen, currentWorkspaceId)
   }
 
   function select(window) {
@@ -1053,7 +1060,9 @@ Item {
       focus: root.renamingSpaceId === 0
       Keys.onPressed: event => {
         if (!root.ownsKeyboard) return
-        if (event.key === Qt.Key_Escape) {
+        if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && groupStrip.groups[event.key - Qt.Key_1]) {
+          root.selectGroup(groupStrip.groups[event.key - Qt.Key_1])
+        } else if (event.key === Qt.Key_Escape) {
           // Evitar recrear un escritorio eliminado durante la navegación.
           const origin = root.originWorkspaceId
           if (origin === root.currentWorkspaceId) root.dismiss()
@@ -1499,6 +1508,18 @@ Item {
       onCommitted: token => root.finishSwitch(token)
     }
 
+    SnapGroups {
+      id: groupStrip
+      parent: horizontalSwitch.contentLayer
+      x: heading.x
+      y: heading.y + 8
+      width: panel.width - 2 * heading.x
+      opacity: root.reveal
+      session: root.snapSession
+      groups: root.gridOpen && session ? session.groupsFor(root.windows, root.gridWorkspaceId) : []
+      onChosen: group => root.selectGroup(group)
+    }
+
     // Grid mode (Super + Tab or three fingers up): every window on the same
     // background, like Mission Control on a Mac (lib/layout.mjs). Each window
     // is placed in its slot and slides to the new one when the grid changes:
@@ -1516,7 +1537,7 @@ Item {
       // Even a single window looks shrunk, like on a Mac.
       readonly property real maximumScale: 0.8
       readonly property real availableWidth: panel.width - 2 * heading.x
-      readonly property real gridTop: heading.y + 12
+      readonly property real gridTop: heading.y + 12 + groupStrip.height
       readonly property real availableHeight: panel.height - gridTop - heading.y
       // Windows outside the grid: the one dropped on another space (until
       // Hyprland moves it). The one being dragged keeps its place, as on the
@@ -1548,12 +1569,12 @@ Item {
       // window goes in a straight line from one to the other, in step with it
       // (slotAt), instead of chasing a layout recomputed every frame.
       function topFor(spacesReveal) {
-        return spacesBar.y + spacesBar.labelHeight + (spacesBar.thumbnailHeight + spacesBar.thumbnailGap) * spacesReveal + 20 + 12
+        return spacesBar.y + spacesBar.labelHeight + (spacesBar.thumbnailHeight + spacesBar.thumbnailGap) * spacesReveal + 20 + 12 + groupStrip.height
       }
       function spaceFor(spacesReveal) {
         const top = topFor(spacesReveal)
         // Same bottom margin as the top one, like the heading.
-        return { width: availableWidth, height: panel.height - top - (top - 12), gap, labelHeight, maximumScale }
+        return { width: availableWidth, height: Math.max(1, panel.height - top - (top - groupStrip.height - 12)), gap, labelHeight, maximumScale }
       }
       // With many windows each layout takes tens of milliseconds: once the
       // view is open they are computed in a worker (AsyncLayout.qml), so

@@ -18,12 +18,17 @@ Item {
   property bool draggingPicker: false
   property bool fromPicker: false
   property bool dropped: false
+  property var layout: null
+  property int zoneIndex: -1
+  property var occupied: []
+  property var groups: []
   property var pending: null
   property double sequence: 0
   property int editing: -1
   property bool observingClicks: false
   readonly property var windows: Hyprland.toplevels.values
-  readonly property bool interactive: mode === "picker" || mode === "edit"
+  readonly property var candidates: mode === "assist" ? Groups.candidates(windows, workspaceId, occupied) : []
+  readonly property bool interactive: mode === "picker" || mode === "assist" || mode === "edit"
   readonly property bool showingPicker: mode === "picker" || (mode === "drag" && draggingPicker)
   readonly property bool active: interactive || (mode === "drag" && (draggingPicker || !!choice))
   readonly property var preview: choice && area ? Layouts.boxFor(area, choice.layout.zones[choice.index]) : null
@@ -59,7 +64,9 @@ Item {
     draggingPicker = false
     fromPicker = false
     dropped = false
+    occupied = []
     address = ""
+    layout = null
   }
 
   function findWindow(id) {
@@ -133,9 +140,14 @@ Item {
     else cancel()
   }
 
-  function keyboard(id, monitor) {
+  function keyboard(action, id, monitor, horizontal, vertical) {
     cancel()
-    if (start(id, Quickshell.screens.find(screen => screen.name === monitor))) openPicker()
+    if (!start(id, Quickshell.screens.find(screen => screen.name === monitor))) return
+    if (action === "open") openPicker()
+    else {
+      const selected = Layouts.fromSides(horizontal, vertical)
+      if (selected) complete(selected.layout, [member(id, selected.index)])
+    }
   }
 
   function member(id, index) {
@@ -145,10 +157,18 @@ Item {
   function place(design, index, id) {
     if (pending || !design?.zones[index] || !findWindow(id)) return
     const next = member(id, index)
-    submit(design, [next])
+    const members = mode === "assist" ? occupied.concat([next]) : [next]
+    submit(design, members, [next], false)
   }
 
-  function submit(design, changes) {
+  function restore(group, screen, workspace) {
+    cancel()
+    targetScreen = screen
+    workspaceId = workspace
+    submit(group.layout, group.members, group.members, true)
+  }
+
+  function submit(design, members, changes, restoring) {
     if (!area || !targetScreen) return
     const items = changes.map(change => {
       const box = Layouts.boxFor(area, design.zones[change.index])
@@ -162,7 +182,7 @@ Item {
       cancel()
       return
     }
-    pending = { sequence, address: changes[0].address }
+    pending = { sequence, design, members, restoring }
     mode = "idle"
     choice = null
     draggingPicker = false
@@ -170,11 +190,42 @@ Item {
     Hyprland.dispatch(command)
   }
 
+  // Solo una confirmación del compositor incorpora ventanas a un grupo.
   function confirmed(request, accepted) {
     if (!pending || request !== pending.sequence) return
-    const target = pending.address
-    cancel()
-    if (accepted) focusRequested(target)
+    const operation = pending
+    pending = null
+    confirmation.stop()
+    if (!accepted) {
+      cancel()
+      return
+    }
+    const last = operation.members[operation.members.length - 1]
+    if (operation.restoring) {
+      cancel()
+      focusRequested(last.address)
+    } else {
+      complete(operation.design, operation.members)
+      if (mode === "idle") focusRequested(last.address)
+    }
+  }
+
+  function complete(design, members) {
+    groups = Groups.remember(groups, { layout: design, members })
+    const next = design.zones.findIndex((tile, index) => !members.some(item => item.index === index))
+    if (next < 0 || !Groups.candidates(windows, workspaceId, members).length) {
+      cancel()
+      return
+    }
+    occupied = members
+    layout = design
+    zoneIndex = next
+    choice = { layout: design, index: next }
+    mode = "assist"
+  }
+
+  function groupsFor(windows, workspace) {
+    return Groups.visibleGroups(groups, windows, workspace)
   }
 
   Timer {
@@ -202,13 +253,17 @@ Item {
       areas = Object.assign({}, areas, { [parts[2]]: { x: values[0], y: values[1], width: values[2], height: values[3],
         outer: sides(4), inner: sides(8), border: values[12] } })
     } else if (action === "applied" || action === "rejected") confirmed(Number(parts[2]), action === "applied")
-    else if (action === "open") {
-      observingClicks = false
-      keyboard(parts[2].replace(/^0x/, ""), parts[3])
+    else if (action === "reset") {
+      cancel()
+      groups = Groups.withoutWindows(groups, [parts[2].replace(/^0x/, "")])
+    } else if (action === "open" || action === "key") {
+      if (action === "open") observingClicks = false
+      keyboard(action, parts[2].replace(/^0x/, ""), parts[3], parts[4], parts[5])
     }
   }
 
   onActiveWorkspaceChanged: if (mode !== "drag" && workspaceId !== activeWorkspace) cancel()
+  onCandidatesChanged: if (mode === "assist" && !candidates.length) cancel()
 
   Connections {
     target: Hyprland
@@ -227,7 +282,8 @@ Item {
         Hyprland.refreshToplevels()
       } else if (event.name === "closewindow") {
         const id = String(event.data).replace(/^0x/, "")
-        if (root.address === id) root.cancel()
+        root.groups = Groups.withoutWindows(root.groups, [id])
+        if (root.address === id || root.occupied.some(member => member.address === id)) root.cancel()
       } else if (event.name === "configreloaded" || event.name === "monitoradded" || event.name === "monitorremoved") {
         root.cancel()
         root.refreshAreas()
