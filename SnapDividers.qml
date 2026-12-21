@@ -6,6 +6,7 @@ import qs.Commons as Commons
 import "lib/snap-groups.mjs" as Groups
 import "lib/snap-layouts.mjs" as Layouts
 import "lib/snap-dividers.mjs" as Dividers
+import "lib/snap-adjust.mjs" as Adjust
 
 // El separador solo recibe eventos en la franja del tirador. La superficie
 // permanece fija en el eje del movimiento para medir el recorrido incluso
@@ -39,6 +40,13 @@ Item {
     if (!gesture) return
     const panes = Dividers.resizedPanes(gesture.group, gesture.handle, position - gesture.position)
     request(panes)
+  }
+
+  // El doble clic deja el borde donde lo ubica el diseño. Anular el gesto
+  // evita que la liberación del segundo clic vuelva al punto de partida.
+  function restore(handle) {
+    gesture = null
+    if (group && handle) request(Adjust.restoredPanes(group, handle))
   }
 
   // Un lote en vuelo y solo el destino más reciente. Un giro del ratón no
@@ -132,6 +140,7 @@ Item {
             root.gesture = null
           }
           onCanceled: root.gesture = null
+          onDoubleClicked: root.restore(panel.handle)
 
           Rectangle {
             anchors.centerIn: parent

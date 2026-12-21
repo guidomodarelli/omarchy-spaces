@@ -201,7 +201,9 @@ Para abrir el selector directamente al mover la ventana, acercá el puntero al c
 
 Cuando quede una zona libre, elegí la siguiente ventana entre las del mismo escritorio o pulsá **Esc** para terminar. También funciona con **Super + flechas**. Para un cuadrante mantené **Super** mientras combinás dos flechas y soltalo al terminar. Al ubicar dos o más ventanas, **Super + Tab** muestra el grupo como un escritorio en miniatura entre las demás ventanas. Al elegirlo, todas sus ventanas vuelven al frente juntas. Las ventanas también se pueden seleccionar por separado.
 
-Para cambiar las proporciones del grupo, arrastrá el separador que comparten dos ventanas vecinas: se ajustan juntas y el grupo se conserva, sin modificar el diseño guardado. Si movés o redimensionás una ventana del grupo por su cuenta, el grupo se disuelve y deja de aparecer en **Super + Tab**.
+Para cambiar las proporciones del grupo, arrastrá el separador que comparten dos ventanas vecinas: se ajustan juntas y el grupo se conserva, sin modificar el diseño guardado. Con doble clic sobre el separador, vuelve a la proporción del diseño, por ejemplo al centro en las mitades o a dos tercios en **Dos tercios**.
+
+Si estirás, encogés o movés una ventana del grupo hasta que sus bordes queden cerca de otras zonas, el grupo adopta ese diseño nuevo y encaja la ventana en su lugar. Por ejemplo, con tres cuadrantes ocupados, estirá uno sobre el cuadrante libre para convertirlo en una mitad. Si la ventana tapa otra del grupo, deja una zona que no es un rectángulo o vuelve a su misma zona, el grupo se disuelve y deja de aparecer en **Super + Tab**. Con el observador de arrastres, el grupo decide recién al soltar el botón aunque hagas una pausa a mitad del gesto. Sin él, la forma se evalúa cuando la ventana queda quieta medio segundo.
 
 **Nuevo diseño** (**N**) abre el editor. Dividí las zonas en filas o columnas, arrastrá los separadores y guardá el resultado. Para modificar o eliminar un diseño guardado hacé clic en su nombre o seleccionalo y pulsá **E**. Se admiten seis diseños propios de hasta ocho zonas. Sus nombres y proporciones se guardan en `${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-spaces/snap-layouts.json`. Los grupos duran hasta que se cierren sus ventanas o se reinicie el shell.
 
@@ -214,7 +216,7 @@ bash extras/snap/build.sh
 hyprctl reload
 ```
 
-El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic, el editor, las sugerencias y los atajos. El observador solo envía el movimiento de ventanas al shell y detecta clics para cerrar el selector mientras la capa está abierta.
+El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic, el editor, las sugerencias y los atajos. El observador solo envía el movimiento de ventanas y el inicio y el fin de un redimensionado con el ratón al shell, y detecta clics para cerrar el selector mientras la capa está abierta. Al actualizar Spaces, volvé a compilarlo para incorporar los avisos nuevos.
 
 `bash tests/run.sh` compara la geometría de Lua y la vista previa en 1.600 posiciones. También verifica el cierre del selector y, con Quickshell y jq instalados, la recuperación de los diseños después de errores de lectura o escritura.
 

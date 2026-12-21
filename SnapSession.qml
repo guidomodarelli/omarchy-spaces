@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import qs.Commons as Commons
 import "lib/snap-layouts.mjs" as Layouts
 import "lib/snap-groups.mjs" as Groups
+import "lib/snap-adjust.mjs" as Adjust
 
 Item {
   id: root
@@ -25,6 +26,12 @@ Item {
   readonly property string watched: Groups.watchCommand(groups)
   onWatchedChanged: if (watched) Hyprland.dispatch(watched)
   property var pending: null
+  // Adopciones enviadas y todavía sin confirmar, una por pedido. Dos grupos
+  // pueden asentarse en el mismo cuadro y confirmarse en cualquier orden.
+  property var adjustments: []
+  // Ventana que el usuario está redimensionando con el ratón. Su forma
+  // intermedia no cuenta: el grupo decide recién al soltar.
+  property string resizing: ""
   property string pendingShortcutAddress: ""
   property double sequence: 0
   property int editing: -1
@@ -115,6 +122,16 @@ Item {
   // El observador ya verificó que es un traslado real, no una selección de
   // texto, un cambio de tamaño o el arrastre de un archivo.
   function drag(action, id, x, y) {
+    if (action === "resize") {
+      resizing = id
+      return
+    }
+    if (action === "resized") {
+      if (resizing === id) resizing = ""
+      if (/^[0-9a-f]+$/i.test(id))
+        Hyprland.dispatch("function() if omarchy_spaces_snap_recheck then omarchy_spaces_snap_recheck(\"0x" + id + "\") end end")
+      return
+    }
     if (action === "watch") {
       if (mode === "picker") observingClicks = true
       return
@@ -213,9 +230,64 @@ Item {
     Hyprland.dispatch(command)
   }
 
+  // Una ventana del grupo cambió de forma a mano. Si sus bordes encajan en
+  // zonas, todo el grupo adopta ese diseño; si no, la ventana sale del grupo.
+  function adjusted(id, x, y, width, height) {
+    if (id === resizing) return
+    const group = groups.find(candidate => candidate.members.some(member => member.address === id))
+    const screen = group ? Quickshell.screens.find(monitor => monitor.name === group.screen) : null
+    if (!group || !screen) return
+    // Si el grupo ya tiene una adopción en vuelo, partir del diseño que pidió.
+    const previous = adjustments.filter(operation => operation.root === group).pop()
+    const base = previous ? previous.to : group
+    const adopted = Adjust.adoptedGroup(base, id, { x: x - screen.x, y: y - screen.y, width, height })
+    const boxes = adopted?.panes.map(pane => Layouts.insetBox(adopted.area, pane))
+    const command = adopted ? placement(adopted.members, boxes, screen, group.workspaceId, "adopt", false) : ""
+    if (!command) {
+      adjustments = adjustments.filter(operation => operation.root !== group)
+      groups = Groups.detach(groups, id)
+      return
+    }
+    adjustments = adjustments.concat([{ sequence, address: id, root: group, from: base, to: adopted, sent: Date.now() }])
+    adjustmentTimeout.start()
+    Hyprland.dispatch(command)
+  }
+
+  function adjustmentConfirmed(request, accepted) {
+    const operation = adjustments.find(candidate => candidate.sequence === request)
+    if (!operation) return false
+    adjustments = adjustments.filter(candidate => candidate !== operation)
+    const current = groups.find(candidate => candidate === operation.from || candidate === operation.root)
+    if (!accepted) {
+      adjustments = adjustments.filter(candidate => candidate.root !== operation.root)
+      groups = Groups.detach(groups, operation.address)
+    } else if (current) {
+      // Las adopciones siguientes del mismo grupo apuntan al grupo publicado.
+      adjustments = adjustments.map(candidate => candidate.root === operation.root
+        ? Object.assign({}, candidate, { root: operation.to }) : candidate)
+      groups = groups.map(candidate => candidate === current ? operation.to : candidate)
+    }
+    return true
+  }
+
+  Timer {
+    id: adjustmentTimeout
+    interval: 300
+    repeat: true
+    onTriggered: {
+      const now = Date.now()
+      for (const operation of root.adjustments.filter(candidate => now - candidate.sent > 1200)) {
+        console.warn("Spaces.snap operación=adoptar dependencia=Hyprland motivo=sin_confirmación solicitud=" + operation.sequence)
+        root.adjustments = root.adjustments.filter(candidate => candidate.root !== operation.root)
+        root.groups = Groups.detach(root.groups, operation.address)
+      }
+      if (!root.adjustments.length) stop()
+    }
+  }
+
   // Solo una confirmación del compositor incorpora ventanas a un grupo.
   function confirmed(request, accepted) {
-    if (dividers.confirmed(request, accepted)) return
+    if (dividers.confirmed(request, accepted) || adjustmentConfirmed(request, accepted)) return
     if (!pending || request !== pending.sequence) return
     const operation = pending
     pending = null
@@ -286,6 +358,11 @@ Item {
       areas = Object.assign({}, areas, { [parts[2]]: { x: values[0], y: values[1], width: values[2], height: values[3],
         outer: sides(4), inner: sides(8), border: values[12] } })
     } else if (action === "detached") groups = Groups.detach(groups, parts[2].replace(/^0x/, ""))
+    else if (action === "adjusted") {
+      const values = parts.slice(3).map(Number)
+      if (values.length === 4 && values.every(Number.isSafeInteger)) adjusted(parts[2].replace(/^0x/, ""), ...values)
+      else groups = Groups.detach(groups, parts[2].replace(/^0x/, ""))
+    }
     else if (action === "waiting") {
       if (pending?.restoring && pending.sequence === Number(parts[2])) retryActivation.restart()
     } else if (action === "applied" || action === "rejected") confirmed(Number(parts[2]), action === "applied")

@@ -21,6 +21,9 @@ struct DragObserver {
     CHyprSignalListener motion, frame, ended, keyboard, opened, closed, click;
     bool pressed = false;
     uintptr_t address = 0;
+    // Un redimensionado con el ratón solo se anuncia al empezar y al soltar:
+    // Spaces espera a la forma final antes de decidir si el grupo la adopta.
+    uintptr_t resizing = 0;
     bool pending = false;
     bool cancelled = false;
 
@@ -58,9 +61,13 @@ struct DragObserver {
         const auto& drag = g_layoutManager->dragController();
         motion = drag->m_events.motion.listen([this] {
             const auto& controller = g_layoutManager->dragController();
-            if (controller->mode() != MBIND_MOVE) return;
             const auto target = controller->target();
             const auto window = target ? target->window() : nullptr;
+            if (controller->mode() == MBIND_RESIZE && window && !resizing) {
+                resizing = reinterpret_cast<uintptr_t>(window.get());
+                IPC::Socket2::sock()->postEvent({"omarchy-spaces-drag", std::format("resize {:x} 0 0", resizing)});
+            }
+            if (controller->mode() != MBIND_MOVE) return;
             if (!window || !window->mapped() || window->isHidden() || (window->m_state & Desktop::View::WINDOW_STATE_PINNED)) return;
             pressed = false;
             address = reinterpret_cast<uintptr_t>(window.get());
@@ -78,6 +85,8 @@ struct DragObserver {
             }
         });
         ended = drag->m_events.ended.listen([this] {
+            if (resizing) IPC::Socket2::sock()->postEvent({"omarchy-spaces-drag", std::format("resized {:x} 0 0", resizing)});
+            resizing = 0;
             if (address && !cancelled) send("drop");
             address = 0;
             pending = cancelled = false;
