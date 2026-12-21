@@ -21,16 +21,29 @@ local function fit(window, box, titlebar, original)
     workspace = window.workspace and window.workspace.id, stable = window.stable_id }
 end
 
--- Un ajuste independiente, incluso muy pequeño, invalida el grupo. La
+-- La misma ventana, todavía flotante y visible en el escritorio donde se
+-- ubicó. Puede haber cambiado de tamaño o de lugar dentro de él.
+function placement.owned(window)
+  local saved = window and placements[window.address]
+  return saved ~= nil and window.mapped and not window.hidden and not window.pinned and window.floating
+    and (window.fullscreen or 0) == 0 and saved.stable == window.stable_id
+    and window.workspace ~= nil and window.workspace.id == saved.workspace
+end
+
+-- Cualquier ajuste independiente, incluso muy pequeño, cambia el grupo. La
 -- tolerancia de restauración de Super + flechas no se aplica a esta decisión.
 function placement.current(window)
-  local saved = window and placements[window.address]
-  if not saved or not window.mapped or window.hidden or window.pinned or not window.floating
-      or (window.fullscreen or 0) ~= 0 or saved.stable ~= window.stable_id
-      or not window.workspace or window.workspace.id ~= saved.workspace then return false end
+  if not placement.owned(window) then return false end
+  local saved = placements[window.address]
   local at, size = window.at, window.size
   return at.x == saved.actual.x and at.y == saved.actual.y
     and size.x == saved.actual.width and size.y == saved.actual.height
+end
+
+-- El marco que se le pidió a geometry.fit, reconstruido desde la ventana.
+function placement.frame(window)
+  local titlebar = geometry.titlebar(window)
+  return { x = window.at.x, y = window.at.y - titlebar, width = window.size.x, height = window.size.y + titlebar }
 end
 
 function placement.needs_resize(window, next_box)

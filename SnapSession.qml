@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import qs.Commons as Commons
 import "lib/snap-layouts.mjs" as Layouts
 import "lib/snap-groups.mjs" as Groups
+import "lib/snap-adjust.mjs" as Adjust
 
 Item {
   id: root
@@ -25,6 +26,10 @@ Item {
   readonly property string watched: Groups.watchCommand(groups)
   onWatchedChanged: if (watched) Hyprland.dispatch(watched)
   property var pending: null
+  property var adjustment: null
+  // Ventana que el usuario está redimensionando con el ratón. Su forma
+  // intermedia no cuenta: el grupo decide recién al soltar.
+  property string resizing: ""
   property string pendingShortcutAddress: ""
   property double sequence: 0
   property int editing: -1
@@ -115,6 +120,16 @@ Item {
   // El observador ya verificó que es un traslado real, no una selección de
   // texto, un cambio de tamaño o el arrastre de un archivo.
   function drag(action, id, x, y) {
+    if (action === "resize") {
+      resizing = id
+      return
+    }
+    if (action === "resized") {
+      if (resizing === id) resizing = ""
+      if (/^[0-9a-f]+$/i.test(id))
+        Hyprland.dispatch("function() if omarchy_spaces_snap_recheck then omarchy_spaces_snap_recheck(\"0x" + id + "\") end end")
+      return
+    }
     if (action === "watch") {
       if (mode === "picker") observingClicks = true
       return
@@ -213,9 +228,52 @@ Item {
     Hyprland.dispatch(command)
   }
 
+  // Una ventana del grupo cambió de forma a mano. Si sus bordes encajan en
+  // zonas, todo el grupo adopta ese diseño; si no, la ventana sale del grupo.
+  function adjusted(id, x, y, width, height) {
+    if (id === resizing) return
+    const group = groups.find(candidate => candidate.members.some(member => member.address === id))
+    const screen = group ? Quickshell.screens.find(monitor => monitor.name === group.screen) : null
+    if (!group || !screen) return
+    if (adjustment) adjustmentTimeout.stop()
+    const adopted = Adjust.adoptedGroup(group, id, { x: x - screen.x, y: y - screen.y, width, height })
+    const boxes = adopted?.panes.map(pane => Layouts.insetBox(adopted.area, pane))
+    const command = adopted ? placement(adopted.members, boxes, screen, group.workspaceId, "adopt", false) : ""
+    if (!command) {
+      adjustment = null
+      groups = Groups.detach(groups, id)
+      return
+    }
+    adjustment = { sequence, address: id, from: group, to: adopted }
+    adjustmentTimeout.restart()
+    Hyprland.dispatch(command)
+  }
+
+  function adjustmentConfirmed(request, accepted) {
+    if (!adjustment || request !== adjustment.sequence) return false
+    adjustmentTimeout.stop()
+    const operation = adjustment
+    adjustment = null
+    if (!accepted) groups = Groups.detach(groups, operation.address)
+    else if (groups.includes(operation.from))
+      groups = groups.map(candidate => candidate === operation.from ? operation.to : candidate)
+    return true
+  }
+
+  Timer {
+    id: adjustmentTimeout
+    interval: 1200
+    onTriggered: {
+      if (!root.adjustment) return
+      console.warn("Spaces.snap operación=adoptar dependencia=Hyprland motivo=sin_confirmación solicitud=" + root.adjustment.sequence)
+      root.groups = Groups.detach(root.groups, root.adjustment.address)
+      root.adjustment = null
+    }
+  }
+
   // Solo una confirmación del compositor incorpora ventanas a un grupo.
   function confirmed(request, accepted) {
-    if (dividers.confirmed(request, accepted)) return
+    if (dividers.confirmed(request, accepted) || adjustmentConfirmed(request, accepted)) return
     if (!pending || request !== pending.sequence) return
     const operation = pending
     pending = null
@@ -286,6 +344,11 @@ Item {
       areas = Object.assign({}, areas, { [parts[2]]: { x: values[0], y: values[1], width: values[2], height: values[3],
         outer: sides(4), inner: sides(8), border: values[12] } })
     } else if (action === "detached") groups = Groups.detach(groups, parts[2].replace(/^0x/, ""))
+    else if (action === "adjusted") {
+      const values = parts.slice(3).map(Number)
+      if (values.length === 4 && values.every(Number.isSafeInteger)) adjusted(parts[2].replace(/^0x/, ""), ...values)
+      else groups = Groups.detach(groups, parts[2].replace(/^0x/, ""))
+    }
     else if (action === "waiting") {
       if (pending?.restoring && pending.sequence === Number(parts[2])) retryActivation.restart()
     } else if (action === "applied" || action === "rejected") confirmed(Number(parts[2]), action === "applied")
