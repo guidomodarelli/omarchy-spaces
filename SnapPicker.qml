@@ -12,8 +12,11 @@ Rectangle {
   // Un delegado entrega una copia del objeto al cruzar el límite QML/JS.
   readonly property int chosenLayout: !session.choice ? -1 : session.available.findIndex(design =>
     design.id ? design.id === session.choice.layout.id : design.name === session.choice.layout.name)
+  readonly property int savedIndex: chosenLayout - Layouts.presets.length
+  readonly property bool editable: savedIndex >= 0
+  readonly property string issue: session.storage.ready ? "" : session.storage.issue
   width: Math.min(814, Math.max(200, (session.targetScreen?.width ?? 1024) - 32))
-  height: grid.y + grid.height + 10
+  height: grid.y + grid.height + 10 + (issue ? 34 : 0)
   radius: 15
   color: Qt.alpha(Commons.Color.background, 0.97)
   border.width: 1
@@ -33,6 +36,14 @@ Rectangle {
 
   function navigate(key) {
     const layouts = session.available
+    if (key === Qt.Key_N && create.enabled) {
+      session.showEditor(-1)
+      return true
+    }
+    if (key === Qt.Key_E && editable) {
+      session.showEditor(savedIndex)
+      return true
+    }
     if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space) {
       if (session.choice) session.place(session.choice.layout, session.choice.index, session.address)
       else session.choice = { layout: layouts[0], index: 0 }
@@ -55,7 +66,7 @@ Rectangle {
     x: 19
     y: 12
     height: 32
-    width: parent.width - 2 * x
+    width: Math.max(0, actions.x - x - 8)
     text: picker.session.translate(picker.passive ? "snap.drop" : "snap.pick")
     color: Commons.Color.foreground
     font.pixelSize: 16
@@ -63,6 +74,25 @@ Rectangle {
     elide: Text.ElideRight
     verticalAlignment: Text.AlignVCenter
     textFormat: Text.PlainText
+  }
+  Row {
+    id: actions
+    anchors.right: parent.right
+    anchors.rightMargin: 15
+    y: 12
+    spacing: 7
+    visible: !picker.passive
+    SnapButton {
+      visible: picker.editable
+      text: picker.session.translate("snap.edit")
+      onClicked: picker.session.showEditor(picker.savedIndex)
+    }
+    SnapButton {
+      id: create
+      enabled: picker.session.storage.ready && picker.session.storage.saved.length < Layouts.maxSavedLayouts
+      text: picker.session.translate("snap.new")
+      onClicked: picker.session.showEditor(-1)
+    }
   }
   Grid {
     id: grid
@@ -104,7 +134,32 @@ Rectangle {
           elide: Text.ElideRight
           textFormat: Text.PlainText
         }
+        MouseArea {
+          visible: cell.index >= Layouts.presets.length
+          anchors.fill: caption
+          cursorShape: Qt.PointingHandCursor
+          onClicked: picker.session.showEditor(cell.index - Layouts.presets.length)
+        }
       }
     }
+  }
+  Text {
+    visible: !!picker.issue
+    x: 20
+    y: grid.y + grid.height
+    color: Commons.Color.urgent
+    text: picker.issue ? picker.session.translate(picker.issue) : ""
+    width: retry.x - x - 4
+    font.pixelSize: 13
+    elide: Text.ElideRight
+    textFormat: Text.PlainText
+  }
+  SnapButton {
+    id: retry
+    visible: !!picker.issue
+    x: parent.width - width - 15
+    y: grid.y + grid.height
+    text: picker.session.translate("snap.retry")
+    onClicked: picker.session.storage.retry()
   }
 }

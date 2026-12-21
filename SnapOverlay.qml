@@ -39,7 +39,7 @@ PanelWindow {
     }
     Rectangle {
       anchors.fill: parent
-      color: Qt.alpha(Commons.Color.background, 0.16)
+      color: Qt.alpha(Commons.Color.background, panel.session.mode === "edit" ? 0.68 : 0.16)
       visible: panel.session.interactive
     }
     Rectangle {
@@ -62,6 +62,13 @@ PanelWindow {
       visible: session.showingPicker
       x: Math.round(((session.targetScreen?.width ?? 0) - width) / 2)
       y: (session.area?.y ?? 0) + 10
+    }
+    Loader {
+      id: editor
+      anchors.centerIn: parent
+      active: panel.session.mode === "edit"
+      focus: active
+      sourceComponent: SnapEditor { session: panel.session }
     }
   }
 }
