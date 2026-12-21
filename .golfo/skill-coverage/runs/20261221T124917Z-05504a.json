@@ -1,0 +1,94 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/confirm-window-transition",
+    "commit": "f5ea459d13df00d568541249d8a344babd204f9e",
+    "fingerprint": "sha256:c4e1957b8e9dca27f0582667b51e007bca4aa859b1813a145da983189b095707",
+    "uncommittedFiles": [
+      "Overview.qml",
+      "PreviewMotion.qml",
+      "WindowPreview.qml"
+    ],
+    "fileCount": 13,
+    "inputCount": 13
+  },
+  "evidence": [
+    {
+      "command": "QT_QUICK_BACKEND=software tests/run.sh",
+      "durationMs": 13273,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "786bbc1d6a4ef70370be3b3c2617ddea1d48be146f136040dde43467e26e88fd",
+      "recordedAt": "2026-12-21T12:49:30.443Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T12:54:55.297Z",
+      "source": "attested",
+      "summary": "Probé recorrido con Shift, confirmación al soltar Alt o con un clic, Escape, Alt + Tab y reapertura mientras se amplía el escritorio. Con las animaciones desactivadas, la entrega al escritorio ya enfocado es inmediata.",
+      "tool": "Qt Quick, Quickshell y Hyprland"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T12:54:55.489Z",
+      "source": "attested",
+      "summary": "En la sesión de Hyprland verifiqué que la ventana y sus tres controles permanecen visibles desde la confirmación hasta el final. El escritorio recupera su tamaño y se disipa el sombreado. El registro de cuadros mostró tamaños intermedios, con el zoom de entrada y los fundidos de selección intactos.",
+      "tool": "Revisión y pruebas en Hyprland aislado"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-21T12:54:55.722Z",
+  "result": "verified",
+  "runId": "20261221T124917Z-05504a",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "full audit requested: previous coverage is not reused"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "Overview.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "PreviewMotion.qml#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "WindowPreview.qml#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "whole unit spaces.alt-grave: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "3293ab8cea9b9bd3",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.0"
+  },
+  "summary": "En la sesión de Hyprland verifiqué que la ventana y sus tres controles permanecen visibles desde la confirmación hasta el final. El escritorio recupera su tamaño y se disipa el sombreado. El registro de cuadros mostró tamaños intermedios, con el zoom de entrada y los fundidos de selección intactos.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-21T12:49:17.089Z",
+  "unitId": "spaces.alt-grave"
+}

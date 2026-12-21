@@ -18,6 +18,10 @@
       "symbol": "*"
     },
     {
+      "path": "PreviewMotion.qml",
+      "symbol": "*"
+    },
+    {
       "path": "WindowCapture.qml",
       "symbol": "*"
     },

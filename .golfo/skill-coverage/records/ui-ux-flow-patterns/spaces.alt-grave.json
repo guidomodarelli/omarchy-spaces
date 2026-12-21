@@ -6,14 +6,15 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/alt-grave-preview",
-      "commit": "79c18e2c0bfae2f56e16da5645d3f829964d2043",
+      "branch": "feature/confirm-window-transition",
+      "commit": "f5ea459d13df00d568541249d8a344babd204f9e",
       "files": {
-        "Overview.qml": "b07c75f21f2fc888",
+        "Overview.qml": "4524800da2626278",
         "PreviewFade.qml": "1dc220db930a4769",
+        "PreviewMotion.qml": "22dc4d18d7e558c0",
         "WindowCapture.qml": "43ac885e2bcfc4d9",
         "WindowFrameStyle.qml": "6d52acb0dcb7545b",
-        "WindowPreview.qml": "39fb83007a192041",
+        "WindowPreview.qml": "00880966fd88dc9a",
         "WindowTitlebar.qml": "b76ff7ece5fabbbf",
         "hypr/focus-highlight.lua": "e19fad24b458c642",
         "hypr/modifier-release.lua": "4d3a78acac9bbdca",
@@ -22,13 +23,14 @@
         "hypr/window-frame.lua": "0bff413b3cc51071",
         "lib/switcher.js": "350790e033a5f0f8"
       },
-      "fingerprint": "sha256:80c4fe54c61a1483f41824ddf4ae65b88cc4ba4ecd64a44de9b3945af8c0a651",
+      "fingerprint": "sha256:c4e1957b8e9dca27f0582667b51e007bca4aa859b1813a145da983189b095707",
       "inputs": {
-        "Overview.qml#*": "b07c75f21f2fc888",
+        "Overview.qml#*": "4524800da2626278",
         "PreviewFade.qml#*": "1dc220db930a4769",
+        "PreviewMotion.qml#*": "22dc4d18d7e558c0",
         "WindowCapture.qml#*": "43ac885e2bcfc4d9",
         "WindowFrameStyle.qml#*": "6d52acb0dcb7545b",
-        "WindowPreview.qml#*": "39fb83007a192041",
+        "WindowPreview.qml#*": "00880966fd88dc9a",
         "WindowTitlebar.qml#*": "b76ff7ece5fabbbf",
         "hypr/focus-highlight.lua#*": "e19fad24b458c642",
         "hypr/modifier-release.lua#*": "4d3a78acac9bbdca",
@@ -39,57 +41,67 @@
       },
       "uncommittedFiles": [
         "Overview.qml",
-        "PreviewFade.qml",
-        "WindowFrameStyle.qml",
-        "WindowPreview.qml",
-        "WindowTitlebar.qml",
-        "hypr/focus-highlight.lua",
-        "hypr/overview.lua",
-        "hypr/spaces.lua",
-        "hypr/window-frame.lua"
+        "PreviewMotion.qml",
+        "WindowPreview.qml"
       ]
     },
     "evidence": [
       {
         "command": "QT_QUICK_BACKEND=software tests/run.sh",
-        "durationMs": 10943,
+        "durationMs": 13273,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "4917a6d1a3be6f878291daca69f8d5f40b2e4e45a3dc3b8865ef7c11bce658d6",
-        "recordedAt": "2026-12-21T12:23:44.132Z",
+        "outputSha256": "786bbc1d6a4ef70370be3b3c2617ddea1d48be146f136040dde43467e26e88fd",
+        "recordedAt": "2026-12-21T12:49:30.443Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
-        "kind": "review",
-        "outcome": "pass",
-        "recordedAt": "2026-12-21T12:24:14.874Z",
-        "source": "attested",
-        "summary": "Verifiqué el contorno y el halo en la ventana activa y en el selector con las demás ventanas atenuadas, el redondeo de la barra, el título sin decoración y la espera acotada por la captura. Revisé los fundidos interrumpidos y el cierre sin parpadeo cuadro a cuadro en una sesión aislada.",
-        "tool": "Hyprland, Quickshell y wf-recorder"
-      },
-      {
         "kind": "accessibility",
         "outcome": "pass",
-        "recordedAt": "2026-12-21T12:24:14.942Z",
+        "recordedAt": "2026-12-21T12:54:55.297Z",
         "source": "attested",
-        "summary": "Interfaz nativa de escritorio. Probé con y sin animaciones avanzar y retroceder con Shift, soltar Alt para elegir, cancelar con Escape, reabrir durante el zoom y pasar a Alt + Tab. El foco de la ventana de origen se conserva hasta confirmar.",
-        "tool": "Hyprland, Quickshell y wtype"
+        "summary": "Probé recorrido con Shift, confirmación al soltar Alt o con un clic, Escape, Alt + Tab y reapertura mientras se amplía el escritorio. Con las animaciones desactivadas, la entrega al escritorio ya enfocado es inmediata.",
+        "tool": "Qt Quick, Quickshell y Hyprland"
+      },
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-21T12:54:55.489Z",
+        "source": "attested",
+        "summary": "En la sesión de Hyprland verifiqué que la ventana y sus tres controles permanecen visibles desde la confirmación hasta el final. El escritorio recupera su tamaño y se disipa el sombreado. El registro de cuadros mostró tamaños intermedios, con el zoom de entrada y los fundidos de selección intactos.",
+        "tool": "Revisión y pruebas en Hyprland aislado"
       }
     ],
     "limitations": [],
     "mode": "full",
     "pendingChecks": [],
-    "recordedAt": "2026-12-21T12:24:15.036Z",
+    "recordedAt": "2026-12-21T12:54:55.722Z",
     "result": "verified",
-    "runId": "20261221T122333Z-867dcf",
+    "runId": "20261221T124917Z-05504a",
     "scope": {
       "decision": "full",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "full audit requested: previous coverage is not reused"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "Overview.qml#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "added",
+          "key": "PreviewMotion.qml#*",
+          "reason": "new visible or interactive code"
+        },
+        {
+          "change": "modified",
+          "key": "WindowPreview.qml#*",
+          "reason": "visible or interactive code changed"
+        }
+      ],
       "suggestedScope": [
         "whole unit spaces.alt-grave: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
       ]
@@ -108,7 +120,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.0"
     },
-    "summary": "Alt + grave reduce el escritorio al 94 % en 250 ms. El fundido de 155 ms y el borde luminoso indican la ventana seleccionada sin alterar las demás.",
-    "report": "runs/20261221T122333Z-867dcf.json"
+    "summary": "En la sesión de Hyprland verifiqué que la ventana y sus tres controles permanecen visibles desde la confirmación hasta el final. El escritorio recupera su tamaño y se disipa el sombreado. El registro de cuadros mostró tamaños intermedios, con el zoom de entrada y los fundidos de selección intactos.",
+    "report": "runs/20261221T124917Z-05504a.json"
   }
 }
