@@ -260,7 +260,7 @@ Item {
     revealAnimation.start()
   }
 
-  // La grilla vuelve a su posición. La captura ya está en su lugar.
+  // La grilla vuelve a su posición. La vista previa resuelve su propio zoom.
   function close() {
     if (!opened) return
     takeControl()
@@ -866,7 +866,10 @@ Item {
         else if ((parts[1] === "cancel" || parts[1] === "picked") && root.mode === "single"
             && Number(parts[2]) === root.activeGesture) {
           root.cancelledGesture = root.activeGesture
-          root.close()
+          if (parts[1] === "picked" && previewTimeout.running) {
+            previewTimeout.stop()
+            singlePanel.finish()
+          } else if (parts[1] === "cancel") root.close()
         } else if (parts[1] === "focus-elsewhere") root.yieldFocus(parts[2] ?? "")
         else if (parts[1] === "gesture" && parts.length >= 7)
           root.handleGesture(Number(parts[2]), Number(parts[3]), Number(parts[4]), parts[5] === "true", parts[6], parts.slice(7))
@@ -917,7 +920,9 @@ Item {
         const reuse = root.opened && !root.closing && root.currentIndex >= 0
         root.source = "keyboard"
         const nextMode = mode === "single" ? "single" : "grid"
-        if (root.mode !== nextMode || (root.closing && root.mode === "single")) {
+        if (nextMode === "single" && singlePanel.returning) {
+          singlePanel.resume()
+        } else if (root.mode !== nextMode || (root.closing && root.mode === "single")) {
           revealAnimation.stop()
           root.opened = false
           root.closing = false
@@ -969,6 +974,7 @@ Item {
         mode: root.mode, windows: root.windows.length, selected: root.currentIndex,
         previewNamespace: singlePanel.WlrLayershell.namespace, previewTitlebarHeight: singlePanel.barHeight,
         previewOpacity: singlePanel.selectionOpacity, previewFadeDuration: singlePanel.fadeDuration,
+        previewReturning: singlePanel.returning, previewReturnDuration: singlePanel.returnDuration,
         previewScale: singlePanel.desktopScale, previewZooming: singlePanel.zooming, previewDesktopReady: singlePanel.desktopCaptured,
         windowWorkspaces: root.windows.map(window => window.workspace?.id),
         selectedAddress: String(root.windows[root.currentIndex]?.address ?? ""), previews,
@@ -996,6 +1002,8 @@ Item {
 
   WindowPreview {
     id: singlePanel
+    confirming: root.closing
+    onReturned: if (root.previewOpen && root.closing) root.close()
     screen: root.targetScreen
     candidate: root.previewOpen ? root.windows[root.currentIndex] ?? null : null
     windows: root.windows

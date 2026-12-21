@@ -12,6 +12,7 @@ import qs.Commons as Commons
 PanelWindow {
   id: preview
   required property var candidate
+  required property bool confirming
   required property var windows
   required property var geometryOf
   property alias decoration: frameStyle.fields
@@ -20,9 +21,10 @@ PanelWindow {
   readonly property int fadeDuration: Commons.Style.duration(155)
   readonly property int captureTimeout: 160
   readonly property real selectionOpacity: front?.opacity ?? 0
-  readonly property real targetScale: 0.94
-  property real desktopScale: targetScale
-  readonly property bool zooming: zoomOut.running
+  readonly property alias desktopScale: motion.desktopScale
+  readonly property alias zooming: motion.zooming
+  readonly property alias returning: motion.returning
+  readonly property alias returnDuration: motion.returnDuration
   readonly property bool desktopCaptured: desktopCapture.hasContent
   readonly property bool ready: visible && presented && !!front?.available
   readonly property bool capturesReady: desktopCaptured && !!front?.available
@@ -34,12 +36,15 @@ PanelWindow {
   WindowFrameStyle { id: frameStyle }
 
   signal chosen()
+  signal returned()
   signal dismissed()
   signal closeRequested()
 
   visible: !!candidate
   anchors { top: true; bottom: true; left: true; right: true }
   color: "transparent"
+  // La ventana real acepta clics y escritura desde la confirmación.
+  mask: Region { item: preview.confirming ? null : hitArea }
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -51,16 +56,23 @@ PanelWindow {
     if (!visible || presented) return
     useLiveDesktop = !desktopCaptured
     presented = true
-    if (desktopCaptured && zoomOut.duration > 0) zoomOut.start()
-    else desktopScale = desktopCaptured ? targetScale : 1
+    if (desktopCaptured) motion.present()
+  }
+
+  function finish() {
+    if (presented && desktopCaptured && !useLiveDesktop) motion.finish()
+    else returned()
+  }
+
+  function resume() {
+    if (returning) motion.present()
   }
   onCapturesReadyChanged: if (capturesReady) present()
   onVisibleChanged: {
-    zoomOut.stop()
+    motion.reset()
     presented = false
     if (!visible) front = null
     useLiveDesktop = false
-    desktopScale = visible ? 1 : targetScale
     if (visible && capturesReady) present()
   }
   // Sin permiso de captura, el escritorio real sigue visible debajo.
@@ -69,24 +81,19 @@ PanelWindow {
     running: preview.visible && !preview.presented
     onTriggered: preview.present()
   }
-  NumberAnimation {
-    id: zoomOut
-    target: preview
-    property: "desktopScale"
-    to: preview.targetScale
-    duration: Commons.Style.duration(250)
-    easing.type: Easing.InOutSine
-  }
-
-  MouseArea { anchors.fill: parent; onClicked: preview.dismissed() }
-  Rectangle {
+  MouseArea { id: hitArea; anchors.fill: parent; onClicked: preview.dismissed() }
+  PreviewMotion {
+    id: motion
     anchors.fill: parent
-    visible: preview.presented && preview.desktopCaptured
-    color: Qt.darker(Commons.Color.background, 2.2)
+    color: preview.presented && preview.desktopCaptured ? Qt.darker(Commons.Color.background, 2.2) : "transparent"
+    entryDuration: Commons.Style.duration(250)
+    returnDuration: Commons.Style.duration(180)
+    onFinished: preview.returned()
   }
 
   Item {
     id: desktop
+    parent: motion
     anchors.fill: parent
     scale: preview.desktopScale
     visible: preview.presented
@@ -96,7 +103,7 @@ PanelWindow {
       radius: frameStyle.rounding
       contentUnderBorder: true
       border.width: 1
-      border.color: Commons.Color.accent
+      border.color: Qt.alpha(Commons.Color.accent, 1 - motion.progress)
       ScreencopyView {
         id: desktopCapture
         anchors.fill: parent
@@ -106,7 +113,7 @@ PanelWindow {
       Rectangle {
         anchors.fill: parent
         color: "black"
-        opacity: preview.presented ? 0.46 : 0
+        opacity: preview.presented && !preview.confirming ? 0.46 : 0
         Behavior on opacity { NumberAnimation { duration: preview.fadeDuration; easing.type: Easing.OutQuad } }
       }
     }
@@ -157,7 +164,7 @@ PanelWindow {
                 anchors.fill: outline
                 radius: outline.radius
                 blur: 26
-                color: Qt.alpha(preview.highlight, 0.5)
+                color: Qt.alpha(preview.highlight, 0.5 * (1 - motion.progress))
               }
               Rectangle {
                 id: outline
@@ -175,7 +182,7 @@ PanelWindow {
                 color: frameStyle.titlebarColor
                 textColor: frameStyle.textColor
                 title: option.title
-                closeEnabled: option.selected
+                closeEnabled: option.selected && !preview.confirming
                 onCloseRequested: preview.closeRequested()
                 iconSource: option.iconName ? Quickshell.iconPath(option.iconName, true) : ""
               }

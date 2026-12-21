@@ -37,7 +37,7 @@ preview='.opened and .mode == "single" and .previews == 1 and (.placed | length)
   and .previewOpacity == 1 and .previewDesktopReady and (.backdropReady | not)'
 closed='.opened == false and .previews == 0 and .previewOpacity == 0 and (.previewZooming | not)'
 animations=$(hyprctl -j getoption animations:enabled | jq '.bool')
-overview | jq -e --argjson animations "$animations" '(.previewFadeDuration > 0) == $animations' >/dev/null
+overview | jq -e --argjson animations "$animations" '((.previewFadeDuration > 0) == $animations) and ((.previewReturnDuration > 0) == $animations)' >/dev/null
 # La ventana activa y su halo comparten el mismo color de acento.
 gradient_rgb() {
   hyprctl -j getoption "$1" | jq -er '.gradient | split(" ")[0] | .[-6:]'
@@ -95,6 +95,12 @@ wtype -M alt -P Alt_L -s 40 -k grave -s 130 -k grave -s 700 -p Alt_L -m alt &
 typing=$!
 chosen=$(wait_for_state "$preview and .selectedAddress != \"$first\"" | jq -er '"0x" + .selectedAddress')
 [[ $(windows) == "$before" && "$chosen" != "$origin" ]]
+if [[ $animations == true ]]; then
+  # El foco ya cambió durante la vuelta. El escritorio sigue ampliándose
+  # desde la escala visible y la capa ya no retiene el teclado.
+  wait_for_state '.closing and .previewReturning and .previewScale > 0.94 and .previewScale < 1' >/dev/null
+  [[ $(active) == "$chosen" && $(hyprctl submap) == default ]]
+fi
 wait "$typing"
 wait_for_state "$closed" >/dev/null
 sleep .6
@@ -119,3 +125,16 @@ wtype -M alt -P Alt_L -s 40 -k grave -s 80 -k grave -s 55 -p Alt_L -m alt
 wait_for_state "$closed" >/dev/null
 sleep .6
 [[ $(active) == "$chosen" && $(hyprctl submap) == default ]]
+
+# Un nuevo atajo puede invertir el zoom de salida. Cancelar esa segunda
+# vista mantiene la decisión ya confirmada por el primer gesto.
+wtype -M alt -P Alt_L -s 40 -k grave -s 560 -p Alt_L -m alt -s 55 \
+  -M alt -P Alt_L -k grave -s 800 -k Escape -p Alt_L -m alt &
+typing=$!
+confirmed=$(wait_for_state "$preview" | jq -er '"0x" + .selectedAddress')
+wait_for_state "$preview and .selectedAddress != \"${confirmed#0x}\"" >/dev/null
+[[ $(active) == "$confirmed" ]]
+wait "$typing"
+wait_for_state "$closed" >/dev/null
+sleep .6
+[[ $(active) == "$confirmed" && $(hyprctl submap) == default ]]
