@@ -171,6 +171,17 @@ modifier_release.on_release(confirm)
 local swipe_event = "omarchy-spaces-overview"
 -- Namespace of the switcher's layer (WlrLayershell.namespace in the QML).
 local overview_layer_namespace = "omarchy-spaces-overview"
+-- Al elevar un grupo solo la última ventana recibe el teclado. El historial
+-- de foco no basta para reconstruir el orden de las demás al cancelar.
+function _G.omarchy_spaces_overview_stack(workspace_id, serial)
+  local workspace = hl.get_workspace(workspace_id)
+  if not workspace then return end
+  local stack = { swipe_event, "stack", serial }
+  for _, window in ipairs(workspace:get_windows()) do
+    if window.mapped and not window.hidden then table.insert(stack, window.address) end
+  end
+  hl.dispatch(hl.dsp.event(table.concat(stack, " ")))
+end
 local omarchy_menu_shortcut = "omarchy:menu.root"
 -- Travel, in gesture units, that takes the grid from closed to open; on the
 -- order of Hyprland's gestures (the Quake console uses 150, closing 200).

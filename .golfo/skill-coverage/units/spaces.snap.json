@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "id": "spaces.snap",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Spaces",
+    "page": null,
+    "section": null,
+    "subflow": "Distribuir ventanas, completar zonas y recuperar el grupo"
+  },
+  "entries": [
+    {
+      "path": "SnapSession.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapOverlay.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapPicker.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapAssist.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapGroupPreview.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapDividers.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/snap-dividers.mjs",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapDiagram.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "Spaces.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "Overview.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/snap-layouts.mjs",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/snap-groups.mjs",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/snap-session.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/snap-groups.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/window-snap.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "extras/snap/drag.cpp",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapButton.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "i18n/es.json",
+      "symbol": "*"
+    },
+    {
+      "path": "i18n/en.json",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapInput.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/spaces.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/window-geometry.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/compiled-library.lua",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { boxFor, divide, edgeTarget, fromSides, maxSavedLayouts, maxZones, minSpan,
-  moveDivider, presets, readLayouts, units, validZones, zone } from "../lib/snap-layouts.mjs"
+  moveDivider, presets, readLayouts, units, validZones, zone, zoneBounds } from "../lib/snap-layouts.mjs"
 
 const area = {
   x: 0, y: 26, width: 1920, height: 1054,
@@ -28,6 +28,21 @@ test("cuatro esquinas y cuatro lados previsualizan la misma zona que el teclado"
 
 test("todos los diseños predefinidos se pueden guardar sin solapamientos", () => {
   for (const layout of presets) assert.ok(validZones(layout.zones), layout.id)
+})
+
+test("el fondo de las sugerencias no invade los paneles ni la ventana vecina con bordes asimétricos", () => {
+  const monitor = { ...area, x: 35, width: 1691, height: 925, outer: { left: 24, right: 9, top: 7, bottom: 20 } }
+  const zones = moveDivider(presets.find(layout => layout.id === "main").zones, "x", 60, 86)
+  const [left, upper, lower] = zones.map(tile => zoneBounds(monitor, tile))
+  assert.equal(left.x, monitor.x)
+  assert.equal(left.y, monitor.y)
+  assert.equal(left.x + left.width, upper.x)
+  assert.equal(upper.x + upper.width, monitor.x + monitor.width)
+  assert.equal(upper.y + upper.height, lower.y)
+  assert.equal(lower.y + lower.height, monitor.y + monitor.height)
+  assert.equal(lower.x, upper.x)
+  const occupied = boxFor(monitor, zones[0])
+  assert.equal(occupied.x + occupied.width + monitor.inner.right + monitor.border, upper.x)
 })
 
 test("se puede dividir una zona, ajustar las proporciones y reutilizarlas en otra pantalla", () => {

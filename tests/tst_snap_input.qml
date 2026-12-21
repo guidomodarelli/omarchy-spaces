@@ -62,11 +62,11 @@ TestCase {
     compare(closed.count, 0)
   }
 
-  function test_escapeAndInsideClick() {
+  function test_escapeAndLateRelease() {
     keyClick(Qt.Key_Escape)
     compare(closed.count, 1)
-    input.mode = "picker"
-    input.releasedOutside(250, 100)
+    input.mode = "assist"
+    input.releasedOutside(500, 250)
     compare(closed.count, 1)
     keyClick(Qt.Key_Escape)
     compare(closed.count, 2)

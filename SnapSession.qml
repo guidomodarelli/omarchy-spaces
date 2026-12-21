@@ -18,12 +18,21 @@ Item {
   property bool draggingPicker: false
   property bool fromPicker: false
   property bool dropped: false
+  property var layout: null
+  property int zoneIndex: -1
+  property var occupied: []
+  property var groups: []
+  readonly property string watched: Groups.watchCommand(groups)
+  onWatchedChanged: if (watched) Hyprland.dispatch(watched)
   property var pending: null
+  property string pendingShortcutAddress: ""
   property double sequence: 0
   property int editing: -1
   property bool observingClicks: false
+  property bool suspendDividers: false
   readonly property var windows: Hyprland.toplevels.values
-  readonly property bool interactive: mode === "picker" || mode === "edit"
+  readonly property var candidates: mode === "assist" ? Groups.candidates(windows, workspaceId, occupied) : []
+  readonly property bool interactive: mode === "picker" || mode === "assist" || mode === "edit"
   readonly property bool showingPicker: mode === "picker" || (mode === "drag" && draggingPicker)
   readonly property bool active: interactive || (mode === "drag" && (draggingPicker || !!choice))
   readonly property var preview: choice && area ? Layouts.boxFor(area, choice.layout.zones[choice.index]) : null
@@ -32,6 +41,7 @@ Item {
   // Pasar el puntero por otro monitor no debe cerrar el editor ni el selector.
   readonly property int activeWorkspace: targetScreen ? Hyprland.monitorFor(targetScreen)?.activeWorkspace?.id ?? 0 : 0
   signal focusRequested(string address)
+  signal groupActivated(var members)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   function translate(key) { return strings.t(key) }
@@ -51,15 +61,25 @@ Item {
     session: root
   }
 
+  SnapDividers {
+    id: dividers
+    session: root
+    suspended: root.suspendDividers || root.mode !== "idle" || !!root.pending
+  }
+
   function cancel() {
     confirmation.stop()
+    retryActivation.stop()
     pending = null
+    pendingShortcutAddress = ""
     mode = "idle"
     choice = null
     draggingPicker = false
     fromPicker = false
     dropped = false
+    occupied = []
     address = ""
+    layout = null
   }
 
   function findWindow(id) {
@@ -107,6 +127,7 @@ Item {
       if (mode === "drag") cancel()
       return
     }
+    if (mode !== "drag" || id !== address) groups = Groups.detach(groups, id)
     const screen = Quickshell.screens.find(monitor => x >= monitor.x && y >= monitor.y
       && x < monitor.x + monitor.width && y < monitor.y + monitor.height)
     if (mode !== "drag" || id !== address || targetScreen !== screen) {
@@ -133,9 +154,17 @@ Item {
     else cancel()
   }
 
-  function keyboard(id, monitor) {
+  function keyboard(action, id, monitor, horizontal, vertical) {
+    // Hyprland puede restaurar el mapa de teclas antes de avisar que se
+    // soltó Super. Si ya se abrió otra vista, su cancelación tiene prioridad.
+    if (action === "key" && pendingShortcutAddress !== id) return
     cancel()
-    if (start(id, Quickshell.screens.find(screen => screen.name === monitor))) openPicker()
+    if (!start(id, Quickshell.screens.find(screen => screen.name === monitor))) return
+    if (action === "open") openPicker()
+    else {
+      const selected = Layouts.fromSides(horizontal, vertical)
+      if (selected) complete(selected.layout, [member(id, selected.index)])
+    }
   }
 
   function member(id, index) {
@@ -145,24 +174,38 @@ Item {
   function place(design, index, id) {
     if (pending || !design?.zones[index] || !findWindow(id)) return
     const next = member(id, index)
-    submit(design, [next])
+    const members = mode === "assist" ? occupied.concat([next]) : [next]
+    submit(design, members, [next], false)
   }
 
-  function submit(design, changes) {
-    if (!area || !targetScreen) return
+  function restore(group, screen, workspace) {
+    cancel()
+    if (group.workspaceId && (group.workspaceId !== workspace || group.screen !== screen?.name)) return
+    targetScreen = screen
+    workspaceId = workspace
+    submit(group.layout, group.members, group.members, true)
+  }
+
+  function placement(changes, boxes, screen, workspace, action, drop) {
     const items = changes.map(change => {
-      const box = Layouts.boxFor(area, design.zones[change.index])
-      return Object.assign({}, change, box, { x: box.x + targetScreen.x, y: box.y + targetScreen.y })
+      const box = boxes[change.index]
+      return Object.assign({}, change, box, { x: box.x + screen.x, y: box.y + screen.y })
     })
     sequence = Math.max(sequence + 1, Date.now())
-    const command = Groups.placementCommand(sequence, workspaceId, items, dropped)
+    return Groups.placementCommand(sequence, workspace, items, drop, action)
+  }
+
+  function submit(design, members, changes, restoring) {
+    if (!area || !targetScreen) return
+    const boxes = design.zones.map(tile => Layouts.boxFor(area, tile))
+    const command = placement(changes, boxes, targetScreen, workspaceId, restoring ? "activate" : "place", dropped)
     dropped = false
     if (!command) {
       console.warn("Spaces.snap operación=ubicar motivo=geometría_inválida")
       cancel()
       return
     }
-    pending = { sequence, address: changes[0].address }
+    pending = { sequence, design, members, restoring, command }
     mode = "idle"
     choice = null
     draggingPicker = false
@@ -170,11 +213,52 @@ Item {
     Hyprland.dispatch(command)
   }
 
+  // Solo una confirmación del compositor incorpora ventanas a un grupo.
   function confirmed(request, accepted) {
+    if (dividers.confirmed(request, accepted)) return
     if (!pending || request !== pending.sequence) return
-    const target = pending.address
-    cancel()
-    if (accepted) focusRequested(target)
+    const operation = pending
+    pending = null
+    confirmation.stop()
+    if (!accepted) {
+      cancel()
+      return
+    }
+    const last = operation.members[operation.members.length - 1]
+    if (operation.restoring) {
+      cancel()
+      groupActivated(operation.members)
+    } else {
+      complete(operation.design, operation.members)
+      if (mode === "idle") focusRequested(last.address)
+    }
+  }
+
+  function complete(design, members) {
+    const panes = design.zones.map(tile => Layouts.zoneBounds(area, tile))
+    groups = Groups.remember(groups, { layout: design, members, workspaceId, screen: targetScreen.name, area, panes })
+    const next = design.zones.findIndex((tile, index) => !members.some(item => item.index === index))
+    if (next < 0 || !Groups.candidates(windows, workspaceId, members).length) {
+      cancel()
+      return
+    }
+    occupied = members
+    layout = design
+    zoneIndex = next
+    choice = { layout: design, index: next }
+    mode = "assist"
+  }
+
+  function groupsFor(windows, workspace) {
+    return Groups.visibleGroups(groups, windows, workspace)
+  }
+
+  // Solo se reintenta cuando el compositor aún tiene el teclado de la
+  // grilla. El vencimiento y la cancelación pertenecen a la solicitud original.
+  Timer {
+    id: retryActivation
+    interval: 16
+    onTriggered: if (root.pending?.restoring) Hyprland.dispatch(root.pending.command)
   }
 
   Timer {
@@ -201,14 +285,22 @@ Item {
       const sides = offset => ({ left: values[offset], top: values[offset + 1], right: values[offset + 2], bottom: values[offset + 3] })
       areas = Object.assign({}, areas, { [parts[2]]: { x: values[0], y: values[1], width: values[2], height: values[3],
         outer: sides(4), inner: sides(8), border: values[12] } })
+    } else if (action === "detached") groups = Groups.detach(groups, parts[2].replace(/^0x/, ""))
+    else if (action === "waiting") {
+      if (pending?.restoring && pending.sequence === Number(parts[2])) retryActivation.restart()
     } else if (action === "applied" || action === "rejected") confirmed(Number(parts[2]), action === "applied")
-    else if (action === "open") {
-      observingClicks = false
-      keyboard(parts[2].replace(/^0x/, ""), parts[3])
+    else if (action === "reset") {
+      cancel()
+      pendingShortcutAddress = parts[2].replace(/^0x/, "")
+      groups = Groups.detach(groups, pendingShortcutAddress)
+    } else if (action === "open" || action === "key") {
+      if (action === "open") observingClicks = false
+      keyboard(action, parts[2].replace(/^0x/, ""), parts[3], parts[4], parts[5])
     }
   }
 
   onActiveWorkspaceChanged: if (mode !== "drag" && workspaceId !== activeWorkspace) cancel()
+  onCandidatesChanged: if (mode === "assist" && !candidates.length) cancel()
 
   Connections {
     target: Hyprland
@@ -227,9 +319,11 @@ Item {
         Hyprland.refreshToplevels()
       } else if (event.name === "closewindow") {
         const id = String(event.data).replace(/^0x/, "")
-        if (root.address === id) root.cancel()
+        root.groups = Groups.withoutWindows(root.groups, [id])
+        if (root.address === id || root.occupied.some(member => member.address === id)) root.cancel()
       } else if (event.name === "configreloaded" || event.name === "monitoradded" || event.name === "monitorremoved") {
         root.cancel()
+        if (event.name === "configreloaded") root.groups = []
         root.refreshAreas()
       }
     }

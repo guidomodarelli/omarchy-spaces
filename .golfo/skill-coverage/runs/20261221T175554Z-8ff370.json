@@ -1,0 +1,95 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/snap-layouts",
+    "commit": "cc66941e27ca4268242cddbe6c7b883ff61c2ed2",
+    "fingerprint": "sha256:75edeed20ab1c510c448e29debe5703e0e69379bbe60f418fa813c51f8c20a5e",
+    "uncommittedFiles": [
+      "Overview.qml",
+      "SnapAssist.qml",
+      "SnapButton.qml",
+      "SnapDiagram.qml",
+      "SnapGroups.qml",
+      "SnapInput.qml",
+      "SnapOverlay.qml",
+      "SnapPicker.qml",
+      "SnapSession.qml",
+      "Spaces.qml",
+      "extras/snap/drag.cpp",
+      "hypr/compiled-library.lua",
+      "hypr/snap-session.lua",
+      "hypr/spaces.lua",
+      "hypr/window-geometry.lua",
+      "hypr/window-snap.lua",
+      "i18n/en.json",
+      "i18n/es.json",
+      "lib/snap-groups.mjs",
+      "lib/snap-layouts.mjs"
+    ],
+    "fileCount": 20,
+    "inputCount": 20
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T17:55:54.447Z",
+      "source": "attested",
+      "summary": "Cada suelta y elección del selector se confirma en Hyprland antes de sugerir una ventana o agruparla. Un clic exterior, Escape o una acción posterior descartan las respuestas pendientes. La suelta entre monitores se aplicó en el destino de la vista previa.",
+      "tool": "Hyprland y Quickshell"
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T17:55:54.514Z",
+      "source": "attested",
+      "summary": "En Hyprland aislado, Super + Z con clic, teclado, barra de título y Super + arrastre. Clic exterior y Escape con y sin observador. Super + Tab permitió recuperar el grupo y reabrir la grilla antes de concluir el cierre.",
+      "tool": "Hyprland y Quickshell"
+    },
+    {
+      "command": "node --test tests/snap*.test.mjs && bash tests/snap-session.sh",
+      "durationMs": 3170,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "7af24a88020632a1958ee4f8cd9514a869f2d35cd02edbdfca73836aea0d9e50",
+      "recordedAt": "2026-12-21T17:55:57.751Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-21T17:55:57.840Z",
+  "result": "verified",
+  "runId": "20261221T175554Z-8ff370",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit spaces.snap: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "3293ab8cea9b9bd3",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.0"
+  },
+  "summary": "Cada suelta y elección del selector se confirma en Hyprland antes de sugerir una ventana o agruparla. Un clic exterior, Escape o una acción posterior descartan las respuestas pendientes. La suelta entre monitores se aplicó en el destino de la vista previa.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-21T17:55:54.380Z",
+  "unitId": "spaces.snap"
+}

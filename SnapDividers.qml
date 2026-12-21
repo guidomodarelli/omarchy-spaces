@@ -1,0 +1,152 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Wayland
+import qs.Commons as Commons
+import "lib/snap-groups.mjs" as Groups
+import "lib/snap-layouts.mjs" as Layouts
+import "lib/snap-dividers.mjs" as Dividers
+
+// El separador solo recibe eventos en la franja del tirador. La superficie
+// permanece fija en el eje del movimiento para medir el recorrido incluso
+// cuando el compositor todavía no terminó de redimensionar las ventanas.
+Item {
+  id: root
+  required property var session
+  required property bool suspended
+  readonly property var activeWindow: Hyprland.activeToplevel
+  readonly property string address: Groups.addressOf(activeWindow)
+  readonly property var group: !suspended && address ? session.groups.find(candidate =>
+    candidate.workspaceId === activeWindow?.workspace?.id
+    && candidate.members.some(member => member.address === address)) ?? null : null
+  readonly property var monitor: group ? Quickshell.screens.find(screen => screen.name === group.screen) ?? null : null
+  readonly property var handles: monitor ? Dividers.dividersFor(group) : []
+  property var pending: null
+  property var queued: null
+  property var gesture: null
+
+  onGroupChanged: if (!group || (gesture && gesture.group.members !== group.members)) {
+    gesture = null
+    queued = null
+  }
+
+  function begin(handle, position) {
+    if (!group || !handle) return
+    gesture = { group, handle, position }
+  }
+
+  function move(position) {
+    if (!gesture) return
+    const panes = Dividers.resizedPanes(gesture.group, gesture.handle, position - gesture.position)
+    request(panes)
+  }
+
+  // Un lote en vuelo y solo el destino más reciente. Un giro del ratón no
+  // debe reproducir a continuación todos los tamaños que ya dejó atrás.
+  function request(panes) {
+    if (!group || !monitor) return
+    if (pending) {
+      queued = panes
+      return
+    }
+    if (panes.every((pane, index) => {
+      const current = group.panes[index]
+      return pane.x === current.x && pane.y === current.y && pane.width === current.width && pane.height === current.height
+    })) return
+    const boxes = panes.map(pane => Layouts.insetBox(group.area, pane))
+    const command = session.placement(group.members, boxes, monitor, group.workspaceId, "resize", false)
+    if (!command) {
+      console.warn("Spaces.snap operación=redimensionar motivo=geometría_inválida escritorio=" + group.workspaceId)
+      return
+    }
+    pending = { sequence: session.sequence, group, panes }
+    timeout.restart()
+    Hyprland.dispatch(command)
+  }
+
+  function confirmed(sequence, accepted) {
+    if (!pending || sequence !== pending.sequence) return false
+    timeout.stop()
+    const operation = pending
+    pending = null
+    if (accepted && session.groups.includes(operation.group)) {
+      session.groups = session.groups.map(candidate => candidate === operation.group
+        ? Object.assign({}, candidate, { panes: operation.panes }) : candidate)
+    }
+    const next = queued
+    queued = null
+    if (next && group?.members === operation.group.members) request(next)
+    return true
+  }
+
+  Timer {
+    id: timeout
+    interval: 1200
+    onTriggered: {
+      if (!root.pending) return
+      console.warn("Spaces.snap operación=redimensionar dependencia=Hyprland motivo=sin_confirmación solicitud=" + root.pending.sequence)
+      root.session.groups = root.session.groups.filter(candidate => candidate !== root.pending.group)
+      root.pending = null
+    }
+  }
+
+  Variants {
+    model: root.handles.map(handle => handle.id)
+    delegate: Component {
+      PanelWindow {
+        id: panel
+        required property string modelData
+        readonly property var handle: root.handles.find(item => item.id === modelData) ?? null
+        readonly property bool vertical: handle?.axis === "x"
+        readonly property int reach: handle ? Math.min(116, Math.round((handle.end - handle.start) * 0.65)) : 0
+        readonly property int origin: handle ? Math.round((handle.start + handle.end - reach) / 2) : 0
+        visible: !!handle && !!root.monitor
+        screen: root.monitor
+        anchors { top: true; left: true; right: vertical; bottom: !vertical }
+        margins.top: vertical ? origin : 0
+        margins.left: vertical ? 0 : origin
+        implicitWidth: vertical ? 1 : reach
+        implicitHeight: vertical ? reach : 1
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        WlrLayershell.namespace: "omarchy-spaces-divider"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region { item: pointer }
+
+        MouseArea {
+          id: pointer
+          readonly property bool highlighted: containsMouse || pressed
+          width: panel.vertical ? 12 : panel.reach
+          height: panel.vertical ? panel.reach : 12
+          x: panel.vertical ? (panel.handle?.boundary ?? 0) - width / 2 : 0
+          y: panel.vertical ? 0 : (panel.handle?.boundary ?? 0) - height / 2
+          preventStealing: true
+          hoverEnabled: true
+          cursorShape: panel.vertical ? Qt.SplitHCursor : Qt.SplitVCursor
+          function position(mouse) { return panel.vertical ? x + mouse.x : y + mouse.y }
+          onPressed: mouse => root.begin(panel.handle, position(mouse))
+          onPositionChanged: mouse => { if (pressed) root.move(position(mouse)) }
+          onReleased: mouse => {
+            root.move(position(mouse))
+            root.gesture = null
+          }
+          onCanceled: root.gesture = null
+
+          Rectangle {
+            anchors.centerIn: parent
+            property real length: Math.min(panel.reach, pointer.highlighted ? 84 : 48)
+            readonly property int thickness: pointer.highlighted ? 8 : 6
+            width: panel.vertical ? thickness : length
+            height: panel.vertical ? length : thickness
+            radius: thickness / 2
+            color: pointer.highlighted ? Commons.Color.accent : Qt.alpha(Commons.Color.foreground, 0.77)
+            border.width: 1
+            border.color: Qt.alpha(Commons.Color.background, 0.8)
+            Behavior on length { NumberAnimation { duration: Commons.Style.duration(110); easing.type: Easing.OutCubic } }
+          }
+        }
+      }
+    }
+  }
+}

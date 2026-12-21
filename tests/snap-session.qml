@@ -19,7 +19,7 @@ ShellRoot {
   }
 
   function submit() {
-    snap.submit(snap.available[0], changes)
+    snap.submit(snap.available[0], changes, changes, false)
     expect(!!snap.pending, "Falta la solicitud de ubicación")
     return snap.pending.sequence
   }
@@ -29,7 +29,11 @@ ShellRoot {
     snap.workspaceId = 1
     snap.notice(["snap", "area", snap.targetScreen.name, 0, 0, 1600, 960, 10, 10, 10, 10, 5, 5, 5, 5, 2])
     snap.focusRequested.connect(address => focused.push(address))
+    snap.notice(["snap", "reset", "0xabc"])
+    overview.open(true)
     snap.openPicker()
+    snap.notice(["snap", "key", "0xabc", snap.targetScreen.name, "start", "full"])
+    expect(snap.showingPicker, "Soltar Super al final de un ajuste viejo cerró el selector nuevo")
     expect(!snap.observingClicks, "El selector dejó pasar el clic sin observador")
     snap.drag("watch")
     expect(snap.observingClicks, "El observador activo no pudo iniciar un arrastre")
@@ -71,7 +75,12 @@ ShellRoot {
       test.expect(overview.handlesSwitches && !snap.pending && focused.length === 1, "La grilla perdió el foco")
       overview.reveal = 1
       overview.dismiss()
+      const group = { layout: snap.available[0], members: test.changes.concat([{ address: "def", index: 1 }]) }
+      snap.restore(group, overview.targetScreen, 1)
+      test.expect(!!snap.pending, "No se envió la restauración del grupo")
+      const request = snap.pending.sequence
       overview.open(true)
+      snap.confirmed(request, true)
       afterReopen.start()
     }
   }

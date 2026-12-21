@@ -6,10 +6,10 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/confirm-window-transition",
-      "commit": "f5ea459d13df00d568541249d8a344babd204f9e",
+      "branch": null,
+      "commit": "f96deb4e72450b4aab24f905e2359c3894a96ab0",
       "files": {
-        "Overview.qml": "4524800da2626278",
+        "Overview.qml": "b3f3ec0bebe0960c",
         "PreviewFade.qml": "1dc220db930a4769",
         "PreviewMotion.qml": "22dc4d18d7e558c0",
         "WindowCapture.qml": "43ac885e2bcfc4d9",
@@ -18,14 +18,14 @@
         "WindowTitlebar.qml": "b76ff7ece5fabbbf",
         "hypr/focus-highlight.lua": "e19fad24b458c642",
         "hypr/modifier-release.lua": "4d3a78acac9bbdca",
-        "hypr/overview.lua": "b7c9823dc615e6ae",
-        "hypr/spaces.lua": "b1759c23cd922c87",
+        "hypr/overview.lua": "60ab4e3ccd17b80e",
+        "hypr/spaces.lua": "e776ac5bc38b1b75",
         "hypr/window-frame.lua": "0bff413b3cc51071",
         "lib/switcher.js": "350790e033a5f0f8"
       },
-      "fingerprint": "sha256:c4e1957b8e9dca27f0582667b51e007bca4aa859b1813a145da983189b095707",
+      "fingerprint": "sha256:ccde6d454c3cabc8878360dcecc12593bf9a335a1212792e210b4559ae4afd6c",
       "inputs": {
-        "Overview.qml#*": "4524800da2626278",
+        "Overview.qml#*": "b3f3ec0bebe0960c",
         "PreviewFade.qml#*": "1dc220db930a4769",
         "PreviewMotion.qml#*": "22dc4d18d7e558c0",
         "WindowCapture.qml#*": "43ac885e2bcfc4d9",
@@ -34,53 +34,64 @@
         "WindowTitlebar.qml#*": "b76ff7ece5fabbbf",
         "hypr/focus-highlight.lua#*": "e19fad24b458c642",
         "hypr/modifier-release.lua#*": "4d3a78acac9bbdca",
-        "hypr/overview.lua#*": "b7c9823dc615e6ae",
-        "hypr/spaces.lua#*": "b1759c23cd922c87",
+        "hypr/overview.lua#*": "60ab4e3ccd17b80e",
+        "hypr/spaces.lua#*": "e776ac5bc38b1b75",
         "hypr/window-frame.lua#*": "0bff413b3cc51071",
         "lib/switcher.js#*": "350790e033a5f0f8"
       },
       "signals": {},
       "uncommittedFiles": [
         "Overview.qml",
-        "PreviewMotion.qml",
-        "WindowPreview.qml"
+        "hypr/overview.lua"
       ]
     },
     "evidence": [
       {
-        "command": "tests/run.sh",
-        "durationMs": 15434,
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-21T19:32:02.036Z",
+        "source": "attested",
+        "summary": "Lectura del apilado con número de solicitud: se descarta si la grilla cerró o se reabrió. departingMembers solo se eleva con una selección confirmada y se limpia al interrumpir.",
+        "tool": "Hyprland y Quickshell"
+      },
+      {
+        "command": "QT_QUICK_BACKEND=software bash tests/run.sh",
+        "durationMs": 17065,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "4b17d0da8cc54534f11450c5c5334ac89541dadc4057b5664ab5535f82dee645",
-        "recordedAt": "2026-12-21T12:54:12.862Z",
+        "outputSha256": "76eacb376179ff88cded7ab0d921ac11923a98621c896a6657420aa7f81b5a25",
+        "recordedAt": "2026-12-21T19:32:19.164Z",
         "source": "witnessed",
         "summary": "exit code 0"
-      },
-      {
-        "kind": "review",
-        "outcome": "pass",
-        "recordedAt": "2026-12-21T12:54:55.914Z",
-        "source": "attested",
-        "summary": "Hyprland confirma la elección una vez y entrega el foco antes del retorno visual. Un atajo nuevo interrumpe la animación anterior y su cierre pendiente. Las pruebas con el compositor y la suite completa verificaron el orden de las demás ventanas, foco y cancelación.",
-        "tool": "Revisión y pruebas en Hyprland aislado"
       }
     ],
     "limitations": [],
-    "mode": "full",
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-21T12:54:56.173Z",
+    "recordedAt": "2026-12-21T19:32:19.245Z",
     "result": "verified",
-    "runId": "20261221T125357Z-8e09f6",
+    "runId": "20261221T193201Z-0d3515",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "full audit requested: previous coverage is not reused"
+        "2 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "hypr/overview.lua#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "Overview.qml#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        }
+      ],
       "suggestedScope": [
-        "whole unit spaces.alt-grave: inventory every read, mutation and long-running operation, classify each mutation (optimistic, pending-first or server-confirmed) and review its transitions, concurrency, rollback and reconciliation"
+        "hypr/overview.lua (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "Overview.qml (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -96,7 +107,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Hyprland confirma la elección una vez y entrega el foco antes del retorno visual. Un atajo nuevo interrumpe la animación anterior y su cierre pendiente. Las pruebas con el compositor y la suite completa verificaron el orden de las demás ventanas, foco y cancelación.",
-    "report": "runs/20261221T125357Z-8e09f6.json"
+    "summary": "Lectura del apilado con número de solicitud: se descarta si la grilla cerró o se reabrió. departingMembers solo se eleva con una selección confirmada y se limpia al interrumpir.",
+    "report": "runs/20261221T193201Z-0d3515.json"
   }
 }

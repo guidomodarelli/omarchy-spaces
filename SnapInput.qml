@@ -22,7 +22,7 @@ FocusScope {
       event.accepted = true
     } else if (event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R || event.key === Qt.Key_Meta) {
       // Super + arrastre desde el interior de la ventana conserva el selector.
-      return
+      if (mode === "assist") dismissed()
     } else navigate(event)
   }
   MouseArea {

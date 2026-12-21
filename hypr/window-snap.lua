@@ -12,9 +12,38 @@ local function original_geometry(window, titlebar)
 end
 
 local function fit(window, box, titlebar, original)
-  placements[window.address] = { original = original or geometry.capture(window), box = box }
+  local previous = original or geometry.capture(window)
   geometry.ensure_floating(window)
   geometry.fit(window, box, titlebar)
+  -- Guardar la geometría aceptada por el cliente (p. ej. celdas de una
+  -- terminal), no la del cuadro intermedio de una animación de Hyprland.
+  placements[window.address] = { original = previous, box = box, actual = geometry.capture(window),
+    workspace = window.workspace and window.workspace.id, stable = window.stable_id }
+end
+
+-- Un ajuste independiente, incluso muy pequeño, invalida el grupo. La
+-- tolerancia de restauración de Super + flechas no se aplica a esta decisión.
+function placement.current(window)
+  local saved = window and placements[window.address]
+  if not saved or not window.mapped or window.hidden or window.pinned or not window.floating
+      or (window.fullscreen or 0) ~= 0 or saved.stable ~= window.stable_id
+      or not window.workspace or window.workspace.id ~= saved.workspace then return false end
+  local at, size = window.at, window.size
+  return at.x == saved.actual.x and at.y == saved.actual.y
+    and size.x == saved.actual.width and size.y == saved.actual.height
+end
+
+function placement.needs_resize(window, next_box)
+  local box = placements[window.address].box
+  return next_box.x ~= box.x or next_box.y ~= box.y or next_box.width ~= box.width or next_box.height ~= box.height
+end
+
+-- Deslizar el separador conserva tanto la geometría anterior al primer
+-- ajuste como el orden de las ventanas y el foco del teclado.
+function placement.resize(window, box)
+  local saved = placements[window.address]
+  fit(window, box, geometry.titlebar(window), saved.original)
+  return saved.box
 end
 
 local function matches(position, size, box_position, box_size)
@@ -67,10 +96,12 @@ local function snap(direction)
   if restore then
     placements[window.address] = nil
     geometry.restore(window, original)
+    if placement.changed then placement.changed(window) end
     return
   end
 
   fit(window, geometry.tiled_box(area, horizontal, vertical, gaps), titlebar, original)
+  if placement.changed then placement.changed(window, horizontal, vertical) end
 end
 
 -- Un ajuste desde el selector tiene la misma memoria de restauración que

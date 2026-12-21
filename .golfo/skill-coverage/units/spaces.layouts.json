@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "spaces.layouts",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Spaces",
+    "page": null,
+    "section": null,
+    "subflow": "Diseñar y guardar distribuciones de ventanas"
+  },
+  "entries": [
+    {
+      "path": "SnapEditor.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapDiagram.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapLayouts.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapPicker.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/snap-layouts.mjs",
+      "symbol": "*"
+    },
+    {
+      "path": "SnapButton.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "i18n/es.json",
+      "symbol": "*"
+    },
+    {
+      "path": "i18n/en.json",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

@@ -1,3 +1,4 @@
+local modifier_release = ...
 local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$")
 local geometry = dofile(directory .. "/window-geometry.lua")
 local placement = dofile(directory .. "/window-snap.lua")
@@ -7,9 +8,11 @@ if drag then hl.plugin.load(drag) end
 
 local namespace = "omarchy-spaces-snap"
 hl.layer_rule({ match = { namespace = "^" .. namespace .. "$" }, no_anim = true, animation = "none" })
+hl.layer_rule({ match = { namespace = "^omarchy-spaces-divider$" }, no_anim = true, animation = "none" })
 local function send(...)
   hl.dispatch(hl.dsp.event(namespace .. " " .. table.concat({ ... }, " ")))
 end
+local group_action = loadfile(directory .. "/snap-groups.lua")(placement, geometry, send)
 
 -- La previsualización usa la misma área que los atajos, incluidos los márgenes
 -- asimétricos y las barras de escritorio, en píxeles lógicos del monitor.
@@ -28,7 +31,32 @@ local function usable(window)
     and window.monitor and not window.pinned
 end
 
+-- Esperar a que se suelte Super permite encadenar izquierda + arriba sin
+-- poner una capa de teclado delante de la ventana que se está acomodando.
+local pending
+placement.changed = function(window, horizontal, vertical)
+  pending = nil
+  send("reset", window.address)
+  if usable(window) and (horizontal or vertical) then
+    pending = { address = window.address, workspace = window.workspace.id,
+      horizontal = horizontal or "full", vertical = vertical or "full" }
+  end
+end
+
+modifier_release.on_release(function(modifier)
+  if modifier ~= "SUPER" or not pending then return end
+  local selection = pending
+  pending = nil
+  local window = hl.get_active_window()
+  if usable(window) and window.address == selection.address and window.workspace.id == selection.workspace
+      and hl.get_current_submap() ~= "omarchy-spaces-overview" then
+    omarchy_spaces_snap_metrics()
+    send("key", window.address, window.monitor.name, selection.horizontal, selection.vertical)
+  end
+end)
+
 o.bind("SUPER + Z", "Elegir una distribución de ventanas", function()
+  pending = nil
   local window = hl.get_active_window()
   if not usable(window) then return end
   omarchy_spaces_snap_metrics()
@@ -69,11 +97,15 @@ local function resolve(workspace_id, items, dropped)
   return matches
 end
 
-function _G.omarchy_spaces_snap_apply(request, workspace_id, items, dropped)
+function _G.omarchy_spaces_snap_apply(request, workspace_id, items, dropped, action)
   if not integer(request) then return end
   local matches = resolve(workspace_id, items, dropped)
   if not matches then
     send("rejected", request)
+    return
+  end
+  if action and action ~= "place" then
+    send(group_action(action, matches), request)
     return
   end
   for _, match in ipairs(matches) do

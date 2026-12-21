@@ -193,13 +193,17 @@ Con `omarchy-hyprland-titlebars` 0.7.4, ejecutá `bash extras/titlebars/build.sh
 
 Si antes cargabas estos módulos desde system-config, quitá sus cuatro líneas de bindings.lua al actualizar. El setup de system-config lo hace automáticamente. Para probar el traslado desde un escritorio flotante a uno en mosaico, ejecutá `bash tests/floating-move.sh 4` con el número del destino.
 
-### Distribuir ventanas
+### Distribuir ventanas y recuperar grupos
 
 Con **Super + Z**, señalá una zona para ver el espacio que ocupará la ventana. Hacé clic para ubicarla. También podés usar **Tab** para cambiar de diseño, las **flechas** para elegir una zona y **Enter** para confirmar. **Esc** o un clic fuera del selector lo cierran. Con el observador de arrastres instalado, podés llevar la ventana hasta la zona desde su título o manteniendo **Super** y arrastrando desde cualquier punto de la ventana.
 
 Para abrir el selector directamente al mover la ventana, acercá el puntero al centro del borde superior. En los laterales y abajo se previsualiza la mitad correspondiente. En las esquinas se muestra un cuadrante. Soltá para confirmar o alejate del borde para moverla libremente.
 
-**Nuevo diseño** (**N**) abre el editor. Dividí las zonas en filas o columnas, arrastrá los separadores y guardá el resultado. Para modificar o eliminar un diseño guardado hacé clic en su nombre o seleccionalo y pulsá **E**. Se admiten seis diseños propios de hasta ocho zonas. Sus nombres y proporciones se guardan en `${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-spaces/snap-layouts.json`.
+Cuando quede una zona libre, elegí la siguiente ventana entre las del mismo escritorio o pulsá **Esc** para terminar. También funciona con **Super + flechas**. Para un cuadrante mantené **Super** mientras combinás dos flechas y soltalo al terminar. Al ubicar dos o más ventanas, **Super + Tab** muestra el grupo como un escritorio en miniatura entre las demás ventanas. Al elegirlo, todas sus ventanas vuelven al frente juntas. Las ventanas también se pueden seleccionar por separado.
+
+Para cambiar las proporciones del grupo, arrastrá el separador que comparten dos ventanas vecinas: se ajustan juntas y el grupo se conserva, sin modificar el diseño guardado. Si movés o redimensionás una ventana del grupo por su cuenta, el grupo se disuelve y deja de aparecer en **Super + Tab**.
+
+**Nuevo diseño** (**N**) abre el editor. Dividí las zonas en filas o columnas, arrastrá los separadores y guardá el resultado. Para modificar o eliminar un diseño guardado hacé clic en su nombre o seleccionalo y pulsá **E**. Se admiten seis diseños propios de hasta ocho zonas. Sus nombres y proporciones se guardan en `${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-spaces/snap-layouts.json`. Los grupos duran hasta que se cierren sus ventanas o se reinicie el shell.
 
 #### Activar las vistas previas de arrastre
 
@@ -210,8 +214,10 @@ bash extras/snap/build.sh
 hyprctl reload
 ```
 
-El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic, el editor y los atajos. El observador solo envía el movimiento de ventanas al shell y detecta clics para cerrar el selector mientras la capa está abierta.
+El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic, el editor, las sugerencias y los atajos. El observador solo envía el movimiento de ventanas al shell y detecta clics para cerrar el selector mientras la capa está abierta.
 
 `bash tests/run.sh` compara la geometría de Lua y la vista previa en 1.600 posiciones. También verifica el cierre del selector y, con Quickshell y jq instalados, la recuperación de los diseños después de errores de lectura o escritura.
 
 Si están instalados Sway y Quickshell en Omarchy, la misma suite ejecuta el plugin en una sesión Wayland aislada para simular respuestas tardías del compositor.
+
+En un escritorio de prueba con dos o más ventanas flotantes, `wtype` y `input.resolve_binds_by_sym` activado, `bash tests/snap-keyboard.sh` distribuye dos ventanas en mitades y recupera el grupo mientras se vuelve a abrir **Super + Tab**. En el mismo escritorio, con `foot`, `grim` e ImageMagick, `bash tests/overview-cancel.sh` comprueba que cancelar **Super + Tab** con **Esc** deja delante y con el foco la ventana que ya estaba activa.
