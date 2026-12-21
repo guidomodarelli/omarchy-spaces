@@ -17,7 +17,7 @@ Item {
     id: snap
     onActiveChanged: if (active) {
       slide.interrupt()
-      overview.interruptForSlide()
+      overview.interruptForSnap()
     }
     onFocusRequested: address => overview.focusSelection(address)
   }

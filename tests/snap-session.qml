@@ -81,6 +81,22 @@ ShellRoot {
     interval: 1400
     onTriggered: {
       test.expect(overview.handlesSwitches && !snap.pending && focused.length === 1, "El cierre anterior cambió el foco")
+      snap.openPicker()
+      test.expect(snap.showingPicker && !overview.opened, "Mission Control siguió abierto sobre el selector")
+      overview.toggleMissionControl()
+      test.expect(overview.handlesSwitches && !snap.active, "La grilla no recuperó el control")
+      snap.openPicker()
+      test.expect(snap.showingPicker && !overview.opened && !overview.closing, "La entrada de la grilla tapó el selector")
+      afterInterruption.start()
+    }
+  }
+
+  Timer {
+    id: afterInterruption
+    interval: 600
+    onTriggered: {
+      test.expect(snap.showingPicker && !overview.opened && overview.reveal === 0 && focused.length === 1,
+        "La animación interrumpida volvió a dibujar la grilla o cambió el foco")
       console.log("Interrupciones de Spaces verificadas")
       Qt.quit()
     }

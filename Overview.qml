@@ -427,8 +427,12 @@ Item {
   // fire the modifier-release shortcut after a click, and without this the next
   // Alt + ` would follow the already cancelled gesture.
   function dismiss() {
-    cancelledGesture = activeGesture
+    releaseGesture()
     close()
+  }
+
+  function releaseGesture() {
+    cancelledGesture = activeGesture
     if (mode === "single") Hyprland.dispatch("function() omarchy_spaces_finish_preview(" + activeGesture + ") end")
     else Hyprland.dispatch('hl.dsp.submap("reset")')
   }
@@ -727,9 +731,19 @@ Item {
   // El desplazamiento horizontal ya tiene un destino. La salida anterior
   // no debe taparlo ni volver a enfocar su propio escritorio.
   function interruptForSlide() {
+    interruptForOverlay(closing)
+  }
+
+  // El selector toma el teclado incluso si la grilla recién empieza a entrar.
+  function interruptForSnap() {
+    interruptForOverlay(true)
+  }
+
+  function interruptForOverlay(retireView) {
     pendingFocus.stop()
     pendingWorkspace.stop()
-    if (!opened || !closing) return
+    if (!opened || !retireView) return
+    if (!closing) releaseGesture()
     takeControl()
     revealAnimation.stop()
     opened = false
