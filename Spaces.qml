@@ -13,9 +13,21 @@ Item {
   property var shell: null
   property var manifest: null
 
+  SnapSession {
+    id: snap
+    onActiveChanged: if (active) {
+      slide.interrupt()
+      overview.interruptForSlide()
+    }
+    onFocusRequested: address => overview.focusSelection(address)
+  }
+
   Overview {
     id: overview
-    onHandlesSwitchesChanged: if (handlesSwitches) slide.interrupt()
+    onHandlesSwitchesChanged: if (handlesSwitches) {
+      snap.cancel()
+      slide.interrupt()
+    }
     omarchyPath: root.omarchyPath
     shell: root.shell
     manifest: root.manifest
@@ -23,6 +35,9 @@ Item {
 
   Slide {
     id: slide
-    onActiveChanged: if (active) overview.interruptForSlide()
+    onActiveChanged: if (active) {
+      snap.cancel()
+      overview.interruptForSlide()
+    }
   }
 }

@@ -2,6 +2,16 @@ local monitor = { x = 0, y = 0, width = 1920, height = 1080, scale = 1, reserved
 local window = { address = "0x1", at = { x = 100, y = 130 }, size = { x = 720, y = 480 },
   fullscreen = 0, floating = true, mapped = true, monitor = monitor }
 local keys, events = {}, {}
+
+-- El compositor redimensiona desde el centro y redondea los dos límites
+-- por separado. Reproducir el cruce del origen en el borde externo del test.
+local function rounded(value)
+  return value < 0 and math.ceil(value - 0.5) or math.floor(value + 0.5)
+end
+local function resized(position, previous, length)
+  local start = position - (length - previous) / 2
+  return rounded(start), rounded(start + length) - rounded(start)
+end
 -- Same shape Hyprland returns: CSS gaps as tables, border and title bar as numbers.
 local config = {
   ["general.gaps_out"] = { top = 10, right = 10, bottom = 10, left = 10 },
@@ -24,7 +34,12 @@ hl = {
   dispatch = function(callback) callback() end,
   dsp = { window = {
     move = function(options) return function() window.at = { x = options.x, y = options.y } end end,
-    resize = function(options) return function() window.size = { x = options.x, y = options.y } end end,
+    resize = function(options)
+      return function()
+        window.at.x, window.size.x = resized(window.at.x, window.size.x, options.x)
+        window.at.y, window.size.y = resized(window.at.y, window.size.y, options.y)
+      end
+    end,
     float = function(options) return function() window.floating = options.action == "on" end end,
     fullscreen = function(options)
       return function() window.fullscreen = options.action == "unset" and 0 or 1 end
@@ -136,5 +151,12 @@ keys["SUPER + RIGHT"]()
 expect(967, 68, 941, 1000)
 keys["SUPER + RIGHT"]()
 expect(100, 130, 720, 480)
+
+-- De una mitad lateral impar a la fila superior de ancho par, con el
+-- centro todavía cerca del origen tras soltar la barra de título.
+monitor.width, monitor.height, monitor.reserved = 1600, 960, {}
+window.at, window.size = { x = 92, y = 36 }, { x = 781, y = 906 }
+keys["SUPER + UP"]()
+expect(12, 42, 1576, 431)
 
 print("Geometría flotante con gaps de tiling, centrado, restauración y cuadrantes verificados.")

@@ -1,4 +1,12 @@
 {
   "desktop.defaultName": "Desktop %1",
-  "window.untitled": "Window"
+  "window.untitled": "Window",
+  "snap.halves": "Halves",
+  "snap.wide": "Two thirds",
+  "snap.columns": "Three columns",
+  "snap.main": "Main and two",
+  "snap.quarters": "Quarters",
+  "snap.rows": "Two rows",
+  "snap.drop": "Drop onto a zone",
+  "snap.pick": "Choose a zone"
 }

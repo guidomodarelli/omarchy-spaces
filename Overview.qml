@@ -347,6 +347,10 @@ Item {
     root.closedWindow = null
   }
 
+  function focusSelection(address) {
+    if (!opened || closing) pendingFocus.start(address)
+  }
+
   function select(window) {
     if (!window || !root.windows.includes(window)) return
     const address = String(window.address || "").replace(/^0x/, "")

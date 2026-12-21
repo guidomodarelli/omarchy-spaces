@@ -1,0 +1,9 @@
+{
+  "groups": [
+    {
+      "name": "Geometría de mitades y cuadrantes",
+      "files": ["hypr/window-geometry.lua", "lib/snap-layouts.mjs"],
+      "tests": ["tests/snap-geometry.test.mjs", "tests/snap-geometry-driver.lua"]
+    }
+  ]
+}

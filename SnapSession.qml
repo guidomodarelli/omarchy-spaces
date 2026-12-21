@@ -1,0 +1,217 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import qs.Commons as Commons
+import "lib/snap-layouts.mjs" as Layouts
+import "lib/snap-groups.mjs" as Groups
+
+Item {
+  id: root
+
+  property string mode: "idle"
+  property var targetScreen: null
+  property var areas: ({})
+  readonly property var area: areas[targetScreen?.name ?? ""] ?? null
+  property string address: ""
+  property int workspaceId: 0
+  property var choice: null
+  property bool draggingPicker: false
+  property bool fromPicker: false
+  property bool dropped: false
+  property var pending: null
+  property double sequence: 0
+  property bool observingClicks: false
+  readonly property var windows: Hyprland.toplevels.values
+  readonly property bool interactive: mode === "picker"
+  readonly property bool showingPicker: mode === "picker" || (mode === "drag" && draggingPicker)
+  readonly property bool active: interactive || (mode === "drag" && (draggingPicker || !!choice))
+  readonly property var preview: choice && area ? Layouts.boxFor(area, choice.layout.zones[choice.index]) : null
+  readonly property var available: Layouts.presets
+  // Pasar el puntero por otro monitor no debe cerrar el editor ni el selector.
+  readonly property int activeWorkspace: targetScreen ? Hyprland.monitorFor(targetScreen)?.activeWorkspace?.id ?? 0 : 0
+  signal focusRequested(string address)
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  function translate(key) { return strings.t(key) }
+  function title(design) { return design.name || translate("snap." + design.id) }
+
+  SnapOverlay {
+    id: overlay
+    session: root
+  }
+
+  function cancel() {
+    confirmation.stop()
+    pending = null
+    mode = "idle"
+    choice = null
+    draggingPicker = false
+    fromPicker = false
+    dropped = false
+    address = ""
+  }
+
+  function findWindow(id) {
+    return windows.find(window => Groups.addressOf(window) === id)
+  }
+
+  function start(id, screen) {
+    if (!screen || !areas[screen.name] || !Groups.inRegularWorkspace(findWindow(id))) return false
+    const workspace = Hyprland.monitorFor(screen)?.activeWorkspace?.id ?? 0
+    if (workspace <= 0) return false
+    targetScreen = screen
+    workspaceId = workspace
+    address = id
+    Hyprland.refreshToplevels()
+    return true
+  }
+
+  function openPicker() {
+    draggingPicker = false
+    choice = null
+    mode = "picker"
+  }
+
+  // El observador ya verificó que es un traslado real, no una selección de
+  // texto, un cambio de tamaño o el arrastre de un archivo.
+  function drag(action, id, x, y) {
+    if (action === "watch") {
+      if (mode === "picker") observingClicks = true
+      return
+    }
+    if (action === "click") {
+      if (targetScreen) overlay.releasedOutside(x - targetScreen.x, y - targetScreen.y)
+      return
+    }
+    if (action === "cancel") {
+      if (mode === "drag") cancel()
+      return
+    }
+    const screen = Quickshell.screens.find(monitor => x >= monitor.x && y >= monitor.y
+      && x < monitor.x + monitor.width && y < monitor.y + monitor.height)
+    if (mode !== "drag" || id !== address || targetScreen !== screen) {
+      const keepPicker = mode === "picker" && screen === targetScreen
+      cancel()
+      if (!start(id, screen)) return
+      observingClicks = true
+      fromPicker = keepPicker
+      draggingPicker = keepPicker
+      mode = "drag"
+      refreshAreas()
+    }
+    const localX = x - screen.x
+    const localY = y - screen.y
+    const edge = Layouts.edgeTarget(localX, localY, area)
+    if (edge?.picker) draggingPicker = true
+    else if (draggingPicker && !overlay.nearPicker(localX, localY) && (!fromPicker || edge)) draggingPicker = false
+    choice = draggingPicker ? overlay.hit(localX, localY) : edge
+    if (action !== "drop") return
+    // La suelta puede abrir el selector y terminar después con clic o Enter.
+    dropped = true
+    if (choice) place(choice.layout, choice.index, id)
+    else if (draggingPicker && overlay.nearPicker(localX, localY)) openPicker()
+    else cancel()
+  }
+
+  function keyboard(id, monitor) {
+    cancel()
+    if (start(id, Quickshell.screens.find(screen => screen.name === monitor))) openPicker()
+  }
+
+  function member(id, index) {
+    return { address: id, index, stable: String(findWindow(id)?.lastIpcObject?.stableId ?? "") }
+  }
+
+  function place(design, index, id) {
+    if (pending || !design?.zones[index] || !findWindow(id)) return
+    const next = member(id, index)
+    submit(design, [next])
+  }
+
+  function submit(design, changes) {
+    if (!area || !targetScreen) return
+    const items = changes.map(change => {
+      const box = Layouts.boxFor(area, design.zones[change.index])
+      return Object.assign({}, change, box, { x: box.x + targetScreen.x, y: box.y + targetScreen.y })
+    })
+    sequence = Math.max(sequence + 1, Date.now())
+    const command = Groups.placementCommand(sequence, workspaceId, items, dropped)
+    dropped = false
+    if (!command) {
+      console.warn("Spaces.snap operación=ubicar motivo=geometría_inválida")
+      cancel()
+      return
+    }
+    pending = { sequence, address: changes[0].address }
+    mode = "idle"
+    choice = null
+    draggingPicker = false
+    confirmation.restart()
+    Hyprland.dispatch(command)
+  }
+
+  function confirmed(request, accepted) {
+    if (!pending || request !== pending.sequence) return
+    const target = pending.address
+    cancel()
+    if (accepted) focusRequested(target)
+  }
+
+  Timer {
+    id: confirmation
+    interval: 1200
+    onTriggered: {
+      if (!root.pending) return
+      console.warn("Spaces.snap operación=ubicar dependencia=Hyprland motivo=sin_confirmación solicitud=" + root.pending.sequence)
+      root.cancel()
+    }
+  }
+
+  function refreshAreas() {
+    Hyprland.dispatch("function() if omarchy_spaces_snap_metrics then omarchy_spaces_snap_metrics() end end")
+  }
+  // En un inicio en frío aún no llega el primer evento de Hyprland. Esperar
+  // al monitor evita perder las métricas del primer arrastre tras iniciar sesión.
+  Component.onCompleted: if (Hyprland.focusedMonitor) refreshAreas()
+
+  function notice(parts) {
+    const action = parts[1]
+    if (action === "area") {
+      const values = parts.slice(3).map(Number)
+      const sides = offset => ({ left: values[offset], top: values[offset + 1], right: values[offset + 2], bottom: values[offset + 3] })
+      areas = Object.assign({}, areas, { [parts[2]]: { x: values[0], y: values[1], width: values[2], height: values[3],
+        outer: sides(4), inner: sides(8), border: values[12] } })
+    } else if (action === "applied" || action === "rejected") confirmed(Number(parts[2]), action === "applied")
+    else if (action === "open") {
+      observingClicks = false
+      keyboard(parts[2].replace(/^0x/, ""), parts[3])
+    }
+  }
+
+  onActiveWorkspaceChanged: if (mode !== "drag" && workspaceId !== activeWorkspace) cancel()
+
+  Connections {
+    target: Hyprland
+    function onFocusedMonitorChanged() {
+      if (Hyprland.focusedMonitor) root.refreshAreas()
+    }
+    function onRawEvent(event) {
+      if (event.name === "omarchy-spaces-drag") {
+        const fields = String(event.data).split(" ")
+        root.drag(fields[0], fields[1], Number(fields[2]), Number(fields[3]))
+      } else if (event.name === "custom") {
+        const data = String(event.data)
+        if (data.startsWith("omarchy-spaces-snap ")) root.notice(data.split(" "))
+        else if (data.startsWith("omarchy-spaces-switcher ")) root.cancel()
+      } else if (event.name === "pin") {
+        Hyprland.refreshToplevels()
+      } else if (event.name === "closewindow") {
+        const id = String(event.data).replace(/^0x/, "")
+        if (root.address === id) root.cancel()
+      } else if (event.name === "configreloaded" || event.name === "monitoradded" || event.name === "monitorremoved") {
+        root.cancel()
+        root.refreshAreas()
+      }
+    }
+  }
+}

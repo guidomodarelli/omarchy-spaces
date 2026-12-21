@@ -2,6 +2,7 @@ local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$")
 local geometry = dofile(directory .. "/window-geometry.lua")
 local size_tolerance = geometry.size_tolerance
 local unsnapped = {}
+local placement = {}
 
 local function matches(position, size, box_position, box_size)
   return math.abs(position - box_position) <= size_tolerance and math.abs(size - box_size) <= size_tolerance
@@ -64,6 +65,16 @@ local function snap(direction)
   geometry.fit(window, geometry.tiled_box(area, horizontal, vertical, gaps), titlebar)
 end
 
+-- Un ajuste desde el selector tiene la misma memoria de restauración que
+-- Super + flechas. No perder el tamaño previo al volver a activar el grupo.
+function placement.apply(window, box)
+  local titlebar = geometry.titlebar(window)
+  if not unsnapped[window.address] then unsnapped[window.address] = geometry.capture(window) end
+  geometry.ensure_floating(window)
+  geometry.fit(window, box, titlebar)
+  hl.dispatch(hl.dsp.window.alter_zorder({ window = window, mode = "top" }))
+end
+
 hl.on("window.close", function(window)
   unsnapped[window.address] = nil
 end)
@@ -76,3 +87,5 @@ for direction, description in pairs({
 }) do
   o.rebind("SUPER + " .. direction, description, function() snap(direction) end)
 end
+
+return placement

@@ -1,3 +1,4 @@
+-- Mitades y cuadrantes deben coincidir con lib/snap-layouts.mjs. Probar ambos en tests/snap-geometry.test.mjs.
 local geometry = {}
 
 -- Some terminals round requested sizes to whole character cells.
@@ -74,8 +75,18 @@ function geometry.tiled_box(area, horizontal, vertical, gaps)
 end
 
 function geometry.set(window, box)
-  hl.dispatch(hl.dsp.window.resize({ window = window, x = box.width, y = box.height, relative = false }))
-  hl.dispatch(hl.dsp.window.move({ window = window, x = box.x, y = box.y, relative = false }))
+  local resize = hl.dsp.window.resize({ window = window, x = box.width, y = box.height, relative = false })
+  local move = hl.dsp.window.move({ window = window, x = box.x, y = box.y, relative = false })
+  hl.dispatch(resize)
+  hl.dispatch(move)
+  -- Hyprland redimensiona desde el centro. Al cruzar el origen con un
+  -- incremento impar puede redondear medio píxel hacia afuera en cada borde.
+  -- Corregir solo ese desfase, ya en destino y antes del siguiente cuadro.
+  local size = window.size
+  if size.x == box.width + 1 or size.y == box.height + 1 then
+    hl.dispatch(resize)
+    hl.dispatch(move)
+  end
 end
 
 function geometry.titlebar(window)
