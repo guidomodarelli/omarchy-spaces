@@ -1,0 +1,106 @@
+import QtQuick
+import Quickshell
+import "Plugin" as Plugin
+
+// La sesión aislada usa un compositor Wayland sin Hyprland para controlar
+// cuándo llega cada confirmación, incluso después de cancelar o vencer.
+ShellRoot {
+  id: test
+  Plugin.Spaces { id: app }
+  readonly property var snap: app.children.find(child => child instanceof Plugin.SnapSession)
+  readonly property var overview: app.children.find(child => child instanceof Plugin.Overview)
+  readonly property var slide: app.children.find(child => child instanceof Plugin.Slide)
+  readonly property var changes: [{ address: "abc", index: 0 }]
+  property var focused: []
+  property double expired: 0
+
+  function expect(condition, message) {
+    if (!condition) throw new Error(message)
+  }
+
+  function submit() {
+    snap.submit(snap.available[0], changes)
+    expect(!!snap.pending, "Falta la solicitud de ubicación")
+    return snap.pending.sequence
+  }
+
+  function run() {
+    snap.targetScreen = Quickshell.screens[0]
+    snap.workspaceId = 1
+    snap.notice(["snap", "area", snap.targetScreen.name, 0, 0, 1600, 960, 10, 10, 10, 10, 5, 5, 5, 5, 2])
+    snap.focusRequested.connect(address => focused.push(address))
+    snap.openPicker()
+    expect(!snap.observingClicks, "El selector dejó pasar el clic sin observador")
+    snap.drag("watch")
+    expect(snap.observingClicks, "El observador activo no pudo iniciar un arrastre")
+    snap.cancel()
+
+    snap.mode = "drag"
+    snap.address = "abc"
+    snap.drag("drop", "abc", 800, 2)
+    expect(snap.mode === "picker" && snap.dropped, "El selector perdió el origen del arrastre")
+    const cancelled = submit()
+    expect(!snap.dropped, "La siguiente ventana heredó un traslado anterior")
+    snap.cancel()
+    const current = submit()
+    snap.confirmed(cancelled, true)
+    expect(!focused.length && snap.pending?.sequence === current, "Una respuesta vieja reemplazó el pedido actual")
+    snap.confirmed(current, true)
+    snap.confirmed(current, true)
+    expect(focused.length === 1 && focused[0] === "abc", "El foco debe confirmarse una sola vez")
+
+    const interrupted = submit()
+    slide.active = true
+    snap.confirmed(interrupted, true)
+    expect(!snap.pending && focused.length === 1, "La ubicación interrumpió el cambio de escritorio")
+    slide.interrupt()
+
+    expired = submit()
+    afterTimeout.start()
+  }
+
+  Timer {
+    id: afterTimeout
+    interval: 1400
+    onTriggered: {
+      test.expect(!snap.pending, "El pedido no venció al faltar la respuesta del compositor")
+      snap.confirmed(test.expired, true)
+      const superseded = test.submit()
+      overview.open(true)
+      snap.confirmed(superseded, true)
+      test.expect(overview.handlesSwitches && !snap.pending && focused.length === 1, "La grilla perdió el foco")
+      overview.reveal = 1
+      overview.dismiss()
+      overview.open(true)
+      afterReopen.start()
+    }
+  }
+
+  Timer {
+    id: afterReopen
+    interval: 1400
+    onTriggered: {
+      test.expect(overview.handlesSwitches && !snap.pending && focused.length === 1, "El cierre anterior cambió el foco")
+      snap.openPicker()
+      test.expect(snap.showingPicker && !overview.opened, "Mission Control siguió abierto sobre el selector")
+      overview.toggleMissionControl()
+      test.expect(overview.handlesSwitches && !snap.active, "La grilla no recuperó el control")
+      snap.openPicker()
+      test.expect(snap.showingPicker && !overview.opened && !overview.closing, "La entrada de la grilla tapó el selector")
+      afterInterruption.start()
+    }
+  }
+
+  Timer {
+    id: afterInterruption
+    interval: 600
+    onTriggered: {
+      test.expect(snap.showingPicker && !overview.opened && overview.reveal === 0 && focused.length === 1,
+        "La animación interrumpida volvió a dibujar la grilla o cambió el foco")
+      console.log("Interrupciones de Spaces verificadas")
+      Qt.quit()
+    }
+  }
+
+  Component.onCompleted: Qt.callLater(run)
+}

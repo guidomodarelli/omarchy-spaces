@@ -1,7 +1,21 @@
 local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$")
 local geometry = dofile(directory .. "/window-geometry.lua")
 local size_tolerance = geometry.size_tolerance
-local unsnapped = {}
+local placements = {}
+local placement = {}
+
+-- La posición anterior solo vale mientras la ventana siga en la última
+-- zona aplicada. También puede ser un tercio o una zona personalizada.
+local function original_geometry(window, titlebar)
+  local previous = placements[window.address]
+  if previous and geometry.fills(window, previous.box, titlebar) then return previous.original end
+end
+
+local function fit(window, box, titlebar, original)
+  placements[window.address] = { original = original or geometry.capture(window), box = box }
+  geometry.ensure_floating(window)
+  geometry.fit(window, box, titlebar)
+end
 
 local function matches(position, size, box_position, box_size)
   return math.abs(position - box_position) <= size_tolerance and math.abs(size - box_size) <= size_tolerance
@@ -28,13 +42,9 @@ local function snap(direction)
   local gaps = geometry.tiling_gaps()
   local titlebar = geometry.titlebar(window)
   local horizontal, vertical
-  local original = unsnapped[window.address]
-  if original and window.floating and (window.fullscreen or 0) == 0 then
+  local original = original_geometry(window, titlebar)
+  if original then
     horizontal, vertical = current_halves(window, area, gaps, titlebar)
-  end
-  if not horizontal and not vertical then
-    original = geometry.capture(window)
-    unsnapped[window.address] = original
   end
 
   local restore = false
@@ -55,17 +65,24 @@ local function snap(direction)
   end
 
   if restore then
-    unsnapped[window.address] = nil
+    placements[window.address] = nil
     geometry.restore(window, original)
     return
   end
 
-  geometry.ensure_floating(window)
-  geometry.fit(window, geometry.tiled_box(area, horizontal, vertical, gaps), titlebar)
+  fit(window, geometry.tiled_box(area, horizontal, vertical, gaps), titlebar, original)
+end
+
+-- Un ajuste desde el selector tiene la misma memoria de restauración que
+-- Super + flechas. No perder el tamaño previo al volver a activar el grupo.
+function placement.apply(window, box)
+  local titlebar = geometry.titlebar(window)
+  fit(window, box, titlebar, original_geometry(window, titlebar))
+  hl.dispatch(hl.dsp.window.alter_zorder({ window = window, mode = "top" }))
 end
 
 hl.on("window.close", function(window)
-  unsnapped[window.address] = nil
+  placements[window.address] = nil
 end)
 
 for direction, description in pairs({
@@ -76,3 +93,5 @@ for direction, description in pairs({
 }) do
   o.rebind("SUPER + " .. direction, description, function() snap(direction) end)
 end
+
+return placement

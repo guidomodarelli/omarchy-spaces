@@ -187,7 +187,29 @@ Con `omarchy-hyprland-titlebars` 0.7.4, ejecutá `bash extras/titlebars/build.sh
 
 - Super + Alt + F alterna el ancho completo.
 - Super + flechas acomoda la ventana en mitades o esquinas.
+- Super + Z abre el selector de distribuciones para la ventana activa.
 - Super + Alt + C centra la ventana al 80 %.
 - Al pasar a un escritorio en mosaico se conservan el tamaño y la posición de la ventana flotante en el mismo monitor.
 
 Si antes cargabas estos módulos desde system-config, quitá sus cuatro líneas de bindings.lua al actualizar. El setup de system-config lo hace automáticamente. Para probar el traslado desde un escritorio flotante a uno en mosaico, ejecutá `bash tests/floating-move.sh 4` con el número del destino.
+
+### Distribuir ventanas
+
+Con **Super + Z**, señalá una zona para ver el espacio que ocupará la ventana. Hacé clic para ubicarla. También podés usar **Tab** para cambiar de diseño, las **flechas** para elegir una zona y **Enter** para confirmar. **Esc** o un clic fuera del selector lo cierran. Con el observador de arrastres instalado, podés llevar la ventana hasta la zona desde su título o manteniendo **Super** y arrastrando desde cualquier punto de la ventana.
+
+Para abrir el selector directamente al mover la ventana, acercá el puntero al centro del borde superior. En los laterales y abajo se previsualiza la mitad correspondiente. En las esquinas se muestra un cuadrante. Soltá para confirmar o alejate del borde para moverla libremente.
+
+#### Activar las vistas previas de arrastre
+
+El paso `omarchy_spaces` del setup de system-config compila el observador. Para una instalación independiente, con las dependencias de desarrollo de Hyprland, ejecutá lo siguiente desde el plugin y repetilo al actualizar Hyprland o hyprutils.
+
+```bash
+bash extras/snap/build.sh
+hyprctl reload
+```
+
+El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic y los atajos. El observador solo envía el movimiento de ventanas al shell y detecta clics para cerrar el selector mientras la capa está abierta.
+
+`bash tests/run.sh` compara la geometría de Lua y la vista previa en 1.600 posiciones. También verifica el cierre del selector.
+
+Si están instalados Sway y Quickshell en Omarchy, la misma suite ejecuta el plugin en una sesión Wayland aislada para simular respuestas tardías del compositor.

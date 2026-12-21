@@ -1,4 +1,12 @@
 {
   "desktop.defaultName": "Escritorio %1",
-  "window.untitled": "Ventana"
+  "window.untitled": "Ventana",
+  "snap.halves": "Mitades",
+  "snap.wide": "Dos tercios",
+  "snap.columns": "Tres columnas",
+  "snap.main": "Principal y dos",
+  "snap.quarters": "Cuadrantes",
+  "snap.rows": "Dos filas",
+  "snap.drop": "Soltá sobre una zona",
+  "snap.pick": "Elegí una zona"
 }

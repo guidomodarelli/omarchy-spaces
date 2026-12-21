@@ -1,0 +1,49 @@
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { test } from "node:test"
+import { boxFor, fromSides } from "../lib/snap-layouts.mjs"
+
+// Contrato compartido con geometry.tiled_box. El monitor de Lua es global,
+// la vista de QML local. El protocolo compara x, y, ancho y alto globales.
+test("la previsualización coincide píxel a píxel con Lua en las ocho posiciones", () => {
+  const seed = 20261221
+  let state = seed
+  const random = limit => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state % limit
+  }
+  const input = []
+  const previews = []
+  const separator = "\x1f"
+  for (let i = 0; i < 200; i++) {
+    const monitor = { x: random(6000) - 3000, y: random(1000) - 500,
+      width: 1600 + random(2577), height: 900 + random(1600), scale: [1, 1.25, 1.5, 2][i % 4], transform: i % 8 }
+    const margins = () => ({ left: random(26), top: random(40), right: random(26), bottom: random(30) })
+    const reserved = margins()
+    const rotated = monitor.transform % 2 === 1
+    const width = Math.floor((rotated ? monitor.height : monitor.width) / monitor.scale)
+    const height = Math.floor((rotated ? monitor.width : monitor.height) / monitor.scale)
+    const area = { x: reserved.left, y: reserved.top, width: width - reserved.left - reserved.right,
+      height: height - reserved.top - reserved.bottom, outer: margins(), inner: margins(), border: random(6) }
+    for (const horizontal of ["start", "end", "full"]) {
+      for (const vertical of ["start", "end", "full"]) {
+        const choice = fromSides(horizontal, vertical)
+        if (!choice) continue
+        const box = boxFor(area, choice.layout.zones[choice.index])
+        previews.push([box.x + monitor.x, box.y + monitor.y, box.width, box.height, "."].join(separator))
+        input.push([...Object.values(monitor), ...Object.values(reserved), ...Object.values(area.outer),
+          ...Object.values(area.inner), area.border, horizontal, vertical, "."].join(separator))
+      }
+    }
+  }
+  const result = spawnSync(process.env.SPACES_LUA || "lua", ["tests/snap-geometry-driver.lua"], {
+    input: input.join("\n") + "\n"
+  })
+  assert.equal(result.status, 0, result.stderr?.toString() || result.error?.message)
+  assert.equal(result.stderr.length, 0)
+  const actual = result.stdout.toString().trimEnd().split("\n")
+  assert.equal(actual.length, previews.length)
+  for (let i = 0; i < previews.length; i++)
+    assert.equal(actual[i], previews[i], "Semilla " + seed + ", caso " + input[i])
+  assert.ok(result.stdout.equals(Buffer.from(previews.join("\n") + "\n")))
+})

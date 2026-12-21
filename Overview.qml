@@ -305,13 +305,11 @@ Item {
   }
 
   /**
-   * Alt + Tab (window-cycle.lua) chose another window. A pending focus from a
-   * click stops, so it does not take that choice back. With the view open it
-   * holds the keyboard and Hyprland would ignore the focus, so window-cycle.lua
-   * sends the address: the view closes and focuses that window as soon as the
-   * layer releases the keyboard (pendingFocus).
+   * Alt + Tab cancela el foco anterior. Tanto la grilla como el selector de
+   * zonas retienen el teclado hasta que se oculte su capa. SnapSession cierra
+   * el selector al recibir este mismo evento.
    *
-   * @param {string} address Window address, or "" when the view was closed.
+   * @param {string} address Destino diferido, vacío si Hyprland ya lo enfocó.
    */
   function yieldFocus(address) {
     pendingFocus.stop()
@@ -320,7 +318,7 @@ Item {
       return
     }
     const hex = String(address || "").replace(/^0x/, "")
-    if (!root.opened || !/^[0-9a-f]+$/i.test(hex)) return
+    if (!/^[0-9a-f]+$/i.test(hex)) return
     if (exitView.active) {
       // Leaving toward a desktop (goToSpace): the newer choice wins. The zoom
       // stops drawing over the chosen window and the desktop is no longer
@@ -330,7 +328,7 @@ Item {
       root.opened = false
       root.closing = false
       root.reveal = 0
-    } else if (!root.closing) root.dismiss()
+    } else if (root.opened && !root.closing) root.dismiss()
     // Several Tabs while it is still closing keep only the latest window.
     pendingFocus.start(hex)
   }
@@ -345,6 +343,10 @@ Item {
     root.markedWindow = root.windows[index] ?? null
     root.initialIndex = index - root.gestureSteps
     root.closedWindow = null
+  }
+
+  function focusSelection(address) {
+    if (!opened || closing) pendingFocus.start(address)
   }
 
   function select(window) {
@@ -423,8 +425,12 @@ Item {
   // fire the modifier-release shortcut after a click, and without this the next
   // Alt + ` would follow the already cancelled gesture.
   function dismiss() {
-    cancelledGesture = activeGesture
+    releaseGesture()
     close()
+  }
+
+  function releaseGesture() {
+    cancelledGesture = activeGesture
     if (mode === "single") Hyprland.dispatch("function() omarchy_spaces_finish_preview(" + activeGesture + ") end")
     else Hyprland.dispatch('hl.dsp.submap("reset")')
   }
@@ -723,9 +729,19 @@ Item {
   // El desplazamiento horizontal ya tiene un destino. La salida anterior
   // no debe taparlo ni volver a enfocar su propio escritorio.
   function interruptForSlide() {
+    interruptForOverlay(closing)
+  }
+
+  // El selector toma el teclado incluso si la grilla recién empieza a entrar.
+  function interruptForSnap() {
+    interruptForOverlay(true)
+  }
+
+  function interruptForOverlay(retireView) {
     pendingFocus.stop()
     pendingWorkspace.stop()
-    if (!opened || !closing) return
+    if (!opened || !retireView) return
+    if (!closing) releaseGesture()
     takeControl()
     revealAnimation.stop()
     opened = false
