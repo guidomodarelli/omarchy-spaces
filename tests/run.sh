@@ -9,6 +9,9 @@ done
 python3 -m unittest discover -s extras/touchpad-pinch/tests -p 'test_*.py'
 qml_runner=$(command -v qmltestrunner || printf '%s' /usr/lib/qt6/bin/qmltestrunner)
 QT_QPA_PLATFORM=offscreen "$qml_runner" -input tests
+if command -v qs >/dev/null && command -v jq >/dev/null; then
+  bash tests/snap-storage.sh
+fi
 if command -v qs >/dev/null && command -v sway >/dev/null && [[ -d ${OMARCHY_PATH:-/usr/share/omarchy}/shell/Commons ]]; then
   bash tests/snap-session.sh
 fi

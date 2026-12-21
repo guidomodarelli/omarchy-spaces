@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { test } from "node:test"
-import { boxFor, fromSides } from "../lib/snap-layouts.mjs"
+import { boxFor, divide, fromSides, readLayouts, zone } from "../lib/snap-layouts.mjs"
 
 // Contrato compartido con geometry.tiled_box. El monitor de Lua es global,
 // la vista de QML local. El protocolo compara x, y, ancho y alto globales.
@@ -14,6 +14,15 @@ test("la previsualización coincide píxel a píxel con Lua en las ocho posicion
   }
   const input = []
   const previews = []
+  // Construir las mismas zonas con las acciones del editor y volver a
+  // leerlas como si se hubiera reiniciado el shell.
+  const halves = divide([zone()], 0, "x")
+  const layouts = [
+    { name: "halves", zones: halves },
+    { name: "rows", zones: divide([zone()], 0, "y") },
+    { name: "quarters", zones: divide(divide(halves, 1, "y"), 0, "y") }
+  ]
+  const saved = readLayouts(JSON.parse(JSON.stringify({ version: 1, layouts })))
   const separator = "\x1f"
   for (let i = 0; i < 200; i++) {
     const monitor = { x: random(6000) - 3000, y: random(1000) - 500,
@@ -30,6 +39,9 @@ test("la previsualización coincide píxel a píxel con Lua en las ocho posicion
         const choice = fromSides(horizontal, vertical)
         if (!choice) continue
         const box = boxFor(area, choice.layout.zones[choice.index])
+        const design = saved.find(layout => layout.name === choice.layout.id)
+        const index = design.name === "quarters" ? [0, 2, 1, 3][choice.index] : choice.index
+        assert.deepEqual(boxFor(area, design.zones[index]), box)
         previews.push([box.x + monitor.x, box.y + monitor.y, box.width, box.height, "."].join(separator))
         input.push([...Object.values(monitor), ...Object.values(reserved), ...Object.values(area.outer),
           ...Object.values(area.inner), area.border, horizontal, vertical, "."].join(separator))

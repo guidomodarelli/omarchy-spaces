@@ -199,6 +199,8 @@ Con **Super + Z**, señalá una zona para ver el espacio que ocupará la ventana
 
 Para abrir el selector directamente al mover la ventana, acercá el puntero al centro del borde superior. En los laterales y abajo se previsualiza la mitad correspondiente. En las esquinas se muestra un cuadrante. Soltá para confirmar o alejate del borde para moverla libremente.
 
+**Nuevo diseño** (**N**) abre el editor. Dividí las zonas en filas o columnas, arrastrá los separadores y guardá el resultado. Para modificar o eliminar un diseño guardado hacé clic en su nombre o seleccionalo y pulsá **E**. Se admiten seis diseños propios de hasta ocho zonas. Sus nombres y proporciones se guardan en `${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-spaces/snap-layouts.json`.
+
 #### Activar las vistas previas de arrastre
 
 El paso `omarchy_spaces` del setup de system-config compila el observador. Para una instalación independiente, con las dependencias de desarrollo de Hyprland, ejecutá lo siguiente desde el plugin y repetilo al actualizar Hyprland o hyprutils.
@@ -208,8 +210,8 @@ bash extras/snap/build.sh
 hyprctl reload
 ```
 
-El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic y los atajos. El observador solo envía el movimiento de ventanas al shell y detecta clics para cerrar el selector mientras la capa está abierta.
+El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic, el editor y los atajos. El observador solo envía el movimiento de ventanas al shell y detecta clics para cerrar el selector mientras la capa está abierta.
 
-`bash tests/run.sh` compara la geometría de Lua y la vista previa en 1.600 posiciones. También verifica el cierre del selector.
+`bash tests/run.sh` compara la geometría de Lua y la vista previa en 1.600 posiciones. También verifica el cierre del selector y, con Quickshell y jq instalados, la recuperación de los diseños después de errores de lectura o escritura.
 
 Si están instalados Sway y Quickshell en Omarchy, la misma suite ejecuta el plugin en una sesión Wayland aislada para simular respuestas tardías del compositor.

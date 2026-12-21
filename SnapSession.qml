@@ -20,13 +20,15 @@ Item {
   property bool dropped: false
   property var pending: null
   property double sequence: 0
+  property int editing: -1
   property bool observingClicks: false
   readonly property var windows: Hyprland.toplevels.values
-  readonly property bool interactive: mode === "picker"
+  readonly property bool interactive: mode === "picker" || mode === "edit"
   readonly property bool showingPicker: mode === "picker" || (mode === "drag" && draggingPicker)
   readonly property bool active: interactive || (mode === "drag" && (draggingPicker || !!choice))
   readonly property var preview: choice && area ? Layouts.boxFor(area, choice.layout.zones[choice.index]) : null
-  readonly property var available: Layouts.presets
+  readonly property var available: Layouts.presets.concat(store.saved)
+  readonly property alias storage: store
   // Pasar el puntero por otro monitor no debe cerrar el editor ni el selector.
   readonly property int activeWorkspace: targetScreen ? Hyprland.monitorFor(targetScreen)?.activeWorkspace?.id ?? 0 : 0
   signal focusRequested(string address)
@@ -34,6 +36,15 @@ Item {
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   function translate(key) { return strings.t(key) }
   function title(design) { return design.name || translate("snap." + design.id) }
+
+  SnapLayouts {
+    id: store
+    onCommitted: index => {
+      if (root.mode !== "edit") return
+      root.mode = "picker"
+      root.choice = index >= 0 ? { layout: root.available[Layouts.presets.length + index], index: 0 } : null
+    }
+  }
 
   SnapOverlay {
     id: overlay
@@ -64,6 +75,15 @@ Item {
     address = id
     Hyprland.refreshToplevels()
     return true
+  }
+
+  function showEditor(index) {
+    if (store.writing || !store.ready) return
+    store.issue = ""
+    editing = index
+    choice = null
+    draggingPicker = false
+    mode = "edit"
   }
 
   function openPicker() {

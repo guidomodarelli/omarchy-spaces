@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { boxFor, edgeTarget, fromSides } from "../lib/snap-layouts.mjs"
+import { boxFor, divide, edgeTarget, fromSides, maxSavedLayouts, maxZones, minSpan,
+  moveDivider, presets, readLayouts, units, validZones, zone } from "../lib/snap-layouts.mjs"
 
 const area = {
   x: 0, y: 26, width: 1920, height: 1054,
@@ -23,4 +24,55 @@ test("cuatro esquinas y cuatro lados previsualizan la misma zona que el teclado"
   ]) assert.deepEqual(edgeTarget(x, y, area), fromSides(horizontal, vertical))
   const first = edgeTarget(0, 0, area)
   assert.deepEqual(boxFor(area, first.layout.zones[first.index]), { x: 12, y: 38, width: 941, height: 508 })
+})
+
+test("todos los diseños predefinidos se pueden guardar sin solapamientos", () => {
+  for (const layout of presets) assert.ok(validZones(layout.zones), layout.id)
+})
+
+test("se puede dividir una zona, ajustar las proporciones y reutilizarlas en otra pantalla", () => {
+  const halves = divide([zone()], 0, "x")
+  const original = divide(halves, 1, "y")
+  const wide = moveDivider(original, "x", 60, 86)
+  const custom = moveDivider(wide, "y", 60, 45)
+  assert.deepEqual(custom, [zone(0, 0, 86), zone(86, 0, 34, 45), zone(86, 45, 34, 75)])
+  assert.equal(original[0].width, 60)
+  assert.equal(halves.length, 2)
+  const document = { version: 1, layouts: [{ name: "Edición", zones: custom }] }
+  const restored = readLayouts(JSON.parse(JSON.stringify(document)))
+  assert.deepEqual(restored, document.layouts)
+  const second = { ...area, width: 2561 }
+  const left = boxFor(second, restored[0].zones[0])
+  const right = boxFor(second, restored[0].zones[1])
+  assert.equal(right.x - left.x - left.width, 2 * (area.inner.left + area.border))
+  assert.equal(right.x + right.width, second.width - area.outer.right - area.border)
+})
+
+test("los límites del editor impiden áreas vacías o imposibles de seleccionar", () => {
+  const initial = presets[0].zones
+  for (const to of [-300, 0, 130, 999]) {
+    const zones = moveDivider(initial, "x", 60, to)
+    assert.equal(Math.min(...zones.map(tile => tile.width)), minSpan)
+    assert.ok(validZones(zones))
+  }
+  assert.equal(moveDivider(initial, "y", units, 20), initial)
+  const quarters = presets.find(layout => layout.id === "quarters").zones
+  let zones = quarters
+  for (let index = 3; index >= 0; index--) zones = divide(zones, index, "x")
+  assert.equal(zones.length, maxZones)
+  assert.equal(divide(zones, 0, "y"), zones)
+  assert.equal(divide(zones, 0, "x"), zones)
+  assert.ok(validZones(zones))
+})
+
+test("un archivo con versión desconocida, zonas inválidas o nombres repetidos queda sin sobrescribir", () => {
+  const layout = { name: "Trabajo", zones: presets[0].zones }
+  assert.deepEqual(readLayouts({ version: 1, layouts: [] }), [])
+  for (const invalid of [null, {}, { version: 2, layouts: [layout] },
+    { version: 1, layouts: [layout, layout] }, { version: 1, layouts: [{ ...layout, name: " " }] },
+    { version: 1, layouts: Array.from({ length: maxSavedLayouts + 1 }, (_, index) => ({ ...layout, name: String(index) })) }])
+    assert.equal(readLayouts(invalid), null)
+  for (const zones of [[zone()], [zone(0, 0, 61), zone(60, 0, 60)], [zone(0, 0, 59), zone(60, 0, 60)],
+    [zone(0, 0, 60), zone(70, 0, 60)], [zone(0.1, 0, 60), zone(60, 0, 60)]])
+    assert.equal(readLayouts({ version: 1, layouts: [{ name: "Edición", zones }] }), null)
 })
