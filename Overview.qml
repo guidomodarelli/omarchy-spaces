@@ -9,14 +9,9 @@ import "lib/spaces.js" as Spaces
 import "lib/layout.mjs" as Layout
 import "lib/switcher.js" as Switcher
 
-// Window picker for the current space. Windows are drawn at the position and
-// size they have on screen, so they can be recognized by where they are. Two
-// modes: grid (Super + Tab or three fingers up), one card per window with a
-// miniature of the monitor, and single (Alt + `), one window at a time.
-// In both modes, like Mission Control, the window leaves its place on screen
-// and slides to its card or the miniature (reveal goes from 0 to 1), and on
-// selection it returns to its place. In single, switching windows is a
-// crossfade.
+// Super + Tab y el gesto hacia arriba abren la grilla de Mission Control.
+// Alt + grave mantiene el escritorio visible y superpone una sola captura
+// en su lugar real. El compositor conserva el foco hasta la confirmación.
 //
 // In grid, the Mission Control spaces bar is at the top: the space names,
 // which grow into miniatures when the mouse nears the top edge, on a second
@@ -37,6 +32,8 @@ Item {
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   property bool opened: false
+  readonly property bool gridOpen: opened && mode === "grid"
+  readonly property bool previewOpen: opened && mode === "single"
   readonly property var workspace: Hyprland.focusedMonitor?.activeWorkspace ?? Hyprland.focusedWorkspace
   property var targetScreen: null
   // El escritorio de salida queda detrás del zoom mientras Hyprland ya
@@ -50,7 +47,10 @@ Item {
   property int currentIndex: -1
   property int originWorkspaceId: 0
   // El índice de una ventana solo tiene sentido dentro de su escritorio.
-  onCurrentWorkspaceIdChanged: if (opened && ownsKeyboard) currentIndex = -1
+  onCurrentWorkspaceIdChanged: {
+    if (previewOpen) dismiss()
+    else if (opened && ownsKeyboard) currentIndex = -1
+  }
   property string mode: "grid"
   // Where the opening came from: "keyboard" (Alt + `, with Alt
   // held), "touchpad" or "shortcut" (Ctrl + Super + Up arrow). Unless it is
@@ -98,6 +98,8 @@ Item {
   // this one, so it does not flash back to its card.
   property var droppedWindow: null
   onWindowsChanged: {
+    if (previewOpen && markedWindow && !windows.includes(markedWindow)
+        && (markedWindow !== closedWindow || !windows.length)) dismiss()
     if (droppedWindow && !windows.includes(droppedWindow)) droppedWindow = null
     // Every removal keeps the mark on the window marked last, even when
     // several closes overlap and finish in another order.
@@ -116,10 +118,6 @@ Item {
   // Tab presses (and repeats) of that gesture: one press of Super + Tab leaves
   // the grid open on release (lib/switcher.js).
   property int gesturePresses: 0
-  // Mode of the gesture in progress ("grid" for Super + Tab, "single" for
-  // Alt + `): it decides what releasing does, even when the gesture reuses a
-  // view opened in the other mode.
-  property string gestureMode: "grid"
   // Minimum movement, in pixels, for pressing a card to count as a drag.
   readonly property int dragThreshold: 8
   // Over the spaces bar the window shrinks, as on the Mac: once on entering
@@ -184,19 +182,11 @@ Item {
   readonly property bool swipeClosing: swipeDirection === "down"
   // Duration of the grid transition, in milliseconds.
   readonly property int revealDuration: 380
-  // In single, the crossfade between one window and the next, and the size
-  // the new one grows from.
-  readonly property int singleSwitchDuration: 220
-  readonly property real singleSwitchScale: 0.94
   // Minimum finger travel for the grid to stay open (or close) on release;
   // below it, it goes back to how it was.
   readonly property real swipeCommitProgress: 0.25
   // Must match swipe_event in workspace-overview.lua.
   readonly property string swipeEventName: "omarchy-spaces-overview"
-
-  // Minimum side, in miniature pixels, of a very small window, so it can be
-  // seen and clicked.
-  readonly property int minimumWindowSide: 36
 
   // Current Omarchy desktop background: a link that Omarchy changes when
   // another background or theme is chosen. It is resolved when the picker
@@ -245,19 +235,21 @@ Item {
       }
       return
     }
-    Hyprland.refreshWorkspaces()
+    if (mode === "grid") {
+      Hyprland.refreshWorkspaces()
+      refreshBackground()
+    }
     Hyprland.refreshToplevels()
     const monitor = Hyprland.focusedMonitor
-    refreshBackground()
     targetScreen = Quickshell.screens.find(screen => monitor && screen.name === monitor.name)
       || Quickshell.screens[0]
     revealAnimation.stop()
     closing = false
-    reveal = 0
+    reveal = mode === "single" ? 1 : 0
     spacesExpanded = false
     resetDrag()
     opened = !!targetScreen
-    if (opened && animate) animateReveal(1)
+    if (opened && animate && mode === "grid") animateReveal(1)
   }
 
   function animateReveal(target) {
@@ -268,12 +260,12 @@ Item {
     revealAnimation.start()
   }
 
-  // Closes by returning each window to its place; a picker that has not
-  // unfolded yet closes immediately.
+  // La grilla vuelve a su posición. La captura ya está en su lugar.
   function close() {
     if (!opened) return
     takeControl()
-    if (reveal <= 0) {
+    if (mode === "single" || reveal <= 0) {
+      reveal = 0
       revealAnimation.stop()
       closing = false
       opened = false
@@ -323,6 +315,10 @@ Item {
    */
   function yieldFocus(address) {
     pendingFocus.stop()
+    if (root.previewOpen) {
+      root.dismiss()
+      return
+    }
     const hex = String(address || "").replace(/^0x/, "")
     if (!root.opened || !/^[0-9a-f]+$/i.test(hex)) return
     if (exitView.active) {
@@ -355,12 +351,32 @@ Item {
     if (!window || !root.windows.includes(window)) return
     const address = String(window.address || "").replace(/^0x/, "")
     if (!/^[0-9a-f]+$/i.test(address)) return
-    // The chosen one returns to its place above the others.
+    // Durante la confirmación la capa conserva la última ventana visible.
     root.currentIndex = root.windows.indexOf(window)
+    if (root.mode === "single") {
+      if (!root.previewOpen || root.closing) return
+      root.cancelledGesture = root.activeGesture
+      root.closing = true
+      previewTimeout.restart()
+      Hyprland.dispatch('function() omarchy_spaces_finish_preview(' + root.activeGesture
+        + ', "0x' + address + '", ' + root.originWorkspaceId + ') end')
+      return
+    }
     // The keyboard is released first (dismiss goes to closing): while the
     // layer holds it exclusively, Hyprland ignores any focus change.
     root.dismiss()
     pendingFocus.start(address)
+  }
+
+  // Si se recarga la configuración en plena confirmación, liberar la
+  // pantalla sin volver a cambiar el foco.
+  Timer {
+    id: previewTimeout
+    interval: 500
+    onTriggered: {
+      console.warn("Spaces: Hyprland no confirmó la selección " + root.activeGesture)
+      root.close()
+    }
   }
 
   /**
@@ -409,7 +425,8 @@ Item {
   function dismiss() {
     cancelledGesture = activeGesture
     close()
-    Hyprland.dispatch('hl.dsp.submap("reset")')
+    if (mode === "single") Hyprland.dispatch("function() omarchy_spaces_finish_preview(" + activeGesture + ") end")
+    else Hyprland.dispatch('hl.dsp.submap("reset")')
   }
 
   function activeWindowIndex() {
@@ -427,6 +444,7 @@ Item {
     if (phase === "start") {
       if (direction !== "up" && direction !== "down") return
       if (direction === "down" && (!opened || mode !== "grid")) return
+      if (previewOpen) dismiss()
       const expand = direction === "up" && opened && !closing && mode === "grid" && ownsKeyboard
       if (opened && !ownsKeyboard) {
         cancelledGesture = activeGesture
@@ -478,7 +496,8 @@ Item {
    * enlarged, or closes it if open, like Ctrl + Up arrow on the Mac.
    */
   function toggleMissionControl() {
-    if (opened && !closing) {
+    if (previewOpen) dismiss()
+    else if (opened && !closing) {
       dismiss()
       return
     }
@@ -683,6 +702,7 @@ Item {
   // Al reabrir la grilla se retira el zoom, incluso durante la espera de
   // Hyprland o el fundido. El destino del clic ya se pidió y se conserva.
   function takeControl() {
+    previewTimeout.stop()
     horizontalSwitch.cancel()
     interruptInput()
   }
@@ -798,7 +818,7 @@ Item {
   readonly property string overviewSwitchEventName: "omarchy-spaces-overview-switch"
   readonly property string swipeDoneFunction: "omarchy_spaces_slide_done"
   readonly property string overviewVisibleGlobal: "omarchy_spaces_overview_visible"
-  readonly property bool handlesSwitches: opened && !closing
+  readonly property bool handlesSwitches: gridOpen && !closing
   onHandlesSwitchesChanged: Hyprland.dispatch("function() " + overviewVisibleGlobal + " = " + handlesSwitches + " end")
   readonly property int switchMs: 320
 
@@ -810,7 +830,7 @@ Item {
     if (closing) interruptForSlide()
     interruptInput()
     pendingWorkspace.stop()
-    if (!handlesSwitches || mode !== "grid" || reveal < 1) {
+    if (!handlesSwitches || reveal < 1) {
       horizontalSwitch.cancel()
       finishSwitch(token)
       return
@@ -843,11 +863,13 @@ Item {
       }
       if (parts[0] === root.switcherEventName) {
         if (parts[1] === "mission-control") root.toggleMissionControl()
-        // Alt + Tab (window-cycle.lua) focuses another window: a pending focus
-        // from a click here must not take it back.
-        else if (parts[1] === "focus-elsewhere") root.yieldFocus(parts[2] ?? "")
+        else if ((parts[1] === "cancel" || parts[1] === "picked") && root.mode === "single"
+            && Number(parts[2]) === root.activeGesture) {
+          root.cancelledGesture = root.activeGesture
+          root.close()
+        } else if (parts[1] === "focus-elsewhere") root.yieldFocus(parts[2] ?? "")
         else if (parts[1] === "gesture" && parts.length >= 7)
-          root.handleGesture(Number(parts[2]), Number(parts[3]), Number(parts[4]), parts[5] === "true", parts[6])
+          root.handleGesture(Number(parts[2]), Number(parts[3]), Number(parts[4]), parts[5] === "true", parts[6], parts.slice(7))
         return
       }
       if (parts[0] === root.overviewSwitchEventName && parts.length >= 4) {
@@ -881,25 +903,30 @@ Item {
     return { x: position[0] - targetScreen.x, y: position[1] - targetScreen.y, width: size[0], height: size[1] }
   }
 
-  // Alt + ` (hypr/overview.lua): one call per
-  // Tab press and one more, with finish, when the modifier is released.
-  function handleGesture(serial, identifier, steps, finish, mode) {
+  // Cada pulsación cambia la marca. La liberación del modificador confirma
+  // la última ventana sin enfocar las que se recorrieron por el camino.
+  function handleGesture(serial, identifier, steps, finish, mode, decoration) {
       if (serial <= root.latestSerial || identifier === root.cancelledGesture) return
       root.latestSerial = serial
       root.gestureSteps = steps
       root.takeControl()
       if (identifier !== root.activeGesture) {
         root.activeGesture = identifier
-        // An already open picker (for example, from the touchpad) is reused:
-        // Tab advances from the window it has marked, without closing it and
-        // reopening it. The keyboard takes over, so it releases the keyboard
-        // it had taken for Escape, arrows and Enter.
+        // Al cambiar de modo conservamos la marca y retiramos inmediatamente
+        // la capa anterior, aunque la grilla esté en plena animación.
         const reuse = root.opened && !root.closing && root.currentIndex >= 0
         root.source = "keyboard"
-        if (!root.opened || root.closing) root.mode = mode === "single" ? "single" : "grid"
+        const nextMode = mode === "single" ? "single" : "grid"
+        if (root.mode !== nextMode || (root.closing && root.mode === "single")) {
+          revealAnimation.stop()
+          root.opened = false
+          root.closing = false
+          root.reveal = 0
+          root.mode = nextMode
+        }
         root.initialIndex = reuse ? root.currentIndex : root.activeWindowIndex()
         root.gesturePresses = 0
-        root.gestureMode = mode === "single" ? "single" : "grid"
+        if (nextMode === "single") singlePanel.decoration = decoration
       }
       const count = root.windows.length
       // steps is negative when going backwards (a held gesture with direction -1).
@@ -907,7 +934,7 @@ Item {
       if (finish) {
         // Super + Tab once and released: the grid stays open, like three
         // fingers up, and takes the keyboard for arrows, Enter and Escape.
-        if (root.opened && !root.closing && Switcher.staysOpenOnRelease(root.gestureMode, root.gesturePresses)) {
+        if (root.opened && !root.closing && Switcher.staysOpenOnRelease(root.mode, root.gesturePresses)) {
           root.source = "shortcut"
           root.currentIndex = index
         } else if (index >= 0) root.select(root.windows[index])
@@ -927,8 +954,8 @@ Item {
       root.toggleMissionControl()
     }
     function status(): string {
-      let previews = 0
-      const placed = []
+      let previews = singlePanel.ready ? 1 : 0
+      const placed = singlePanel.area ? [singlePanel.area] : []
       for (let index = 0; index < windowCards.count; index++) {
         const card = windowCards.itemAt(index)
         if (!card) continue
@@ -940,9 +967,12 @@ Item {
         switchProgress: horizontalSwitch.progress, pendingSwitch: horizontalSwitch.pendingToken, origin: root.originWorkspaceId,
         spacesSettling: barMotion.reordering, removingSpaceId: barMotion.removingId, draggedSpaceId: root.draggedSpaceId,
         mode: root.mode, windows: root.windows.length, selected: root.currentIndex,
+        previewNamespace: singlePanel.WlrLayershell.namespace, previewTitlebarHeight: singlePanel.barHeight,
+        previewOpacity: singlePanel.selectionOpacity, previewFadeDuration: singlePanel.fadeDuration,
+        previewScale: singlePanel.desktopScale, previewZooming: singlePanel.zooming, previewDesktopReady: singlePanel.desktopCaptured,
         windowWorkspaces: root.windows.map(window => window.workspace?.id),
         selectedAddress: String(root.windows[root.currentIndex]?.address ?? ""), previews,
-        background: root.backgroundPath, backdropReady: backdropImage.status === Image.Ready, backgroundReady: root.mode === "single" ? singleBackground.item?.status === Image.Ready : backdropImage.status === Image.Ready,
+        background: root.backgroundPath, backdropReady: backdropImage.status === Image.Ready, backgroundReady: backdropImage.status === Image.Ready,
         placed,
         spaces: root.spaces, spacesExpanded: root.spacesExpanded, spacesReveal: root.spacesReveal, spaceBoxes: root.spaceBoxes(),
         dragging: String(root.draggedWindow?.address ?? ""), dropTarget: root.dropTargetId })
@@ -956,7 +986,7 @@ Item {
     id: desktopBackground
     Image {
       visible: status === Image.Ready
-      source: root.opened ? root.backgroundSource : ""
+      source: root.gridOpen ? root.backgroundSource : ""
       sourceSize: root.backgroundDecodeSize
       fillMode: Image.PreserveAspectCrop
       asynchronous: true
@@ -964,17 +994,27 @@ Item {
     }
   }
 
+  WindowPreview {
+    id: singlePanel
+    screen: root.targetScreen
+    candidate: root.previewOpen ? root.windows[root.currentIndex] ?? null : null
+    windows: root.windows
+    geometryOf: window => root.geometryOf(window)
+    onChosen: root.select(candidate)
+    onDismissed: root.dismiss()
+    onCloseRequested: root.closeWindow(candidate)
+  }
+
   PanelWindow {
     id: panel
-    visible: root.opened
+    visible: root.gridOpen
     screen: root.targetScreen
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    // Opened from the touchpad it takes the keyboard for Escape, arrows and
-    // Enter; with Alt + ` Hyprland handles it, so it does not take it.
-    WlrLayershell.keyboardFocus: root.opened && root.ownsKeyboard && !root.closing && !pendingWorkspace.running
+    // Los gestos con un modificador todavía apretado los controla Hyprland.
+    WlrLayershell.keyboardFocus: root.gridOpen && root.ownsKeyboard && !root.closing && !pendingWorkspace.running
       ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-spaces-overview"
 
@@ -1019,7 +1059,7 @@ Item {
         id: backdropImage
         anchors.fill: parent
         visible: false
-        source: root.opened ? root.backgroundSource : ""
+        source: root.gridOpen ? root.backgroundSource : ""
         sourceSize: root.backgroundDecodeSize
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
@@ -1095,7 +1135,7 @@ Item {
           id: spaceItems
           // By id: a change in the spaces does not rebuild the whole bar.
           model: ScriptModel {
-            values: root.opened ? root.spaces : []
+            values: root.gridOpen ? root.spaces : []
             objectProp: "id"
           }
 
@@ -1428,132 +1468,6 @@ Item {
       textFormat: Text.PlainText
     }
 
-    // Single mode (Alt + `): one window at a time, in its place. The miniature
-    // and the title appear with reveal; the window goes apart, in horizontalSwitch.windowLayer.
-    Column {
-      id: singleColumn
-      visible: root.mode === "single"
-      opacity: root.reveal
-      anchors.centerIn: parent
-      spacing: 18
-
-      // The monitor as a miniature, with the same proportions.
-      Rectangle {
-        id: singleMap
-        readonly property real screenWidth: Math.max(1, root.targetScreen?.width ?? 1)
-        readonly property real screenHeight: Math.max(1, root.targetScreen?.height ?? 1)
-        readonly property real ratio: Math.min(panel.width * 0.82 / screenWidth, panel.height * 0.68 / screenHeight)
-        width: screenWidth * ratio
-        height: screenHeight * ratio
-        radius: 10
-        color: "#141a22"
-        border.color: "#4a5869"
-        border.width: 1
-        clip: true
-
-        Loader { id: singleBackground; anchors { fill: parent; margins: singleMap.border.width } sourceComponent: desktopBackground }
-
-        Repeater {
-          id: singleCards
-          model: ScriptModel { values: root.opened ? root.windows : [] }
-
-          // Place of the window in the miniature: the destination of
-          // singleWindow, and where to click to choose it.
-          delegate: Item {
-            id: card
-            required property var modelData
-            required property int index
-            readonly property var area: root.geometryOf(modelData)
-            readonly property bool selected: index === root.currentIndex
-            readonly property bool previewReady: preview.hasContent
-            readonly property bool hovered: pointer.containsMouse || closeButton.hovered
-            readonly property real fullWidth: Math.max(root.minimumWindowSide, (area?.width ?? singleMap.screenWidth / 2) * singleMap.ratio)
-            readonly property real fullHeight: Math.max(root.minimumWindowSide, (area?.height ?? singleMap.screenHeight / 2) * singleMap.ratio)
-
-            width: Math.min(fullWidth, singleMap.width)
-            height: Math.min(fullHeight, singleMap.height)
-            x: Math.max(0, Math.min(singleMap.width - width, area ? area.x * singleMap.ratio : (singleMap.width - width) / 2))
-            y: Math.max(0, Math.min(singleMap.height - height, area ? area.y * singleMap.ratio : (singleMap.height - height) / 2))
-
-            MouseArea {
-              id: pointer
-              anchors.fill: parent
-              enabled: card.selected
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.select(card.modelData)
-            }
-
-            // The flying window: with reveal 0 it covers the real window exactly
-            // and with reveal 1 it sits in the miniature. Only the marked one is
-            // seen; when switching windows, the previous one fades out and the
-            // new one appears with a slight zoom.
-            Rectangle {
-              id: singleWindow
-              parent: horizontalSwitch.windowLayer
-              visible: root.mode === "single" && opacity > 0
-              readonly property real targetX: singleColumn.x + singleMap.x + card.x
-              readonly property real targetY: singleColumn.y + singleMap.y + card.y
-              readonly property real startX: card.area ? card.area.x : targetX
-              readonly property real startY: card.area ? card.area.y : targetY
-              readonly property real startWidth: card.area ? card.area.width : card.width
-              readonly property real startHeight: card.area ? card.area.height : card.height
-              readonly property int frameWidth: 3
-              x: startX + (targetX - startX) * root.reveal
-              y: startY + (targetY - startY) * root.reveal
-              width: startWidth + (card.width - startWidth) * root.reveal
-              height: startHeight + (card.height - startHeight) * root.reveal
-              z: card.selected ? 2 : 1
-              opacity: card.selected ? 1 : 0
-              scale: card.selected ? 1 : root.singleSwitchScale
-              Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(root.singleSwitchDuration); easing.type: Easing.OutCubic } }
-              Behavior on scale { NumberAnimation { duration: Commons.Style.duration(root.singleSwitchDuration); easing.type: Easing.OutCubic } }
-              radius: 6 * root.reveal
-              // With no capture yet, the real window underneath shows through.
-              color: preview.hasContent ? "transparent" : Qt.rgba(0.149, 0.192, 0.243, root.reveal)
-
-              WindowCapture {
-                id: preview
-                anchors { fill: parent; margins: singleWindow.frameWidth * root.reveal }
-                windowHandle: card.modelData.wayland ?? null
-                // At the real window's resolution, sharp at the start and the end.
-                constraintSize: Qt.size(singleWindow.startWidth, singleWindow.startHeight)
-              }
-
-              Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                color: "transparent"
-                opacity: root.reveal
-                border.color: "#a3c8ed"
-                border.width: singleWindow.frameWidth
-              }
-
-              // Close the shown window, like in the grid: on hover, centered on
-              // its top left corner. The next window takes its place.
-              WindowCloseButton {
-                id: closeButton
-                visible: root.mode === "single" && card.selected && root.reveal >= 1 && !root.closing
-                  && card.hovered
-                onActivated: root.closeWindow(card.modelData)
-              }
-            }
-          }
-        }
-      }
-
-      // Title of the marked window.
-      Text {
-        width: singleMap.width
-        horizontalAlignment: Text.AlignHCenter
-        text: root.windows[root.currentIndex]?.title ?? ""
-        color: "#c9d3de"
-        font.pixelSize: 16
-        elide: Text.ElideRight
-        textFormat: Text.PlainText
-      }
-    }
-
     OverviewSwitch {
       id: horizontalSwitch
       anchors.fill: parent
@@ -1584,13 +1498,13 @@ Item {
       // Hyprland moves it). The one being dragged keeps its place, as on the
       // Mac: the others stay still and close the gap only once it is dropped.
       readonly property var excludedWindows: [root.droppedWindow].filter(window => !!window)
-      readonly property var positions: Layout.slotPositions(root.windows, excludedWindows)
+      readonly property var positions: root.gridOpen ? Layout.slotPositions(root.windows, excludedWindows) : []
       readonly property int placedCount: positions.filter(position => position >= 0).length
       // Every window on the same background, like Mission Control on a Mac:
       // spread from where it is on screen, with one common scale that keeps
       // their relative sizes (lib/layout.mjs). One not reported yet counts as
       // centered.
-      readonly property var currentSizes: root.windows.filter((window, index) => (positions[index] ?? -1) >= 0).map(window => {
+      readonly property var currentSizes: !root.gridOpen ? [] : root.windows.filter((window, index) => (positions[index] ?? -1) >= 0).map(window => {
         const area = root.geometryOf(window)
         return area ? { x: area.x, y: area.y, width: area.width, height: area.height }
           : { x: screenWidth / 4, y: screenHeight / 4, width: screenWidth / 2, height: screenHeight / 2 }
@@ -1651,7 +1565,7 @@ Item {
       Repeater {
         id: windowCards
         // Per window: if one goes to another space, the others are not rebuilt.
-        model: ScriptModel { values: root.opened ? root.windows : [] }
+        model: ScriptModel { values: root.gridOpen ? root.windows : [] }
 
         delegate: Column {
           id: card

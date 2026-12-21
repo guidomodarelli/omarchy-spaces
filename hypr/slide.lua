@@ -143,37 +143,7 @@ _G[workspace_swipe_commit_function] = function(token, target)
   pending.commit()
 end
 
--- First color of a Hyprland border (0xAARRGGBB) as a QML color (#AARRGGBB).
-local function border_color(option)
-  local gradient = hl.get_config(option)
-  local color = type(gradient) == "table" and gradient.colors and gradient.colors[1]
-  if type(color) == "number" then color = string.format("0x%08X", color) end
-  if type(color) ~= "string" then return "#00000000" end
-  return (color:gsub("^0[xX]", "#"))
-end
-
--- A plain Hyprland color (0xAARRGGBB number) as a QML color (#AARRGGBB).
-local function plain_color(option)
-  local ok, color = pcall(hl.get_config, option)
-  if not ok then return "#00000000" end
-  if type(color) == "number" then return string.format("#%08X", color) end
-  if type(color) == "string" then return (color:gsub("^0[xX]", "#")) end
-  return "#00000000"
-end
-
--- Height of the titlebars of floating desktops (Omarchy's hyprbars plugin),
--- or 0 without them.
-local function titlebar_height()
-  if not (hl.plugin and hl.plugin.hyprbars) then return 0 end
-  local ok, height = pcall(hl.get_config, "plugin.hyprbars.bar_height")
-  return ok and tonumber(height) or 0
-end
-
--- What the QML needs to draw the window borders and titlebars.
-local function border_fields()
-  return border_color("general.col.active_border"), border_color("general.col.inactive_border"),
-    tonumber(hl.get_config("general.border_size")) or 0, plain_color("plugin.hyprbars.bar_color"), titlebar_height()
-end
+local border_fields = dofile(directory .. "/window-frame.lua")
 
 local function regular(workspace) return workspace and workspace.id and workspace.id > 0 end
 

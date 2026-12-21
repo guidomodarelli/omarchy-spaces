@@ -6,6 +6,7 @@ local modifier_release = ... or dofile(directory .. "/modifier-release.lua")
 -- stays loaded inside omarchy-shell: every request travels as a Hyprland event
 -- (custom>>...), which the shell already listens to, without starting a process.
 local switcher_event = "omarchy-spaces-switcher"
+local border_fields = dofile(directory .. "/window-frame.lua")
 -- Adding, removing, reordering and renaming desktops from the overview's bar.
 dofile(directory .. "/desktops.lua")
 -- While the switcher is open, Hyprland uses this submap, so that no shortcut
@@ -13,6 +14,7 @@ dofile(directory .. "/desktops.lua")
 -- grabs the click before it reaches the cards. Inside it, only the shortcuts
 -- that cycle through the windows exist.
 local overview_submap = "omarchy-spaces-overview"
+hl.layer_rule({ match = { namespace = "^omarchy-spaces-preview$" }, no_anim = true, animation = "none" })
 -- Holding Tab cycles through the windows: it waits hold_delay_ms and then
 -- advances one every hold_interval_ms. Keyboard repeat (40 per second) would
 -- be too fast to see each window.
@@ -34,11 +36,13 @@ local hold_interval_ms = 300
 local modes = {
   { name = "grid", keys = "SUPER + TAB", modifier = "SUPER", direction = 1, description = "Show the windows on this desktop" },
   { name = "grid", keys = "SUPER + SHIFT + TAB", modifier = "SUPER", direction = -1, description = "Show the windows on this desktop, backwards" },
-  { name = "single", keys = "ALT + grave", modifier = "ALT", direction = 1, description = "Cycle through the windows on this desktop one at a time" },
+  { name = "single", keys = "ALT + grave", modifier = "ALT", direction = 1, description = "Elegir una ventana al soltar Alt, cancelar con Escape" },
+  { name = "single", keys = "ALT + SHIFT + grave", modifier = "ALT", direction = -1, description = "Elegir la ventana anterior al soltar Alt" },
 }
 local serial = 0
 local steps = 0
 local gesture_id
+local preview_id
 local gesture_mode
 local gesture_direction = 1
 -- Modifier held for the gesture in progress ("SUPER" or "ALT"): only its
@@ -48,8 +52,11 @@ local gesture_modifier
 local function send(finish)
   serial = math.max(serial + 1, os.time() * 1000000 + math.floor(os.clock() * 1000) % 1000000)
   gesture_id = gesture_id or serial
-  hl.dispatch(hl.dsp.event(string.format("%s gesture %.0f %.0f %d %s %s", switcher_event, serial, gesture_id, steps,
-    tostring(finish), gesture_mode)))
+  preview_id = gesture_mode == "single" and gesture_id or nil
+  local message = string.format("%s gesture %.0f %.0f %d %s %s", switcher_event, serial, gesture_id, steps,
+    tostring(finish), gesture_mode)
+  if preview_id == serial and not finish then message = message .. " " .. table.concat({ border_fields() }, " ") end
+  hl.dispatch(hl.dsp.event(message))
 end
 
 -- A Tab outside the submap, or in another mode, starts a new gesture. Hyprland
@@ -72,6 +79,10 @@ end
 
 local hold_timer
 hold_timer = hl.timer(function()
+  if hl.get_current_submap() ~= overview_submap then
+    hold_timer:set_enabled(false)
+    return
+  end
   -- set_timeout only sets the next firing; enabling the timer again waits
   -- hold_delay_ms, the value it was created with.
   hold_timer:set_timeout(hold_interval_ms)
@@ -81,19 +92,35 @@ hold_timer:set_enabled(false)
 
 local function release_tab() hold_timer:set_enabled(false) end
 
-local function confirm(modifier)
-  if gesture_id and modifier ~= gesture_modifier then return end
+local function reset_gesture()
   hold_timer:set_enabled(false)
   if hl.get_current_submap() == overview_submap then hl.dispatch(hl.dsp.submap("reset")) end
-  -- With no gesture (the modifier alone, no Tab) there is nothing to confirm. With a
-  -- gesture, steps can return to 0 (Tab, then Shift + Tab): that is the
-  -- starting window.
-  if not gesture_id then return end
-  send(true)
   steps = 0
   gesture_id = nil
 end
 
+-- Una sola operación sobre la ventana elegida. La capa sigue cubriéndola
+-- hasta que el compositor haya cambiado el foco y el orden de apilado.
+function _G.omarchy_spaces_finish_preview(identifier, address, workspace_id)
+  if identifier ~= preview_id then return end
+  preview_id = nil
+  if gesture_id == identifier then reset_gesture() end
+  if not address then return end
+  local workspace = hl.get_active_workspace()
+  local window = hl.get_window("address:" .. address)
+  if workspace and workspace.id == workspace_id and window and window.mapped and not window.hidden
+      and window.workspace and window.workspace.id == workspace_id then
+    hl.dispatch(hl.dsp.focus({ window = window }))
+    hl.dispatch(hl.dsp.window.alter_zorder({ window = window, mode = "top" }))
+  end
+  hl.dispatch(hl.dsp.event(string.format("%s picked %.0f", switcher_event, identifier)))
+end
+
+local function confirm(modifier)
+  if not gesture_id or modifier ~= gesture_modifier then return end
+  send(true)
+  reset_gesture()
+end
 
 -- Ctrl + Super + up arrow, like Ctrl + up arrow on a Mac: opens the grid with
 -- the desktops bar enlarged (or closes it). It pairs with Ctrl + Super + the
@@ -120,6 +147,15 @@ for _, mode in ipairs(modes) do
   end)
   o.bind(mode.keys, "Stop cycling through windows", release_tab, release_options)
 end
+
+hl.define_submap(overview_submap, function()
+  hl.bind("Escape", function()
+    if not gesture_id or gesture_mode ~= "single" then return end
+    hl.dispatch(hl.dsp.event(string.format("%s cancel %.0f", switcher_event, gesture_id)))
+    preview_id = nil
+    reset_gesture()
+  end, { ignore_mods = true, description = "Cancelar la selección de ventana" })
+end)
 
 -- Releasing the modifier that opened the switcher focuses the marked window.
 modifier_release.on_release(confirm)

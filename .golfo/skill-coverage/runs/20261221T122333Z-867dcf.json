@@ -1,0 +1,84 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/alt-grave-preview",
+    "commit": "79c18e2c0bfae2f56e16da5645d3f829964d2043",
+    "fingerprint": "sha256:80c4fe54c61a1483f41824ddf4ae65b88cc4ba4ecd64a44de9b3945af8c0a651",
+    "uncommittedFiles": [
+      "Overview.qml",
+      "PreviewFade.qml",
+      "WindowFrameStyle.qml",
+      "WindowPreview.qml",
+      "WindowTitlebar.qml",
+      "hypr/focus-highlight.lua",
+      "hypr/overview.lua",
+      "hypr/spaces.lua",
+      "hypr/window-frame.lua"
+    ],
+    "fileCount": 12,
+    "inputCount": 12
+  },
+  "evidence": [
+    {
+      "command": "QT_QUICK_BACKEND=software tests/run.sh",
+      "durationMs": 10943,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "4917a6d1a3be6f878291daca69f8d5f40b2e4e45a3dc3b8865ef7c11bce658d6",
+      "recordedAt": "2026-12-21T12:23:44.132Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T12:24:14.874Z",
+      "source": "attested",
+      "summary": "Verifiqué el contorno y el halo en la ventana activa y en el selector con las demás ventanas atenuadas, el redondeo de la barra, el título sin decoración y la espera acotada por la captura. Revisé los fundidos interrumpidos y el cierre sin parpadeo cuadro a cuadro en una sesión aislada.",
+      "tool": "Hyprland, Quickshell y wf-recorder"
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T12:24:14.942Z",
+      "source": "attested",
+      "summary": "Interfaz nativa de escritorio. Probé con y sin animaciones avanzar y retroceder con Shift, soltar Alt para elegir, cancelar con Escape, reabrir durante el zoom y pasar a Alt + Tab. El foco de la ventana de origen se conserva hasta confirmar.",
+      "tool": "Hyprland, Quickshell y wtype"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-21T12:24:15.036Z",
+  "result": "verified",
+  "runId": "20261221T122333Z-867dcf",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit spaces.alt-grave: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "3293ab8cea9b9bd3",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.0"
+  },
+  "summary": "Alt + grave reduce el escritorio al 94 % en 250 ms. El fundido de 155 ms y el borde luminoso indican la ventana seleccionada sin alterar las demás.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-21T12:23:33.065Z",
+  "unitId": "spaces.alt-grave"
+}

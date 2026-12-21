@@ -10,6 +10,20 @@ local swipe_events = {}
 local menu_requests = 0
 -- Switcher layers returned by hl.get_layers: empty means the grid is closed.
 local overview_layers = {}
+local preview_rule
+local active_workspace = { id = 2 }
+local candidate = { address = "0xabc", mapped = true, workspace = active_workspace }
+local selections = {}
+local frame_options = {
+  ["general.col.active_border"] = { colors = { "0xFF81A1C1" } },
+  ["general.col.inactive_border"] = { colors = { "0xFF555555" } },
+  ["general.border_size"] = 2,
+  ["decoration.rounding"] = 12,
+  ["plugin.hyprbars.bar_height"] = 30,
+  ["plugin.hyprbars.bar_color"] = 0xFF3B4252,
+  ["plugin.hyprbars.col.text"] = "0xFFD8DEE9",
+  ["plugin.hyprbars.workspace_tag"] = "omarchy-titlebar",
+}
 
 -- Stand-in for hl.timer: stores the state and the callback to fire it by hand.
 local function new_timer(callback, options)
@@ -41,12 +55,23 @@ hl = {
   get_current_submap = function() return current_submap end,
   unbind = function(key) unbound[key] = true end,
   timer = new_timer,
+  layer_rule = function(rule) preview_rule = rule end,
+  plugin = { hyprbars = {} },
+  get_config = function(option) return frame_options[option] end,
+  get_active_workspace = function() return active_workspace end,
+  get_window = function(selector)
+    if selector == "address:" .. candidate.address then return candidate end
+  end,
   gesture = function(gesture) table.insert(gestures, gesture) end,
   get_layers = function(filter)
     assert(filter and filter.namespace == "omarchy-spaces-overview", "It must look up only the switcher layer")
     return overview_layers
   end,
   dispatch = function(dispatcher)
+    if dispatcher.focus or dispatcher.alter_zorder then
+      table.insert(selections, dispatcher)
+      return
+    end
     if dispatcher.event and dispatcher.event:find("^omarchy%-spaces%-switcher ") then
       table.insert(commands, dispatcher.event)
       return
@@ -66,13 +91,14 @@ hl = {
     current_submap = dispatcher.submap == "reset" and "default" or dispatcher.submap
   end,
   dsp = {
+    focus = function(options) return { focus = options.window } end,
     submap = function(name) return { submap = name } end,
     global = function(name) return { global = name } end,
     event = function(data) return { event = data } end,
     window = {
       cycle_next = function(options) return { cycle_next = not options or options.next ~= false } end,
       bring_to_top = function() return { bring_to_top = true } end,
-      alter_zorder = function(options) return { alter_zorder = options.mode } end,
+      alter_zorder = function(options) return { alter_zorder = options.mode, window = options.window } end,
     },
   },
   define_submap = function(name, define)
@@ -247,6 +273,10 @@ bindings["SUPER + TAB"].callback()
 local _, grid_id = gesture(#commands)
 bindings["ALT + grave"].callback()
 local _, single_id, single_steps = gesture(#commands)
+assert(preview_rule.no_anim and preview_rule.match.namespace == "^omarchy-spaces-preview$",
+  "Solo la capa de Alt + grave debe aparecer y retirarse sin animación")
+assert(commands[#commands]:match("single #FF81A1C1 #FF555555 2 #FF3B4252 30 12 #FFD8DEE9 omarchy%-titlebar$"),
+  "La vista previa debe recibir las medidas y los colores reales de Hyprbars")
 assert(mode_of(#commands) == "single", "Alt + ` must show one window at a time")
 assert(single_id ~= grid_id and single_steps == 1, "Changing mode must start a new gesture")
 submap_bindings["ALT + grave"].callback()
@@ -256,6 +286,95 @@ bindings["ALT + grave (release)"].callback()
 release_alt()
 local _, _, _, single_finish = gesture(#commands)
 assert(single_finish == "true" and mode_of(#commands) == "single", "Releasing Alt must confirm in single mode")
+
+-- La vista previa solo elige una vez y retira su capa después de elevar
+-- la ventana. El clic y la liberación de Alt pueden llegar juntos.
+assert(#selections == 0, "Recorrer ventanas no debe mover el foco ni el orden")
+local pick = omarchy_spaces_finish_preview
+pick(tonumber(single_id), candidate.address, active_workspace.id)
+assert(#selections == 2 and selections[1].focus == candidate and selections[2].window == candidate
+  and selections[2].alter_zorder == "top", "Solo la ventana confirmada debe recibir foco y quedar arriba")
+assert(commands[#commands] == "omarchy-spaces-switcher picked " .. single_id)
+pick(tonumber(single_id), candidate.address, active_workspace.id)
+assert(#selections == 2, "Una confirmación repetida no puede volver a enfocar")
+
+local function start_preview()
+  press_alt()
+  bindings["ALT + grave"].callback()
+  local _, identifier = gesture(#commands)
+  return tonumber(identifier)
+end
+
+local cancelled_id = start_preview()
+hold_timer:fire()
+local escape = submap_bindings.Escape
+assert(escape.options.ignore_mods and not bindings.Escape, "Escape debe funcionar con Alt solo dentro del selector")
+escape.callback()
+local cancelled_count = #commands
+assert(commands[cancelled_count] == "omarchy-spaces-switcher cancel " .. cancelled_id)
+assert(current_submap == "default" and not hold_timer.enabled, "Escape debe detener la repetición y liberar el teclado")
+release_alt()
+assert(#commands == cancelled_count, "Soltar Alt después de Escape no debe confirmar")
+
+local next_preview = start_preview()
+pick(cancelled_id, candidate.address, active_workspace.id)
+assert(current_submap == overview_submap and #selections == 2, "Una respuesta tardía no debe cerrar la selección nueva")
+pick(next_preview)
+assert(current_submap == "default" and not hold_timer.enabled, "Un clic afuera cancela también la repetición")
+release_alt()
+assert(#selections == 2)
+
+-- Shift invierte el recorrido sin iniciar otro gesto ni volver a abrir la capa.
+local previous = "ALT + SHIFT + grave"
+assert(bindings[previous] and submap_bindings[previous], "El recorrido inverso debe funcionar al abrir y dentro del selector")
+press_alt()
+bindings[previous].callback()
+local _, reverse_id, reverse_steps = gesture(#commands)
+assert(reverse_steps == -1 and mode_of(#commands) == "single", "El primer toque debe retroceder una ventana")
+assert(commands[#commands]:match("single %S+ %S+ 2 %S+ 30 12 "), "Al abrir hacia atrás también se envía la decoración")
+hold_timer:fire()
+local _, repeated_id, repeated_steps = gesture(#commands)
+assert(repeated_id == reverse_id and repeated_steps == -2, "Mantener el atajo debe repetir hacia atrás")
+bindings[previous .. " (release)"].callback()
+assert(not hold_timer.enabled, "Soltar el acento grave debe parar la repetición inversa")
+submap_bindings["ALT + grave"].callback()
+submap_bindings["ALT + grave"].callback()
+submap_bindings[previous].callback()
+release_alt()
+local _, mixed_preview, mixed_steps, mixed_finish = gesture(#commands)
+assert(mixed_preview == reverse_id and mixed_steps == -1 and mixed_finish == "true",
+  "Cambiar de dirección debe conservar la selección hasta soltar Alt")
+pick(tonumber(reverse_id))
+assert(#selections == 2 and current_submap == "default")
+
+-- La ventana puede desaparecer, ocultarse o cambiar de escritorio mientras
+-- Quickshell envía la selección. Nunca elevar la que haya quedado activa.
+local function confirm_missing(address, workspace_id)
+  local identifier = start_preview()
+  release_alt()
+  pick(identifier, address, workspace_id)
+  assert(#selections == 2, "El objetivo inválido debe conservar las demás ventanas")
+  assert(commands[#commands] == "omarchy-spaces-switcher picked " .. identifier, "La vista previa debe retirarse")
+end
+confirm_missing("0xdef", active_workspace.id)
+confirm_missing(candidate.address, active_workspace.id + 1)
+candidate.hidden = true
+confirm_missing(candidate.address, active_workspace.id)
+candidate.hidden = false
+candidate.mapped = false
+confirm_missing(candidate.address, active_workspace.id)
+candidate.mapped = true
+candidate.workspace = { id = 3 }
+confirm_missing(candidate.address, active_workspace.id)
+candidate.workspace = active_workspace
+
+hl.plugin = nil
+local no_bar = start_preview()
+assert(commands[#commands]:match("single %S+ %S+ 2 %S+ 0 12 "), "Sin Hyprbars la captura queda sin barra")
+pick(no_bar, candidate.address, active_workspace.id)
+local clicked_count = #commands
+release_alt()
+assert(#commands == clicked_count and #selections == 4, "Al elegir con el mouse, soltar Alt no debe elegir otra vez")
 
 -- Super + Shift + Tab walks the grid backwards: the first press already goes to
 -- the previous window, continues the same gesture as Super + Tab and holding it
