@@ -16,6 +16,7 @@ loadfile(directory .. "/window-cycle.lua")(modifier_release)
 dofile(directory .. "/slide.lua")
 -- Titlebars of floating windows like on a Mac (red, yellow and green buttons).
 dofile(directory .. "/titlebars.lua")
+dofile(directory .. "/focus-highlight.lua")
 -- Geometría de ventanas flotantes y traslado a escritorios en mosaico.
 dofile(directory .. "/floating-full-width.lua")
 dofile(directory .. "/window-snap.lua")

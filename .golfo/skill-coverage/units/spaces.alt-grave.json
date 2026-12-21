@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "spaces.alt-grave",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Spaces",
+    "page": null,
+    "section": null,
+    "subflow": "Elegir una ventana sin reordenar las demás"
+  },
+  "entries": [
+    {
+      "path": "Overview.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "PreviewFade.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "WindowCapture.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "WindowFrameStyle.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "WindowPreview.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "WindowTitlebar.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/focus-highlight.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/modifier-release.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/overview.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/spaces.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/window-frame.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/switcher.js",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

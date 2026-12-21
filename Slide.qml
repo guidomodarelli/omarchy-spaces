@@ -55,20 +55,8 @@ Item {
   property bool following: false
   property var targetScreen: null
   property var targetMonitor: null
-  property color activeBorderColor: "transparent"
-  property color inactiveBorderColor: "transparent"
-  property int borderSize: 0
-  // Titlebar of the windows of floating desktops (hypr/titlebars.lua): drawn
-  // in the copy too, so it does not vanish while the desktop slides in.
-  property color titlebarColor: "transparent"
-  property int titlebarHeight: 0
+  WindowFrameStyle { id: frameStyle }
   readonly property string floatingDesktopTag: "omarchy-floating-workspace"
-  // Same buttons as hypr/titlebars.lua: padding, size, gap and colors.
-  readonly property int titlebarPadding: 10
-  readonly property int titlebarButtonSize: 14
-  readonly property int titlebarButtonGap: 8
-  readonly property var titlebarButtonColors: ["#ff5f57", "#febc2e", "#28c840"]
-
   // Dark strip between desktops, as on a Mac.
   readonly property int desktopGap: 48
   readonly property color gapColor: "#0b0d10"
@@ -154,14 +142,6 @@ Item {
     return true
   }
 
-  function readBorders(fields) {
-    activeBorderColor = fields[0] || "transparent"
-    inactiveBorderColor = fields[1] || "transparent"
-    borderSize = Number(fields[2]) || 0
-    titlebarColor = fields[3] || "transparent"
-    titlebarHeight = Number(fields[4]) || 0
-  }
-
   // Sets up the layer over the active monitor and captures the screen as it is.
   // fields: token current previous next borders...
   function begin(fields) {
@@ -171,7 +151,7 @@ Item {
     stripDesktops.clear()
     placeDesktop(-1, Number(fields[2]))
     placeDesktop(1, Number(fields[3]))
-    readBorders(fields.slice(4))
+    frameStyle.fields = fields.slice(4)
     offset = 0
     velocity = 0
     goal = 0
@@ -204,7 +184,7 @@ Item {
     token = Number(fields[0])
     placeDesktop(base - 1, Number(fields[2]))
     placeDesktop(base + 1, Number(fields[3]))
-    readBorders(fields.slice(4))
+    frameStyle.fields = fields.slice(4)
     originIndex = base
     committedId = 0
     Hyprland.refreshToplevels()
@@ -442,42 +422,26 @@ Item {
           // browsers also get one: Omarchy gives them a titlebar when they use
           // the system title bar, and Hyprland does not tell which ones draw
           // their own frame.
-          readonly property int bar: root.titlebarHeight > 0 && tags.includes(root.floatingDesktopTag) ? root.titlebarHeight : 0
+          readonly property int bar: frameStyle.titlebarHeight > 0 && tags.includes(root.floatingDesktopTag) ? frameStyle.titlebarHeight : 0
           visible: known
-          x: known ? details.at[0] - (root.targetScreen?.x ?? 0) - root.borderSize : 0
-          y: known ? details.at[1] - (root.targetScreen?.y ?? 0) - root.topInset - root.borderSize - bar : 0
-          width: known ? details.size[0] + 2 * root.borderSize : 0
-          height: known ? details.size[1] + 2 * root.borderSize + bar : 0
+          x: known ? details.at[0] - (root.targetScreen?.x ?? 0) - frameStyle.borderSize : 0
+          y: known ? details.at[1] - (root.targetScreen?.y ?? 0) - root.topInset - frameStyle.borderSize - bar : 0
+          width: known ? details.size[0] + 2 * frameStyle.borderSize : 0
+          height: known ? details.size[1] + 2 * frameStyle.borderSize + bar : 0
           // Floating windows on top of the others and, among equals, the most recently focused.
           z: (details?.floating ? 10000 : 0) - (details?.focusHistoryID ?? 0)
-          color: modelData === desktop.focusedWindow ? root.activeBorderColor : root.inactiveBorderColor
+          color: modelData === desktop.focusedWindow ? frameStyle.activeBorder : frameStyle.inactiveBorder
 
-          Rectangle {
-            visible: windowCard.bar > 0
-            x: root.borderSize
-            y: root.borderSize
-            width: parent.width - 2 * root.borderSize
+          WindowTitlebar {
+            x: frameStyle.borderSize
+            y: frameStyle.borderSize
+            width: parent.width - 2 * frameStyle.borderSize
             height: windowCard.bar
-            color: root.titlebarColor
-            Row {
-              x: root.titlebarPadding
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: root.titlebarButtonGap
-              Repeater {
-                model: root.titlebarButtonColors
-                delegate: Rectangle {
-                  required property var modelData
-                  width: root.titlebarButtonSize
-                  height: width
-                  radius: width / 2
-                  color: modelData
-                }
-              }
-            }
+            color: frameStyle.titlebarColor
           }
 
           WindowCapture {
-            anchors { fill: parent; margins: root.borderSize; topMargin: root.borderSize + windowCard.bar }
+            anchors { fill: parent; margins: frameStyle.borderSize; topMargin: frameStyle.borderSize + windowCard.bar }
             windowHandle: windowCard.modelData.wayland ?? null
           }
         }
