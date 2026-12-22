@@ -173,6 +173,8 @@ omarchy plugin validate .
 
 En un entorno de prueba de Hyprland con al menos tres ventanas flotantes, `wtype` y `input.resolve_binds_by_sym` activado, `tests/overview-preview.sh` comprueba el orden de las ventanas, la confirmación, la cancelación y las interrupciones durante el zoom y el fundido. Se puede ejecutar con las animaciones activadas o desactivadas.
 
+Con `foot`, dos ventanas en el escritorio activo y otro escritorio en el mismo monitor, `bash tests/overview-reorder.sh` comprueba que las tarjetas quedan quietas al reordenar el escritorio que se está viendo y que una ventana nueva aparece en su lugar.
+
 Consultá el estado con `omarchy-shell gmodarelli.spaces status` y `omarchy-shell gmodarelli.spaces.slide status`. Si después de recargar los plugins sigue apareciendo la versión anterior, ejecutá `omarchy restart shell`. Para cambios en los atajos, ejecutá también `hyprctl reload`.
 
 ## License

@@ -44,7 +44,11 @@ Item {
   // El escritorio de salida queda detrás del zoom mientras Hyprland ya
   // muestra el destino. Al interrumpir, la grilla usa el escritorio real.
   readonly property int gridWorkspaceId: exitView.zooming ? exitView.departing : currentWorkspaceId
-  readonly property var windows: Spaces.windowsForWorkspace(Hyprland.toplevels.values, gridWorkspaceId)
+  // El id se lee del escritorio y no de gridWorkspaceId: al renumerarlo, las
+  // ventanas avisan antes de que esa propiedad se recalcule y la lista quedaría
+  // vacía un instante, con todas las tarjetas creadas de nuevo.
+  readonly property var windows: Spaces.windowsForWorkspace(Hyprland.toplevels.values,
+    exitView.zooming ? exitView.departing : workspace?.id ?? 0)
   readonly property var gridGroups: mode === "grid" && snapSession?.groups.length
     ? snapSession.groupsFor(windows, gridWorkspaceId) : []
   readonly property int choiceCount: windows.length + gridGroups.length
@@ -1695,6 +1699,9 @@ Item {
           // Size of the window in the grid, without its title.
           property real cardWidth: 1
           property real cardHeight: 1
+          // Una tarjeta nueva aparece en su lugar: sin uno anterior, la
+          // animación la traería desde la esquina superior izquierda.
+          property bool settled: false
 
           // Reads the slot at that moment and not targetSlot: when a window is
           // taken out, the grid's new size can arrive before its slot -1, and
@@ -1709,23 +1716,24 @@ Item {
             y = slot.y
             cardWidth = slot.width
             cardHeight = slot.height
+            settled = true
           }
           onTargetSlotChanged: applySlot()
           Component.onCompleted: applySlot()
           Behavior on x {
-            enabled: cardGrid.relayoutAnimated
+            enabled: card.settled && cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
           }
           Behavior on y {
-            enabled: cardGrid.relayoutAnimated
+            enabled: card.settled && cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
           }
           Behavior on cardWidth {
-            enabled: cardGrid.relayoutAnimated
+            enabled: card.settled && cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
           }
           Behavior on cardHeight {
-            enabled: cardGrid.relayoutAnimated
+            enabled: card.settled && cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
           }
           // Place of the window in the panel (status), to check the layout.
