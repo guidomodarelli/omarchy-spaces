@@ -40,6 +40,14 @@ ShellRoot {
         name: "Buscar"
         when: barWindow.visible
         function test_buscar() {
+          tryVerify(() => Commons.Border.isNone(search.borderSpec))
+          verify(Math.abs(Commons.Color.popups.background.a - 0.95) < 0.005)
+          for (const surface of ["menu", "notifications", "tooltip", "polkit"]) {
+            verify(Commons.Border.isNone(Commons.Border.surfaceSpec(surface, "border", "white", 2)))
+          }
+          verify(!Commons.Border.isNone(Commons.Border.surfaceSpec("polkit", "border-error", "red", 0)))
+          compare(Commons.Style.normalBorderWidth, 0)
+          verify(Commons.Style.focusFillAlpha > Commons.Style.normalFillAlpha)
           search.toggle()
           tryVerify(() => search.focusTarget?.activeFocus && search.focusPrimed)
           const field = search.focusTarget

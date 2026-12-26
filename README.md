@@ -278,7 +278,7 @@ En Familiar, hacé clic en la **lupa** de la barra o pulsá **Super+Espacio**. E
 
 ### Perfiles de cristal
 
-Los paneles de la barra, como Audio y Red, se muestran sin contorno al activar la plantilla de cristal. Se conserva el indicador de foco de las aplicaciones.
+La plantilla de cristal usa un 95 % de opacidad en paneles, menús y avisos. Quita el contorno de los paneles de la barra, Buscar, Inicio, los menús de grabación y recordatorios, las notificaciones y las ayudas. Se conserva el indicador de foco de las aplicaciones.
 
 Spaces elige los efectos al iniciar o recargar Hyprland en Familiar y Personal. No sondea la GPU durante el uso. Los tres mantienen el color del tema y los atajos.
 
