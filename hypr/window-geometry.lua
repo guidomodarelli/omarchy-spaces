@@ -42,7 +42,7 @@ function geometry.tiling_gaps()
   return {
     outer = read_gaps(tiling_gap_options.outer),
     inner = read_gaps(tiling_gap_options.inner),
-    border = tonumber(hl.get_config(border_size_option)) or 0,
+    border = math.max(o.spaces_focus_border or 0, tonumber(hl.get_config(border_size_option)) or 0),
   }
 end
 

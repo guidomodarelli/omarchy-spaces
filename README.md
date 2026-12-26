@@ -165,7 +165,7 @@ omarchy_spaces_options = {
 
 - `border_size` controla el borde de la ventana flotante activa entre 0 y 20 px. El valor inicial es 2.
 - `halo_opacity` admite enteros de 0 a 100 y empieza en 9. Usá 0 para apagar el halo.
-- `floating_only` viene desactivado. Al activarlo, Spaces ignora los diseños guardados de Omarchy y evita que un clic en el escritorio actual cambie su modo. Desactiva Super + L, Super + Alt + L, XF86Display, Super + T, Super + J y Super + Ctrl + F. Conserva Super + Z, Super + F y Super + Alt + F. El menú y el dock de Omarchy pueden seguir mostrando opciones de diseño. Al volver a `false` se aplican los diseños que tenga guardados Omarchy.
+- `floating_only` viene desactivado. Al activarlo, Spaces ignora los diseños guardados de Omarchy y evita que un clic en el escritorio actual cambie su modo. Desactiva Super + L, Super + Alt + L, XF86Display, Super + T, Super + J y Super + Ctrl + F. Super + O fija o desfija sin cambiar de modo. Conserva Super + Z, Super + F y Super + Alt + F. El menú y el dock de Omarchy pueden seguir mostrando opciones de diseño. Al volver a `false` se aplican los diseños que tenga guardados Omarchy.
 
 ### Optional: touchpad helper
 

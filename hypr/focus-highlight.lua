@@ -1,4 +1,6 @@
 local options = ...
+-- La geometría de ajuste y la previsualización reservan el mismo espacio.
+o.spaces_focus_border = options.border_size
 -- La etiqueta del escritorio ya está presente cuando Omarchy vuelve a
 -- calcular la etiqueta de la barra de título durante un cambio de tema.
 for _, tag in ipairs({ "omarchy-titlebar", "omarchy-floating-workspace" }) do
