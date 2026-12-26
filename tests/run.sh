@@ -8,6 +8,14 @@ for test_file in tests/*_test.lua; do
 done
 python3 -m unittest discover -s tests -p 'test_*.py'
 python3 -m unittest discover -s extras/touchpad-pinch/tests -p 'test_*.py'
+if command -v c++ >/dev/null; then
+  (
+    build=$(mktemp -d)
+    trap 'rm -rf -- "$build"' EXIT
+    c++ -std=c++20 -Wall -Wextra -Werror tests/scroll-curve.cpp -o "$build/scroll-curve"
+    "$build/scroll-curve"
+  )
+fi
 qml_runner=$(command -v qmltestrunner || printf '%s' /usr/lib/qt6/bin/qmltestrunner)
 QT_QPA_PLATFORM=offscreen "$qml_runner" -input tests
 if command -v qs >/dev/null && command -v jq >/dev/null; then

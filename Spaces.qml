@@ -25,6 +25,11 @@ Item {
     return destination || overviewDestination
   }
 
+  ScrollService {
+    shell: root.shell
+    pluginDirectory: root.manifest?.__sourceDir ?? ""
+  }
+
   SnapSession {
     id: snap
     suspendDividers: overview.opened || slide.active

@@ -5,6 +5,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 temporary=$(mktemp -d)
 cleanup() {
+  if [[ -n ${keyboard:-} ]]; then
+    kill "$keyboard" 2>/dev/null || true
+    wait "$keyboard" || true
+  fi
   if [[ -n ${compositor:-} ]]; then
     kill "$compositor" 2>/dev/null || true
     wait "$compositor" || true
@@ -18,8 +22,9 @@ export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache" XDG_DATA_HO
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$temporary/bus"
 export QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=generic QT_QUICK_BACKEND=software
 export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
 ln -s "$PWD" "$temporary/Plugin"
-ln -s "${OMARCHY_PATH:-/usr/share/omarchy}"/shell/{Commons,Ui,services} "$temporary/"
+ln -s "$OMARCHY_PATH"/shell/{Commons,Ui,services,plugins} "$temporary/"
 cp tests/snap-session.qml "$temporary/shell.qml"
 echo 'output * mode 1600x960' > "$temporary/sway.conf"
 sway --unsupported-gpu -c "$temporary/sway.conf" > "$temporary/sway.log" 2>&1 &
@@ -59,4 +64,23 @@ if ! timeout -k 1 12 qs -p "$temporary/shell.qml" > "$temporary/menu.log" 2>&1 |
   echo "Inicio no completó las pruebas de desplazamiento y cierre en Wayland." >&2
   tail -n 35 "$temporary/menu.log" >&2
   exit 1
+fi
+
+if command -v wtype >/dev/null && command -v c++ >/dev/null && pkg-config --exists Qt6Quick; then
+  mkdir -p "$HOME/.config/omarchy/"{plugins,extensions}
+  ln -s "$PWD" "$HOME/.config/omarchy/plugins/gmodarelli.spaces"
+  ln -s "$PWD/extras/desktop/omarchy-menu.jsonc" "$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
+  # La ventana del menú necesita un teclado Wayland para adquirir el foco.
+  # Registrar uno sin pulsar teclas en el compositor privado.
+  wtype -s 30000 &
+  keyboard=$!
+  cp tests/scroll-session.qml "$temporary/shell.qml"
+  if ! timeout -k 1 25 qs -p "$temporary/shell.qml" > "$temporary/scroll.log" 2>&1 ||
+      ! grep -q 'Cambio de lista verificado' "$temporary/scroll.log" ||
+      ! grep -q 'Desplazamiento del menú verificado' "$temporary/scroll.log" ||
+      grep -q 'Binding loop detected' "$temporary/scroll.log"; then
+    echo "No se verificó la aceleración de listas en la sesión privada de Omarchy." >&2
+    tail -n 35 "$temporary/scroll.log" >&2
+    exit 1
+  fi
 fi
