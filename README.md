@@ -197,6 +197,10 @@ tests/run.sh
 omarchy plugin validate .
 ```
 
+Las pruebas automáticas crean un directorio personal y un bus D-Bus privados sin activación de portales. Para otras pruebas de agentes usá `bash extras/test-session/run.sh <comando>`. En una sesión con systemd de usuario, el lanzador agrupa los procesos en una unidad `spaces-test-<uuid>.scope`. El instalador de escritorio enlaza un filtro para que Omarchy omita solo los avisos de caída de esas unidades. Los fallos quedan en el journal y se conservan las alertas de memoria. El filtro entra en vigor al iniciar sesión o al ejecutar `systemctl --user daemon-reload` y `systemctl --user try-restart omarchy-crash-watch`. Para desactivarlo, reemplazá el enlace `~/.config/systemd/user/omarchy-crash-watch.service.d/50-spaces.conf` por un enlace a `/dev/null` y repetí esos comandos.
+
+`bash tests/glass-session.sh` y `bash tests/titlebars.sh` arrancan Hyprland en Sway headless con GLES2. Si la pantalla virtual no arranca, abren una ventana anidada en el escritorio disponible. Los errores de las comprobaciones no activan ese respaldo. Los scripts interactivos siguientes requieren preparar un escritorio de prueba.
+
 En un entorno de prueba de Hyprland con al menos tres ventanas flotantes, `wtype` y `input.resolve_binds_by_sym` activado, `tests/overview-preview.sh` comprueba el orden de las ventanas, la confirmación, la cancelación y las interrupciones durante el zoom y el fundido. Se puede ejecutar con las animaciones activadas o desactivadas.
 
 Con `foot`, dos ventanas en el escritorio activo y otro escritorio en el mismo monitor, `bash tests/overview-reorder.sh` comprueba que las tarjetas quedan quietas al reordenar el escritorio que se está viendo y que una ventana nueva aparece en su lugar.

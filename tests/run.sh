@@ -1,13 +1,25 @@
 #!/bin/bash
 # Pruebas automáticas. overview-keyboard.sh se ejecuta en una sesión gráfica.
 set -euo pipefail
+if [[ ${SPACES_TEST_SESSION:-} != private ]]; then
+  exec bash "$(dirname "$0")/../extras/test-session/run.sh" bash "$0" "$@"
+fi
 cd "$(dirname "$0")/.."
+bash tests/test-session.sh
 node --test tests/*.test.mjs
 for test_file in tests/*_test.lua; do
   lua "$test_file"
 done
 python3 -m unittest discover -s tests -p 'test_*.py'
-python3 -m unittest discover -s extras/touchpad-pinch/tests -p 'test_*.py'
+(
+  # Mantener la cobertura del socket real sin ejecutar Lua en el escritorio del usuario.
+  if [[ -S ${SPACES_PARENT_SOCKET:-} ]] && command -v Hyprland >/dev/null; then
+    source tests/headless-parent.sh
+    echo 'hl.monitor({output="",mode="1280x800@60",position="0x0",scale=1})' > "$XDG_RUNTIME_DIR/hyprland.lua"
+    start_compositor
+  fi
+  python3 -m unittest discover -s extras/touchpad-pinch/tests -p 'test_*.py'
+)
 if command -v c++ >/dev/null; then
   (
     build=$(mktemp -d)

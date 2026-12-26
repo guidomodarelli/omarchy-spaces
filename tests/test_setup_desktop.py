@@ -64,6 +64,19 @@ class DesktopSetupTests(unittest.TestCase):
         self.run_setup()
         self.assertEqual(json.loads(self.shell.read_text()), self.settings)
 
+    def test_filter_tracks_installed_plugin_and_preserves_local_override(self):
+        plugin = self.config / "plugins/gmodarelli.spaces"
+        plugin.parent.mkdir()
+        plugin.symlink_to(ASSETS.parents[1])
+        override = self.home / ".config/systemd/user/omarchy-crash-watch.service.d/50-spaces.conf"
+        self.run_setup()
+        self.run_setup()
+        self.assertTrue(override.samefile(plugin / "extras/test-session/50-spaces.conf"))
+        override.unlink()
+        override.write_text("# local")
+        self.run_setup()
+        self.assertEqual(override.read_text(), "# local")
+
     def test_customized_desktop(self):
         self.settings["bar"]["layout"]["right"].append({"id": "local.widget"})
         self.shell.write_text(json.dumps(self.settings))

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
+if [[ ${SPACES_TEST_SESSION:-} != private ]]; then
+  exec bash "$(dirname "$0")/../extras/test-session/run.sh" bash "$0" "$@"
+fi
 cd "$(dirname "$0")/.." || exit 1
 set -eu
-parent="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
-XDG_RUNTIME_DIR=$(mktemp -d) || exit 1
-export XDG_RUNTIME_DIR
-unset HYPRLAND_INSTANCE_SIGNATURE
+source tests/headless-parent.sh
 cat > "$XDG_RUNTIME_DIR/hyprland.lua" <<LUA
 hl.monitor({output="",mode="1280x800@60",position="0x0",scale=1})
 hl.config({animations={enabled=false}})
@@ -13,17 +13,10 @@ dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
 dofile("$PWD/hypr/titlebars.lua")
 require("default.hypr.workspace-modes").apply()
 LUA
-trap 'rm -rf "$XDG_RUNTIME_DIR"' EXIT
 export XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache"
 CXXFLAGS="${CXXFLAGS:-} -Werror=narrowing" bash extras/titlebars/build.sh
 [[ -s "$XDG_CACHE_HOME/omarchy-spaces/titlebars/titlebars.so" ]]
-AQ_BACKEND=wayland WAYLAND_DISPLAY="$parent" HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1 Hyprland --config "$XDG_RUNTIME_DIR/hyprland.lua" >"$XDG_RUNTIME_DIR/compositor.log" 2>&1 &
-compositor=$!
-trap 'kill "$compositor" || true; wait "$compositor" || true; rm -rf "$XDG_RUNTIME_DIR"' EXIT
-sleep 1
-export HYPRLAND_INSTANCE_SIGNATURE=$(hyprctl instances -j|jq -r '.[0].instance')
-export WAYLAND_DISPLAY=$(hyprctl instances -j|jq -r '.[0].wl_socket')
-[[ -n $HYPRLAND_INSTANCE_SIGNATURE && $HYPRLAND_INSTANCE_SIGNATURE != null ]] || exit 1
+start_compositor
 hyprctl reload
 sleep .4
 [[ -z $(hyprctl configerrors) ]]

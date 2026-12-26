@@ -2,19 +2,11 @@
 # Integración en un compositor anidado. Foot aporta superficies Wayland con
 # los mismos identificadores que vimos en la captura y las preferencias.
 set -euo pipefail
+if [[ ${SPACES_TEST_SESSION:-} != private ]]; then
+  exec bash "$(dirname "$0")/../extras/test-session/run.sh" bash "$0" "$@"
+fi
 cd "$(dirname "$0")/.."
-parent="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
-XDG_RUNTIME_DIR=$(mktemp -d)
-export XDG_RUNTIME_DIR XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache"
-unset HYPRLAND_INSTANCE_SIGNATURE
-cleanup() {
-  if [[ -n ${compositor:-} ]]; then
-    kill "$compositor" 2>/dev/null || true
-    wait "$compositor" || true
-  fi
-  rm -rf -- "$XDG_RUNTIME_DIR"
-}
-trap cleanup EXIT
+source tests/headless-parent.sh
 configure() {
   cat > "$XDG_RUNTIME_DIR/hyprland.lua" <<LUA
 hl.monitor({ output = "", mode = "1100x720@60", position = "0x0", scale = 1 })
@@ -54,23 +46,7 @@ COMMAND
 chmod +x "$XDG_RUNTIME_DIR/flameshot"
 export PATH="$XDG_RUNTIME_DIR:$PATH"
 configure premium true
-AQ_BACKEND=wayland WAYLAND_DISPLAY="$parent" HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1 \
-  Hyprland --config "$XDG_RUNTIME_DIR/hyprland.lua" > "$XDG_RUNTIME_DIR/compositor.log" 2>&1 &
-compositor=$!
-instance=""
-for i in {1..50}; do
-  # Sin instancias, hyprctl imprime un corchete suelto hasta publicar el registro.
-  instances=$(hyprctl instances -j)
-  if [[ "$instances" == *"wl_socket"* ]]; then
-    instance=$(jq -c --argjson pid "$compositor" '.[] | select(.pid == $pid)' <<<"$instances")
-  fi
-  [[ -n "$instance" ]] && break
-  sleep .1
-done
-[[ -n "$instance" ]]
-HYPRLAND_INSTANCE_SIGNATURE=$(jq -r .instance <<<"$instance")
-WAYLAND_DISPLAY=$(jq -r .wl_socket <<<"$instance")
-export HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY
+start_compositor
 check_profile() {
   [[ -z $(hyprctl configerrors) ]]
   [[ $(hyprctl -j getoption decoration:blur:enabled | jq .bool) == "$1" ]]
