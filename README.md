@@ -165,7 +165,7 @@ omarchy_spaces_options = {
 
 - `border_size` controla el borde de la ventana flotante activa entre 0 y 20 px. El valor inicial es 2.
 - `halo_opacity` admite enteros de 0 a 100 y empieza en 9. Usá 0 para apagar el halo.
-- `floating_only` viene desactivado. Al activarlo, Spaces ignora los diseños guardados de Omarchy y evita que un clic en el escritorio actual cambie su modo. Desactiva Super + L, Super + Alt + L, XF86Display, Super + T, Super + J y Super + Ctrl + F. Super + O fija o desfija sin cambiar de modo. Conserva Super + Z, Super + F y Super + Alt + F. El menú y el dock de Omarchy pueden seguir mostrando opciones de diseño. Al volver a `false` se aplican los diseños que tenga guardados Omarchy.
+- `floating_only` viene desactivado. Al activarlo, Spaces ignora los diseños guardados de Omarchy y evita que un clic en el escritorio actual cambie su modo. Desactiva el cambio de diseño con Super + L y desactiva Super + Alt + L, XF86Display, Super + T, Super + J y Super + Ctrl + F. Super + O fija o desfija sin cambiar de modo. Conserva Super + Z, Super + F y Super + Alt + F. El menú y el dock de Omarchy pueden seguir mostrando opciones de diseño. Al volver a `false` se aplican los diseños que tenga guardados Omarchy.
 
 ### Optional: touchpad helper
 
@@ -241,3 +241,14 @@ El observador se compila para los paquetes locales y queda en la caché del usua
 Si están instalados Sway y Quickshell en Omarchy, la misma suite ejecuta el plugin en una sesión Wayland aislada para simular respuestas tardías del compositor.
 
 En un escritorio de prueba con dos o más ventanas flotantes, `wtype` y `input.resolve_binds_by_sym` activado, `bash tests/snap-keyboard.sh` distribuye dos ventanas en mitades y recupera el grupo mientras se vuelve a abrir **Super + Tab**. En el mismo escritorio, con `foot`, `grim` e ImageMagick, `bash tests/overview-cancel.sh` comprueba que cancelar **Super + Tab** con **Esc** deja delante y con el foco la ventana que ya estaba activa.
+
+## Perfil Familiar y menú Inicio
+
+Con el widget de Spaces en la barra, abrí **Inicio → Configuración → Usar perfil Familiar**. El clic derecho sobre Inicio abre Configuración directamente. El mismo control permite volver a Personal. Se guarda la barra y el dock de cada perfil en `$XDG_STATE_HOME/omarchy-spaces/profiles` (por defecto `~/.local/state/omarchy-spaces/profiles`). El tema se comparte.
+
+Familiar usa una barra superior, botones de colores a la izquierda y el dock abajo, que se oculta al abrir una aplicación. Conserva las aplicaciones fijadas. Para controlar las ventanas desde la barra instalá también [Taskbar 1.4 o posterior](https://github.com/guidomodarelli/omarchy-taskbar). El menú usa Python 3 y gtk-launch.
+
+- **Inicio** reúne aplicaciones agrupadas por uso, búsqueda por categoría o nombre, favoritos, carpetas y hasta cuatro archivos locales recientes del historial XBEL. Las opciones avanzadas abren el menú de Omarchy.
+- **Vista de tareas** y **+** permiten elegir ventanas y crear escritorios. **Organizar** abre el selector de distribuciones. En Familiar también se abre dejando el puntero sobre el botón verde de una ventana flotante activa con barra de Spaces.
+- **Inicio → Escritorio** y **Super+D** ocultan y recuperan las ventanas del escritorio actual. Las que ya estaban minimizadas se mantienen así.
+- **Ctrl+Alt+Supr** abre Sesión. Cerrar sesión, reiniciar y apagar requieren confirmación. **Super+E** abre Archivos y **Alt+F4** cierra la ventana. En Familiar **Super+Espacio** abre Inicio. **Super+L** bloquea en Familiar o con `floating_only`.
