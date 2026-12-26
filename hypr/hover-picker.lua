@@ -1,5 +1,7 @@
 -- El botón verde es el tercero desde la izquierda en la barra de Spaces.
 -- Consultar el compositor en memoria, sin procesos externos ni capturas.
+local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$")
+local panel_open = dofile(directory .. "/desktop-layers.lua")
 local previous, samples
 local button_size, gap, padding, height = 14, 8, 10, 30
 local function target()
@@ -24,12 +26,6 @@ hl.timer(function()
   if samples >= 3 then return end
   samples = samples + 1
   if samples == 3 and hl.get_current_submap() == "" then
-    for _, layer in ipairs(hl.get_layers()) do
-      if layer.mapped and layer.namespace and layer.namespace:match("^omarchy%-") and
-          layer.namespace ~= "omarchy-spaces-divider" and layer.namespace ~= "omarchy-dock" and
-          layer.namespace ~= "omarchy-bar" and layer.namespace ~= "omarchy-background" and
-          layer.namespace ~= "omarchy-notifications" then return end
-    end
-    omarchy_spaces_picker()
+    if not panel_open(hl.get_layers()) then omarchy_spaces_picker() end
   end
 end, { type = "repeat", timeout = 180 })
