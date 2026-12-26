@@ -73,6 +73,7 @@ Item {
     // Los avisos se animan desde el centro superior dentro de un contenedor
     // recortado. Seguirlos desde fuera para conservar el degradado completo.
     readonly property Item toast: deck ? surface?.parent ?? null : null
+    NotificationClose { toast: shade.toast }
     readonly property Item clipper: deck?.parent ?? null
     transformOrigin: Item.Top
     scale: toast?.scale ?? 1

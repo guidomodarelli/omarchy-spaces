@@ -90,6 +90,7 @@ if command -v wtype >/dev/null && command -v c++ >/dev/null && pkg-config --exis
   fi
   cp tests/scroll-session.qml "$temporary/shell.qml"
   if ! timeout -k 1 25 qs -p "$temporary/shell.qml" > "$temporary/scroll.log" 2>&1 ||
+      ! grep -q 'Cierre de aviso verificado' "$temporary/scroll.log" ||
       ! grep -q 'Cambio de lista verificado' "$temporary/scroll.log" ||
       ! grep -q 'Desplazamiento del menú verificado' "$temporary/scroll.log" ||
       grep -q 'Binding loop detected' "$temporary/scroll.log"; then
