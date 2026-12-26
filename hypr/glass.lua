@@ -32,7 +32,7 @@ local function apply()
   if opaque then
     opaque:close()
   else
-    o.window({ tag = "terminal" }, { opacity = "0.95 override 0.95 override 1 override" })
+    o.window({ tag = "terminal" }, { opacity = "0.97 override 0.97 override 1 override" })
   end
 
   -- Conservar la preferencia del explorador y proteger las demás ventanas.
