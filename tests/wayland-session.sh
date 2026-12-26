@@ -2,6 +2,9 @@
 # PanelWindow necesita el protocolo de capas de Wayland. Ejecutar el plugin
 # completo en un Sway privado, sin conexión a las ventanas de la sesión real.
 set -euo pipefail
+if [[ ${SPACES_TEST_SESSION:-} != private ]]; then
+  exec bash "$(dirname "$0")/../extras/test-session/run.sh" bash "$0" "$@"
+fi
 cd "$(dirname "$0")/.."
 temporary=$(mktemp -d)
 cleanup() {
@@ -19,7 +22,6 @@ trap cleanup EXIT
 unset WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE SWAYSOCK I3SOCK
 export HOME="$temporary/home" XDG_RUNTIME_DIR="$temporary" XDG_STATE_HOME="$temporary/state"
 export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache" XDG_DATA_HOME="$HOME/.local/share"
-export DBUS_SESSION_BUS_ADDRESS="unix:path=$temporary/bus"
 export QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=generic QT_QUICK_BACKEND=software
 export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
 export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"

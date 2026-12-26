@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # FileView real, sin conexión al escritorio ni a los datos personales.
 set -euo pipefail
+if [[ ${SPACES_TEST_SESSION:-} != private ]]; then
+  exec bash "$(dirname "$0")/../extras/test-session/run.sh" bash "$0" "$@"
+fi
 cd "$(dirname "$0")/.."
 temporary=$(mktemp -d)
 config="$temporary/shell.qml"

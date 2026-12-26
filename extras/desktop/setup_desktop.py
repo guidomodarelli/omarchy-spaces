@@ -106,6 +106,16 @@ def configure_layout(config, defaults, profiles):
     pending.unlink(missing_ok=True)
 
 
+def enable_test_filter(config):
+    """Enlaza solo el complemento instalado, sin reemplazar ajustes locales."""
+    plugin = config / "omarchy/plugins/gmodarelli.spaces/extras/test-session"
+    target = config / "systemd/user/omarchy-crash-watch.service.d/50-spaces.conf"
+    if (plugin / "crash-watch.bash").is_file() and (plugin / target.name).is_file():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists() and not target.is_symlink():
+            target.symlink_to(plugin / target.name)
+
+
 def activate(config, state, omarchy):
     directory = config / "omarchy"
     defaults = omarchy / "config/omarchy"
@@ -135,6 +145,7 @@ def activate(config, state, omarchy):
     if waves.is_file() and not background.exists() and not background.is_symlink():
         background.parent.mkdir(parents=True, exist_ok=True)
         background.symlink_to(waves)
+    enable_test_filter(config)
 
 
 if __name__ == "__main__":
