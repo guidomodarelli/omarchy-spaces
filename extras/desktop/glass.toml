@@ -27,7 +27,9 @@ border-width = 0
 normal-border-width = 0
 normal-fill-alpha = 0.08
 hover-cursor-fill-alpha = 0.13
-hover-cursor-border-width = 0
+# Única señal de foco de los interruptores al navegar por el panel.
+hover-cursor-border-width = 1
+hover-cursor-border-alpha = 0.28
 selected-border-width = 0
 focus-border-width = 0
 focus-fill-alpha = 0.21

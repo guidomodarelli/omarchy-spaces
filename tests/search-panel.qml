@@ -47,6 +47,7 @@ ShellRoot {
           }
           verify(!Commons.Border.isNone(Commons.Border.surfaceSpec("polkit", "border-error", "red", 0)))
           compare(Commons.Style.normalBorderWidth, 0)
+          verify(!Commons.Border.isNone(Commons.Border.controlSpec("hover-cursor", "white", "blue")))
           verify(Commons.Style.focusFillAlpha > Commons.Style.normalFillAlpha)
           search.toggle()
           tryVerify(() => search.focusTarget?.activeFocus && search.focusPrimed)
