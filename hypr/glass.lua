@@ -22,8 +22,17 @@ if profile.passes > 0 then
 end
 
 -- Los ajustes de barra y dock se cargan después de bindings.lua y restablecen
--- el desenfoque. Aplicar el presupuesto una sola vez al final de cada carga.
+-- el desenfoque. El modo glassy también redefine la opacidad de todas las
+-- ventanas. Aplicar ambas preferencias al final de cada carga.
 local function apply()
+  -- Conservar la opacidad elegida por Omarchy solo en terminales y exploradores.
+  local file_managers = [[(folio|org\.gnome\.Nautilus)]]
+  o.window({ class = "negative:" .. file_managers, tag = "negative:terminal" }, {
+    opacity = "1 override 1 override 1 override",
+  })
+  -- El visor y la vista previa también pueden entregar píxeles con alfa propio.
+  o.window("(omaview|folio-preview)", { force_rgbx = true })
+
   local enabled = profile.passes > 0 and hl.get_config("animations.enabled")
   hl.config({
     decoration = {

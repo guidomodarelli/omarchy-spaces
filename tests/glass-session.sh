@@ -21,6 +21,7 @@ hl.monitor({ output = "", mode = "1100x720@60", position = "0x0", scale = 1 })
 dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
 require("default.hypr.helpers")
 require("default.hypr.looknfeel")
+require("default.hypr.apps.terminals")
 hl.window_rule({ match = { class = "^flameshot$" }, float = true, size = {600, 400} })
 -- Una ventana que toma el foco durante el mapeo deja la captura flotando.
 local interrupt_capture = false
@@ -40,6 +41,7 @@ dofile("$PWD/hypr/flameshot.lua")
 assert(loadfile("$PWD/hypr/focus-highlight.lua"))(dofile("$PWD/hypr/window-options.lua"))
 assert(loadfile("$PWD/hypr/glass.lua"))("$1")
 require("default.hypr.toggles.bar-glassy")
+o.window(".*", { opacity = "0.95 0.95 0.95" })
 hl.config({ animations = { enabled = $2 }, input = { resolve_binds_by_sym = true } })
 LUA
 }
@@ -115,3 +117,18 @@ for profile in balanced efficient premium; do
     premium) check_profile false 20 ;;
   esac
 done
+
+# Una regla general de transparencia debe respetar las excepciones de Spaces.
+for app in omaview folio-preview google-chrome foot folio org.gnome.Nautilus; do
+  foot -a "$app" sleep 8 >"$XDG_RUNTIME_DIR/$app.log" 2>&1 &
+  for i in {1..50}; do
+    if hyprctl clients -j | jq -e --arg app "$app" 'any(.[]; .class==$app)' >/dev/null; then break; fi
+    sleep .05
+  done
+  expected=1
+  case "$app" in foot|folio|org.gnome.Nautilus) expected=0.95 ;; esac
+  for prop in opacity opacity_inactive opacity_fullscreen; do
+    [[ $(hyprctl getprop "class:^$app$" "$prop") == "$expected" ]]
+  done
+done
+[[ $(hyprctl getprop class:^omaview$ force_rgbx) == true ]]
