@@ -116,6 +116,10 @@ done
 [[ $(hyprctl getprop class:^omaview$ force_rgbx) == true ]]
 [[ $(hyprctl getprop class:^folio-preview$ force_rgbx) == true ]]
 
+# El desenfoque de Folio oculta el texto detrás del panel incluso al 95 %.
+[[ $(hyprctl getprop class:^folio$ no_blur) == true ]]
+[[ $(hyprctl getprop class:^foot$ no_blur) == false ]]
+
 # Recalcular las reglas con las ventanas ya abiertas y cambiar el foco.
 hyprctl reload >/dev/null
 sleep .3
@@ -127,3 +131,34 @@ for app in foot folio foot google-chrome; do
     sleep .02
   done
 done
+
+# Comprobar una apertura real después de que Omarchy añada la etiqueta
+# del escritorio flotante. No recargar entre la apertura y la medición.
+if command -v folio >/dev/null; then
+  cat >"$XDG_RUNTIME_DIR/hyprland.lua" <<LUA
+dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
+require("default.hypr.helpers")
+require("default.hypr.looknfeel")
+require("default.hypr.windows")
+assert(loadfile("$PWD/hypr/glass.lua"))("premium")
+require("default.hypr.workspace-modes")
+o.workspace_mode({ default = "floating" })
+o.window("folio", { float = true, size = {816, 470}, center = true })
+LUA
+  hyprctl reload >/dev/null
+  sleep .3
+  folio "$HOME" >"$XDG_RUNTIME_DIR/folio-real.log" 2>&1 &
+  folio_pid=$!
+  folio_floating() {
+    hyprctl clients -j | jq -e --argjson pid "$folio_pid" \
+      'any(.[]; .pid==$pid and (.tags | index("omarchy-floating-workspace")))' >/dev/null
+  }
+  for i in {1..60}; do
+    if folio_floating; then break; fi
+    sleep .05
+  done
+  folio_floating
+  [[ -z $(hyprctl configerrors) ]]
+  [[ $(hyprctl getprop "pid:$folio_pid" opacity) == 0.95 ]]
+  [[ $(hyprctl getprop "pid:$folio_pid" no_blur) == true ]]
+fi

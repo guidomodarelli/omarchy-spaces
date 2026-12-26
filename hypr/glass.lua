@@ -41,7 +41,13 @@ local function apply()
         o.window(match.pattern, { opacity = terminal_opacity })
       end
     end
-    o.window([[(folio|org\.gnome\.Nautilus)]], { opacity = "0.95 override 0.95 override 1 override" })
+    local file_opacity = "0.95 override 0.95 override 1 override"
+    o.window([[(folio|org\.gnome\.Nautilus)]], { opacity = file_opacity })
+    -- Al abrir Folio ya flotante, Omarchy aplica su regla de opacidad
+    -- cuando agrega la etiqueta del escritorio, después de evaluar la clase.
+    o.window({ class = "folio", tag = "omarchy-floating-workspace" }, { opacity = file_opacity })
+    -- Con el desenfoque del escritorio, el panel de archivos parece opaco.
+    o.window("folio", { no_blur = true })
   end
 
   -- El visor y la vista previa también pueden entregar píxeles con alfa propio.
