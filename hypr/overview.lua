@@ -99,6 +99,12 @@ local function reset_gesture()
   gesture_id = nil
 end
 
+-- Un clic o un gesto táctil pueden cerrar la grilla sin soltar Super.
+-- El mensaje de Quickshell puede llegar después de iniciar otro gesto.
+function _G.omarchy_spaces_finish_grid(identifier)
+  if gesture_id and gesture_mode == "grid" and gesture_id == identifier then reset_gesture() end
+end
+
 -- Una sola operación sobre la ventana elegida. La capa sigue cubriéndola
 -- hasta que el compositor haya cambiado el foco y el orden de apilado.
 function _G.omarchy_spaces_finish_preview(identifier, address, workspace_id)
@@ -150,7 +156,8 @@ end
 
 hl.define_submap(overview_submap, function()
   hl.bind("Escape", function()
-    if not gesture_id or gesture_mode ~= "single" then return end
+    -- Tanto Super como Alt retienen el teclado hasta que termina el gesto.
+    if not gesture_id then return end
     hl.dispatch(hl.dsp.event(string.format("%s cancel %.0f", switcher_event, gesture_id)))
     preview_id = nil
     reset_gesture()

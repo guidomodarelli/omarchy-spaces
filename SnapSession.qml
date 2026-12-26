@@ -352,7 +352,8 @@ Item {
 
   function notice(parts) {
     const action = parts[1]
-    if (action === "area") {
+    if (action === "covers") dividers.updateCoverage(parts)
+    else if (action === "area") {
       const values = parts.slice(3).map(Number)
       const sides = offset => ({ left: values[offset], top: values[offset + 1], right: values[offset + 2], bottom: values[offset + 3] })
       areas = Object.assign({}, areas, { [parts[2]]: { x: values[0], y: values[1], width: values[2], height: values[3],

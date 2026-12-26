@@ -22,6 +22,20 @@ Item {
     && candidate.members.some(member => member.address === address)) ?? null : null
   readonly property var monitor: group ? Quickshell.screens.find(screen => screen.name === group.screen) ?? null : null
   readonly property var handles: monitor ? Dividers.dividersFor(group) : []
+  property string coverageAddress: ""
+  property var covers: []
+
+  function updateCoverage(parts) {
+    const frames = []
+    for (let index = 3; index < parts.length; index += 4) {
+      const values = parts.slice(index, index + 4).map(Number)
+      if (values.length !== 4 || !values.every(Number.isFinite)) return
+      frames.push({ x: values[0], y: values[1], width: values[2], height: values[3] })
+    }
+    covers = frames
+    coverageAddress = parts[2].replace(/^0x/, "")
+  }
+
   property var pending: null
   property var queued: null
   property var gesture: null
@@ -106,9 +120,11 @@ Item {
         required property string modelData
         readonly property var handle: root.handles.find(item => item.id === modelData) ?? null
         readonly property bool vertical: handle?.axis === "x"
-        readonly property int reach: handle ? Math.min(116, Math.round((handle.end - handle.start) * 0.65)) : 0
-        readonly property int origin: handle ? Math.round((handle.start + handle.end - reach) / 2) : 0
-        visible: !!handle && !!root.monitor
+        readonly property var box: handle ? Dividers.hitBox(handle) : null
+        readonly property int reach: box ? (vertical ? box.height : box.width) : 0
+        readonly property int origin: box ? (vertical ? box.y : box.x) : 0
+        visible: !!box && !!root.monitor && root.coverageAddress === root.address
+          && !Dividers.covered(box, root.covers)
         screen: root.monitor
         anchors { top: true; left: true; right: vertical; bottom: !vertical }
         margins.top: vertical ? origin : 0
@@ -125,10 +141,10 @@ Item {
         MouseArea {
           id: pointer
           readonly property bool highlighted: containsMouse || pressed
-          width: panel.vertical ? 12 : panel.reach
-          height: panel.vertical ? panel.reach : 12
-          x: panel.vertical ? (panel.handle?.boundary ?? 0) - width / 2 : 0
-          y: panel.vertical ? 0 : (panel.handle?.boundary ?? 0) - height / 2
+          width: panel.box?.width ?? 0
+          height: panel.box?.height ?? 0
+          x: panel.vertical ? (panel.box?.x ?? 0) : 0
+          y: panel.vertical ? 0 : (panel.box?.y ?? 0)
           preventStealing: true
           hoverEnabled: true
           cursorShape: panel.vertical ? Qt.SplitHCursor : Qt.SplitVCursor

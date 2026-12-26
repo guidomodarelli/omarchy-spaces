@@ -6,106 +6,95 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": null,
-      "commit": "f96deb4e72450b4aab24f905e2359c3894a96ab0",
+      "branch": "feature/vista-y-separadores",
+      "commit": "cd87faa69397feeae1e80807033f8e741ea05149",
       "files": {
-        "SnapSession.qml": "6ae4ca90c1d3fa9a",
+        "SnapSession.qml": "e3bab89c18623e68",
         "SnapOverlay.qml": "3d264b721e00d24d",
         "SnapPicker.qml": "f86ec802f85febea",
         "SnapAssist.qml": "d645e3a81d2413e6",
         "SnapGroupPreview.qml": "bb0adbfcc777e4c3",
-        "SnapDividers.qml": "da9d1f8b6b30730e",
-        "lib/snap-dividers.mjs": "9b1540c53923f143",
+        "SnapDividers.qml": "14265b84351ab935",
+        "lib/snap-dividers.mjs": "08ae2722c49d459b",
         "SnapDiagram.qml": "46feca4e5dbc1a11",
-        "Spaces.qml": "e63919e60f3ce548",
-        "Overview.qml": "b3f3ec0bebe0960c",
-        "lib/snap-layouts.mjs": "e3c6eba63a2e5c41",
-        "lib/snap-groups.mjs": "c9d37bb554d439e5",
-        "hypr/snap-session.lua": "8739957d331cd73c",
-        "hypr/snap-groups.lua": "5026eb96fc2c9724",
-        "hypr/window-snap.lua": "bc069da0f55a20ca",
-        "extras/snap/drag.cpp": "3de0e9ce80746129",
+        "Spaces.qml": "5f3804c57be1e90d",
+        "Overview.qml": "68817b18df020070",
+        "lib/snap-layouts.mjs": "510dd85db5129152",
+        "lib/snap-groups.mjs": "880da27e8bbcf694",
+        "hypr/snap-session.lua": "d5b4a106cd3db545",
+        "hypr/snap-groups.lua": "31ec5dd00e47dd04",
+        "hypr/window-snap.lua": "8859200af92d5fa0",
+        "extras/snap/drag.cpp": "3a0d63631a70b4e4",
         "SnapButton.qml": "74b46a667ed375ae",
-        "i18n/es.json": "99ab46b77ad84bb1",
-        "i18n/en.json": "24a9adb9de767a70",
+        "i18n/es.json": "a3301c0833ab5430",
+        "i18n/en.json": "364d03b69061396d",
         "SnapInput.qml": "0f7aac13ee4ea58b",
-        "hypr/spaces.lua": "e776ac5bc38b1b75",
-        "hypr/window-geometry.lua": "6649ba442bccb36c",
+        "hypr/spaces.lua": "918b2905dfead5c7",
+        "hypr/window-geometry.lua": "a49ee5c59448e6bd",
         "hypr/compiled-library.lua": "3c1ab2eec41562a1"
       },
-      "fingerprint": "sha256:413ca6ddfb4a3c4d59c3e0950b39c4c2c687bfb91aa6ea4590b3476cf42bfa3a",
+      "fingerprint": "sha256:fe823b7d368ec940b6ac152dcdd88b07355e6171694cc2bd39ddc3287504df00",
       "inputs": {
-        "SnapSession.qml#*": "6ae4ca90c1d3fa9a",
+        "SnapSession.qml#*": "e3bab89c18623e68",
         "SnapOverlay.qml#*": "3d264b721e00d24d",
         "SnapPicker.qml#*": "f86ec802f85febea",
         "SnapAssist.qml#*": "d645e3a81d2413e6",
         "SnapGroupPreview.qml#*": "bb0adbfcc777e4c3",
-        "SnapDividers.qml#*": "da9d1f8b6b30730e",
-        "lib/snap-dividers.mjs#*": "9b1540c53923f143",
+        "SnapDividers.qml#*": "14265b84351ab935",
+        "lib/snap-dividers.mjs#*": "08ae2722c49d459b",
         "SnapDiagram.qml#*": "46feca4e5dbc1a11",
-        "Spaces.qml#*": "e63919e60f3ce548",
-        "Overview.qml#*": "b3f3ec0bebe0960c",
-        "lib/snap-layouts.mjs#*": "e3c6eba63a2e5c41",
-        "lib/snap-groups.mjs#*": "c9d37bb554d439e5",
-        "hypr/snap-session.lua#*": "8739957d331cd73c",
-        "hypr/snap-groups.lua#*": "5026eb96fc2c9724",
-        "hypr/window-snap.lua#*": "bc069da0f55a20ca",
-        "extras/snap/drag.cpp#*": "3de0e9ce80746129",
+        "Spaces.qml#*": "5f3804c57be1e90d",
+        "Overview.qml#*": "68817b18df020070",
+        "lib/snap-layouts.mjs#*": "510dd85db5129152",
+        "lib/snap-groups.mjs#*": "880da27e8bbcf694",
+        "hypr/snap-session.lua#*": "d5b4a106cd3db545",
+        "hypr/snap-groups.lua#*": "31ec5dd00e47dd04",
+        "hypr/window-snap.lua#*": "8859200af92d5fa0",
+        "extras/snap/drag.cpp#*": "3a0d63631a70b4e4",
         "SnapButton.qml#*": "74b46a667ed375ae",
-        "i18n/es.json#*": "99ab46b77ad84bb1",
-        "i18n/en.json#*": "24a9adb9de767a70",
+        "i18n/es.json#*": "a3301c0833ab5430",
+        "i18n/en.json#*": "364d03b69061396d",
         "SnapInput.qml#*": "0f7aac13ee4ea58b",
-        "hypr/spaces.lua#*": "e776ac5bc38b1b75",
-        "hypr/window-geometry.lua#*": "6649ba442bccb36c",
+        "hypr/spaces.lua#*": "918b2905dfead5c7",
+        "hypr/window-geometry.lua#*": "a49ee5c59448e6bd",
         "hypr/compiled-library.lua#*": "3c1ab2eec41562a1"
       },
       "signals": {},
       "uncommittedFiles": [
         "Overview.qml",
-        "SnapAssist.qml",
         "SnapDividers.qml",
-        "SnapGroupPreview.qml",
-        "SnapOverlay.qml",
         "SnapSession.qml",
-        "Spaces.qml",
         "hypr/snap-groups.lua",
-        "hypr/snap-session.lua",
+        "hypr/window-geometry.lua",
         "hypr/window-snap.lua",
-        "i18n/en.json",
-        "i18n/es.json",
         "lib/snap-dividers.mjs",
-        "lib/snap-groups.mjs",
-        "lib/snap-layouts.mjs"
+        "lib/snap-groups.mjs"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-21T19:31:28.304Z",
+        "recordedAt": "2026-12-26T15:29:07.495Z",
         "source": "attested",
-        "summary": "Ubicar: confirmada por Hyprland con secuencia y vencimiento. Activar grupo: pending-first, reintento solo ante waiting dentro del mismo vencimiento y cancelado por cualquier gesto nuevo. Separador: confirmado por Hyprland, un lote en vuelo y solo el último destino en cola; Lua revierte el reparto completo si un cliente exige más espacio y el vencimiento descarta el grupo. Disolución y orden de apilado por eventos con número de solicitud que descarta respuestas viejas.",
-        "tool": "Hyprland y Quickshell"
+        "summary": "El grupo se publica al confirmar. Se retira la región del ratón cuando el tirador se tapa y se revierte todo el reparto ante restricciones de tamaño. Se comprobaron selección, cancelación, espera, rechazo y devolución del foco."
       },
       {
-        "command": "node --test tests/snap*.test.mjs",
-        "durationMs": 140,
+        "kind": "accessibility",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T15:29:07.563Z",
+        "source": "attested",
+        "summary": "Con Hyprland y Quickshell reales, la tercera ventana ocultó el tirador sin cambiar el foco. En cuadrantes quedó libre el acceso a las otras tres divisiones. El arrastre de 4 píxeles modificó ambos anchos.",
+        "tool": "Hyprland"
+      },
+      {
+        "command": "lua tests/snap_groups_test.lua && node --test tests/snap-dividers.test.mjs tests/snap-groups.test.mjs tests/snap-adjust.test.mjs",
+        "durationMs": 143,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "ed2015addfd2eb1bc4a4839b8bb6b83e32bed3024fbb8d9f059999e3f669afdd",
-        "recordedAt": "2026-12-21T19:31:28.511Z",
-        "source": "witnessed",
-        "summary": "exit code 0"
-      },
-      {
-        "command": "bash -c \"cd /home/gmodarelli/.cache/folio-diagnostico.X1GH5ltx/laboratorio && source ./env && bash ordenar >/dev/null && cd ../revision-visual && bash tests/snap-keyboard.sh\"",
-        "durationMs": 12647,
-        "exitCode": 0,
-        "kind": "test",
-        "outcome": "pass",
-        "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "recordedAt": "2026-12-21T19:31:41.224Z",
+        "outputSha256": "88e385cb42583f4a3a3cc357b207f09fc4f42f38452246d0fe15a5f2acc235ba",
+        "recordedAt": "2026-12-26T15:29:07.779Z",
         "source": "witnessed",
         "summary": "exit code 0"
       }
@@ -113,23 +102,39 @@
     "limitations": [],
     "mode": "full",
     "pendingChecks": [],
-    "recordedAt": "2026-12-21T19:31:41.308Z",
+    "recordedAt": "2026-12-26T15:29:07.873Z",
     "result": "verified",
-    "runId": "20261221T193128Z-d45084",
+    "runId": "20261226T152907Z-d5e1bc",
     "scope": {
       "decision": "full",
       "reasons": [
-        "16 of 23 parts changed: the unit is reviewed as a whole"
+        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+        "15 of 23 parts changed: the unit is reviewed as a whole"
       ],
       "relevantChangesAtBegin": [
         {
-          "change": "added",
+          "change": "modified",
+          "key": "extras/snap/drag.cpp#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
           "key": "hypr/snap-groups.lua#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
           "change": "modified",
           "key": "hypr/snap-session.lua#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "hypr/spaces.lua#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "hypr/window-geometry.lua#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
@@ -148,7 +153,7 @@
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
-          "change": "added",
+          "change": "modified",
           "key": "lib/snap-dividers.mjs#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
@@ -169,27 +174,7 @@
         },
         {
           "change": "modified",
-          "key": "SnapAssist.qml#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
           "key": "SnapDividers.qml#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "SnapGroupPreview.qml#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "removed",
-          "key": "SnapGroups.qml#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "modified",
-          "key": "SnapOverlay.qml#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
@@ -220,7 +205,6 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Ubicar: confirmada por Hyprland con secuencia y vencimiento. Activar grupo: pending-first, reintento solo ante waiting dentro del mismo vencimiento y cancelado por cualquier gesto nuevo. Separador: confirmado por Hyprland, un lote en vuelo y solo el último destino en cola; Lua revierte el reparto completo si un cliente exige más espacio y el vencimiento descarta el grupo. Disolución y orden de apilado por eventos con número de solicitud que descarta respuestas viejas.",
-    "report": "runs/20261221T193128Z-d45084.json"
+    "report": "runs/20261226T152907Z-d5e1bc.json"
   }
 }

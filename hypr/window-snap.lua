@@ -55,8 +55,14 @@ end
 -- ajuste como el orden de las ventanas y el foco del teclado.
 function placement.resize(window, box)
   local saved = placements[window.address]
+  -- Al adoptar, la posición real puede incluir un cambio manual posterior
+  -- al último reparto. Deshacer debe recuperar ambas cosas por separado.
+  local previous = geometry.capture(window)
   fit(window, box, geometry.titlebar(window), saved.original)
-  return saved.box
+  return function()
+    geometry.set(window, previous)
+    placements[window.address] = saved
+  end
 end
 
 local function matches(position, size, box_position, box_size)

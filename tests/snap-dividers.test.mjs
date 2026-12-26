@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { dividersFor, resizedPanes } from "../lib/snap-dividers.mjs"
+import { covered, dividersFor, hitBox, resizedPanes } from "../lib/snap-dividers.mjs"
 import { divide, insetBox, maxZones, moveDivider, presets, zone, zoneBounds } from "../lib/snap-layouts.mjs"
 
 const area = { x: 28, y: 38, width: 1601, height: 917,
@@ -85,4 +85,25 @@ test("los diseños hasta ocho ventanas conservan cobertura y límites tras arras
       checkCoverage(group.panes)
     }
   }
+})
+
+test("un solapamiento parcial del área de clic oculta solo el tirador afectado", () => {
+  const group = groupFor(presets.find(layout => layout.id === "quarters").zones)
+  const boxes = dividersFor(group).map(hitBox)
+  assert.equal(boxes.length, 4)
+  for (const box of boxes) {
+    const corner = { x: box.x - 9, y: box.y - 9, width: 10, height: 10 }
+    assert.deepEqual(boxes.filter(candidate => covered(candidate, [corner])), [box])
+    assert.equal(covered(box, [{ ...corner, x: box.x - 10 }]), false)
+    assert.equal(covered(box, [{ ...corner, y: box.y + box.height }]), false)
+    assert.equal(covered(box, [area]), true)
+    assert.equal(covered(box, []), false)
+  }
+})
+
+test("la zona de clic se centra en cada eje y no sobrepasa un tramo corto", () => {
+  assert.deepEqual(hitBox({ axis: "x", boundary: 800, start: 26, end: 800 }),
+    { x: 794, y: 355, width: 12, height: 116 })
+  assert.deepEqual(hitBox({ axis: "y", boundary: 450, start: 100, end: 200 }),
+    { x: 118, y: 444, width: 65, height: 12 })
 })

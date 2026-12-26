@@ -10,12 +10,58 @@ local settling = {}
 local settle_ticks = 3
 local inspection
 
+-- El foco puede seguir en una mitad aunque otra ventana esté por encima.
+-- Hyprland enumera las flotantes de atrás hacia delante. Enviar solo las
+-- cajas que pueden tapar al grupo activo, en coordenadas locales del monitor.
+local owners, last_coverage = {}, nil
+local function report_coverage()
+  local active = hl.get_active_window()
+  local owner = active and owners[active.address]
+  if not owner or not watched[active.address] or not active.workspace or not active.monitor then
+    last_coverage = nil
+    return
+  end
+  local monitor = active.monitor
+  local frames = { active.address }
+  local border = geometry.tiling_gaps().border
+  local above = false
+  for _, window in ipairs(active.workspace:get_windows()) do
+    if window.mapped and not window.hidden then
+      if owners[window.address] == owner then
+        -- Si una mitad se maximiza, retirar el tirador antes de que termine
+        -- la espera que distingue una edición manual de un nuevo reparto.
+        if not placement.current(window) then
+          frames = { "blocked" }
+          break
+        end
+        above = true
+      elseif window.pinned or (window.fullscreen or 0) ~= 0 or (above and window.floating) then
+        local box = placement.frame(window)
+        table.insert(frames, table.concat({ box.x - monitor.x - border, box.y - monitor.y - border,
+          box.width + 2 * border, box.height + 2 * border }, " "))
+      end
+    end
+  end
+  local coverage = table.concat(frames, " ")
+  if coverage ~= last_coverage then
+    last_coverage = coverage
+    send("covers", coverage)
+  end
+end
+hl.on("window.active", report_coverage)
+hl.on("window.pin", report_coverage)
+hl.on("window.update_rules", function(window)
+  if window and watched[window.address] then report_coverage() end
+end)
+hl.on("window.fullscreen", report_coverage)
+
 local function forget(address)
   watched[address] = nil
   settling[address] = nil
 end
 
 local function inspect(now)
+  report_coverage()
   for address, window in pairs(watched) do
     if placement.current(window) then
       settling[address] = nil
@@ -42,7 +88,8 @@ end
 inspection = hl.timer(function() inspect(false) end, { timeout = 250, type = "repeat" })
 inspection:set_enabled(false)
 
-function _G.omarchy_spaces_snap_watch(addresses)
+function _G.omarchy_spaces_snap_watch(addresses, groups)
+  owners, last_coverage = groups or {}, nil
   local previous = settling
   watched, settling = {}, {}
   for _, address in ipairs(addresses) do
@@ -54,6 +101,7 @@ function _G.omarchy_spaces_snap_watch(addresses)
       else send("detached", address) end
     end
   end
+  report_coverage()
   inspection:set_enabled(next(watched) ~= nil)
 end
 
@@ -116,36 +164,31 @@ settle = hl.timer(finish_resize, { timeout = 90, type = "repeat" })
 settle:set_enabled(false)
 hl.on("config.unload", finish_resize)
 
-local function resize(matches)
-  local focused = hl.get_active_window()
-  local member = false
-  for _, match in ipairs(matches) do
-    if match.window == focused then member = true end
-  end
-  if not member then return "rejected" end
-  local changed = {}
+-- Si una aplicación exige más espacio, deshacer todas las operaciones
+-- antes de dibujar el siguiente cuadro, también al adoptar un cambio manual.
+local function resize(matches, adopting)
+  local undo = {}
   for _, match in ipairs(matches) do
     local window = match.window
-    if placement.needs_resize(window, match.box) then
-      if not resizing[window.address] then
-        resizing[window.address] = window
-        hl.dispatch(hl.dsp.window.tag({ window = window, tag = "+" .. resizing_tag }))
+    if (adopting and not placement.current(window)) or placement.needs_resize(window, match.box) then
+      if not adopting then
+        if not resizing[window.address] then
+          resizing[window.address] = window
+          hl.dispatch(hl.dsp.window.tag({ window = window, tag = "+" .. resizing_tag }))
+        end
+        settle:set_enabled(true)
       end
-      settle:set_enabled(true)
-      table.insert(changed, { window = window, previous = placement.resize(window, match.box) })
-      -- Si una aplicación exige más espacio, volver al último reparto
-      -- aceptado completo antes de que Hyprland dibuje el siguiente cuadro.
+      table.insert(undo, placement.resize(window, match.box))
       if not geometry.fills(window, match.box, geometry.titlebar(window)) then
-        for _, item in ipairs(changed) do placement.resize(item.window, item.previous) end
+        for i = #undo, 1, -1 do undo[i]() end
         return "rejected"
       end
     end
   end
+  for _, match in ipairs(matches) do settling[match.window.address] = nil end
   return "applied"
 end
 
--- Encaja cada ventana en su zona del diseño adoptado, también la que se
--- ajustó a mano aunque Spaces le haya devuelto la misma zona.
 local function adopt(matches)
   for _, match in ipairs(matches) do
     if not placement.owned(match.window) then
@@ -153,15 +196,7 @@ local function adopt(matches)
       return "rejected"
     end
   end
-  for _, match in ipairs(matches) do
-    local window = match.window
-    if not placement.current(window) or placement.needs_resize(window, match.box) then
-      placement.resize(window, match.box)
-      if not geometry.fills(window, match.box, geometry.titlebar(window)) then return "rejected" end
-    end
-    settling[window.address] = nil
-  end
-  return "applied"
+  return resize(matches, true)
 end
 
 return function(action, matches)
@@ -169,6 +204,11 @@ return function(action, matches)
   if action == "adopt" then return adopt(matches) end
   if not available(matches) then return "rejected" end
   if action == "activate" then return activate(matches) end
-  if action == "resize" then return resize(matches) end
+  if action == "resize" then
+    local focused = hl.get_active_window()
+    for _, match in ipairs(matches) do
+      if match.window == focused then return resize(matches, false) end
+    end
+  end
   return "rejected"
 end

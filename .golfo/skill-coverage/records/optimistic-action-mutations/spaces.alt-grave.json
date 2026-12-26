@@ -6,62 +6,70 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": null,
-      "commit": "f96deb4e72450b4aab24f905e2359c3894a96ab0",
+      "branch": "feature/vista-y-separadores",
+      "commit": "cd87faa69397feeae1e80807033f8e741ea05149",
       "files": {
-        "Overview.qml": "b3f3ec0bebe0960c",
+        "Overview.qml": "68817b18df020070",
         "PreviewFade.qml": "1dc220db930a4769",
         "PreviewMotion.qml": "22dc4d18d7e558c0",
         "WindowCapture.qml": "43ac885e2bcfc4d9",
         "WindowFrameStyle.qml": "6d52acb0dcb7545b",
         "WindowPreview.qml": "00880966fd88dc9a",
         "WindowTitlebar.qml": "b76ff7ece5fabbbf",
-        "hypr/focus-highlight.lua": "e19fad24b458c642",
+        "hypr/focus-highlight.lua": "29f412673f8a4b83",
         "hypr/modifier-release.lua": "4d3a78acac9bbdca",
-        "hypr/overview.lua": "60ab4e3ccd17b80e",
-        "hypr/spaces.lua": "e776ac5bc38b1b75",
+        "hypr/overview.lua": "7e4aae80e4038f9c",
+        "hypr/spaces.lua": "918b2905dfead5c7",
         "hypr/window-frame.lua": "0bff413b3cc51071",
-        "lib/switcher.js": "350790e033a5f0f8"
+        "lib/switcher.js": "5539619abb5c3b78"
       },
-      "fingerprint": "sha256:ccde6d454c3cabc8878360dcecc12593bf9a335a1212792e210b4559ae4afd6c",
+      "fingerprint": "sha256:56678f62b223e3729b5f5ff11e1c963b83a7f15c9128a1f84cabcf28e790ec2a",
       "inputs": {
-        "Overview.qml#*": "b3f3ec0bebe0960c",
+        "Overview.qml#*": "68817b18df020070",
         "PreviewFade.qml#*": "1dc220db930a4769",
         "PreviewMotion.qml#*": "22dc4d18d7e558c0",
         "WindowCapture.qml#*": "43ac885e2bcfc4d9",
         "WindowFrameStyle.qml#*": "6d52acb0dcb7545b",
         "WindowPreview.qml#*": "00880966fd88dc9a",
         "WindowTitlebar.qml#*": "b76ff7ece5fabbbf",
-        "hypr/focus-highlight.lua#*": "e19fad24b458c642",
+        "hypr/focus-highlight.lua#*": "29f412673f8a4b83",
         "hypr/modifier-release.lua#*": "4d3a78acac9bbdca",
-        "hypr/overview.lua#*": "60ab4e3ccd17b80e",
-        "hypr/spaces.lua#*": "e776ac5bc38b1b75",
+        "hypr/overview.lua#*": "7e4aae80e4038f9c",
+        "hypr/spaces.lua#*": "918b2905dfead5c7",
         "hypr/window-frame.lua#*": "0bff413b3cc51071",
-        "lib/switcher.js#*": "350790e033a5f0f8"
+        "lib/switcher.js#*": "5539619abb5c3b78"
       },
       "signals": {},
       "uncommittedFiles": [
         "Overview.qml",
-        "hypr/overview.lua"
+        "hypr/overview.lua",
+        "lib/switcher.js"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-21T19:32:02.036Z",
+        "recordedAt": "2026-12-26T15:29:08.538Z",
         "source": "attested",
-        "summary": "Lectura del apilado con número de solicitud: se descarta si la grilla cerró o se reabrió. departingMembers solo se eleva con una selección confirmada y se limpia al interrumpir.",
-        "tool": "Hyprland y Quickshell"
+        "summary": "La cancelación usa el identificador de gesto. Super y Alt terminan por separado sin confirmar dos veces ni quitar el foco al siguiente recorrido."
       },
       {
-        "command": "QT_QUICK_BACKEND=software bash tests/run.sh",
-        "durationMs": 17065,
+        "kind": "accessibility",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T15:29:08.606Z",
+        "source": "attested",
+        "summary": "Se comprobó la navegación con el teclado y Escape en Hyprland con tres ventanas. La vista individual de Alt conserva la selección al soltar el modificador.",
+        "tool": "Hyprland"
+      },
+      {
+        "command": "lua tests/overview_test.lua && node --test tests/switcher.test.mjs",
+        "durationMs": 95,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "76eacb376179ff88cded7ab0d921ac11923a98621c896a6657420aa7f81b5a25",
-        "recordedAt": "2026-12-21T19:32:19.164Z",
+        "outputSha256": "2d4eb46044eed579063b387c5e05cc9e2bc04d954077767dbf1960c9d171227b",
+        "recordedAt": "2026-12-26T15:29:08.773Z",
         "source": "witnessed",
         "summary": "exit code 0"
       }
@@ -69,18 +77,34 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-21T19:32:19.245Z",
+    "recordedAt": "2026-12-26T15:29:08.865Z",
     "result": "verified",
-    "runId": "20261221T193201Z-0d3515",
+    "runId": "20261226T152908Z-38d7bf",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "2 relevant change(s) since the verified run"
+        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+        "5 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
+          "key": "hypr/focus-highlight.lua#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
           "key": "hypr/overview.lua#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "hypr/spaces.lua#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "lib/switcher.js#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
@@ -90,7 +114,10 @@
         }
       ],
       "suggestedScope": [
+        "hypr/focus-highlight.lua (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "hypr/overview.lua (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "hypr/spaces.lua (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "lib/switcher.js (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "Overview.qml (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
@@ -107,7 +134,6 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Lectura del apilado con número de solicitud: se descarta si la grilla cerró o se reabrió. departingMembers solo se eleva con una selección confirmada y se limpia al interrumpir.",
-    "report": "runs/20261221T193201Z-0d3515.json"
+    "report": "runs/20261226T152908Z-38d7bf.json"
   }
 }
