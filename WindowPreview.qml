@@ -176,11 +176,12 @@ PanelWindow {
                 onCloseRequested: preview.closeRequested()
                 iconSource: option.iconName ? Quickshell.iconPath(option.iconName, true) : ""
               }
-              CaptureFrame {
+              ClippingRectangle {
                 y: option.barHeight
                 width: parent.width
                 height: parent.height - y
-                captured: capture.hasContent
+                // Al vencer el plazo de captura, cubrir el relleno del halo.
+                color: Commons.Color.background
                 radius: frameStyle.rounding
                 WindowCapture {
                   id: capture
