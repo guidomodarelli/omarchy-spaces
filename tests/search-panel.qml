@@ -28,6 +28,7 @@ ShellRoot {
     anchors { top: true; left: true; right: true }
     implicitHeight: api.barSize
     Item { id: anchor; width: 30; height: barWindow.height }
+    Plugin.BarTools { id: tools; bar: api; anchors.right: parent.right }
     Commons.Translations { id: labels; directory: Qt.resolvedUrl("Plugin/i18n") }
     Plugin.SearchPanel {
       id: search
@@ -80,6 +81,30 @@ ShellRoot {
           mouseClick(field, -120, 0)
           tryVerify(() => !search.open && !search.visible)
           console.log("Búsqueda y reapertura verificadas")
+        }
+
+        function test_centradoHorizontal() {
+          const panel = tools.data.find(item => item instanceof Plugin.SearchPanel)
+          const button = tools.children.find(item => item.Accessible.name === labels.t("search.title"))
+          verify(panel && button)
+          mouseClick(button)
+          tryVerify(() => panel.focusTarget?.activeFocus && panel.focusPrimed)
+          const field = panel.focusTarget
+          const center = panel.screenW / 2
+          const top = Math.round(panel.screenH * 0.26)
+          function verifyPosition() {
+            compare(panel.cardOrigin.y, top)
+            fuzzyCompare(panel.cardOrigin.x + panel.growOrigin.x, center, 0.5)
+            fuzzyCompare(field.mapToItem(null, field.width / 2, 0).x, center, 0.5)
+          }
+          verifyPosition()
+          field.text = "App"
+          tryVerify(() => panel.loadedContent.results.length > 7)
+          tryCompare(panel, "drawnHeight", panel.contentHeight)
+          verifyPosition()
+          keyClick(Qt.Key_Escape)
+          tryVerify(() => !panel.visible)
+          console.log("Centrado horizontal verificado")
         }
 
         function test_focoDeLaUltimaApertura() {
