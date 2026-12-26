@@ -117,15 +117,10 @@ BarWidget {
     if (target !== ids[index]) root.focusWorkspace(target)
   }
 
-  // The layout commands act on the focused workspace, so a click on another
-  // monitor's bar focuses that monitor first.
   function cycleLayout() {
-    if (!root.bar) return
-    var command = "omarchy-hyprland-workspace-layout-toggle"
-    if (root.monitor && !root.monitor.focused) {
-      command = "hyprctl dispatch " + Util.shellQuote("hl.dsp.focus({ monitor = \"" + root.monitorName + "\" })") + " >/dev/null && " + command
-    }
-    root.bar.run(command)
+    const monitor = root.monitor && !root.monitor.focused ? root.monitorName : ""
+    root.dispatch("function() if omarchy_spaces_cycle_layout then omarchy_spaces_cycle_layout("
+                  + JSON.stringify(monitor) + ") end end")
   }
 
   Connections {
