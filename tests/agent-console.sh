@@ -96,9 +96,10 @@ sleep .2
 wtype -k Escape
 await_state console ""
 [[ ! -e $XDG_RUNTIME_DIR/agents ]]
-# Si cambia el escritorio antes de mapear la terminal, dejarla oculta.
+# Si sale del escritorio y vuelve antes de mapear la terminal, dejarla oculta.
 toggle
 hyprctl dispatch 'hl.dsp.focus({ workspace = "2" })'
+hyprctl dispatch 'hl.dsp.focus({ workspace = "1" })'
 await_state selector
 sleep .4
 console ""

@@ -51,6 +51,11 @@ hl.on("window.active", function(window)
   end
 end)
 
+-- Salir y volver al escritorio original tampoco recupera la intención anterior.
+hl.on("workspace.active", function(workspace)
+  if pending and workspace and workspace.id ~= pending.origin then pending.show = false end
+end)
+
 hl.on("workspace.special_active", function(workspace)
   if pending and workspace and workspace.name ~= console_name then pending.show = false end
 end)
