@@ -20,6 +20,18 @@ function geometry.usable_area(monitor)
   }
 end
 
+local centered_ratio = 0.8
+function geometry.centered_box(area)
+  local width = math.floor(area.width * centered_ratio)
+  local height = math.floor(area.height * centered_ratio)
+  return {
+    x = area.x + math.floor((area.width - width) / 2),
+    y = area.y + math.floor((area.height - height) / 2),
+    width = width,
+    height = height,
+  }
+end
+
 local tiling_gap_options = { outer = "general.gaps_out", inner = "general.gaps_in" }
 local border_size_option = "general.border_size"
 
@@ -87,6 +99,7 @@ function geometry.set(window, box)
     hl.dispatch(resize)
     hl.dispatch(move)
   end
+  if o.spaces_update_frame then o.spaces_update_frame(window) end
 end
 
 function geometry.titlebar(window)
