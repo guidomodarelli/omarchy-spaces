@@ -33,15 +33,15 @@ local function apply()
   if opaque then
     opaque:close()
   else
-    local glass_opacity = "0.97 override 0.97 override 1 override"
+    local terminal_opacity = "0.97 override 0.97 override 1 override"
     -- La opacidad por etiqueta dinámica oscilaba entre 97 y 100 %. Usar
     -- directamente los patrones de clase registrados por Omarchy.
     for _, match in ipairs(o.floating_apps.tagged.terminal or {}) do
       if match.key == "class" then
-        o.window(match.pattern, { opacity = glass_opacity })
+        o.window(match.pattern, { opacity = terminal_opacity })
       end
     end
-    o.window([[(folio|org\.gnome\.Nautilus)]], { opacity = glass_opacity })
+    o.window([[(folio|org\.gnome\.Nautilus)]], { opacity = "0.90 override 0.90 override 1 override" })
   end
 
   -- El visor y la vista previa también pueden entregar píxeles con alfa propio.

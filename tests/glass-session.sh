@@ -107,7 +107,8 @@ for app in omaview folio-preview google-chrome foot folio org.gnome.Nautilus; do
   for prop in opacity opacity_inactive opacity_fullscreen; do
     expected=1
     case "$app" in
-      foot|folio|org.gnome.Nautilus) if [[ $prop != opacity_fullscreen ]]; then expected=0.97; fi ;;
+      foot) if [[ $prop != opacity_fullscreen ]]; then expected=0.97; fi ;;
+      folio|org.gnome.Nautilus) if [[ $prop != opacity_fullscreen ]]; then expected=0.9; fi ;;
     esac
     [[ $(hyprctl getprop "class:^$app$" "$prop") == "$expected" ]]
   done
