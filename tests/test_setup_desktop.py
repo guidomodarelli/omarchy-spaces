@@ -87,6 +87,7 @@ class DesktopSetupTests(unittest.TestCase):
     def test_resume_after_saving_personal(self):
         saved = self.state / "omarchy-spaces/profiles/personal.json"
         saved.parent.mkdir(parents=True)
+        (saved.parent / ".setup-pending").touch()
         saved.write_text(json.dumps({key: self.settings[key] for key in ("bar", "dock")}))
         self.style.write_text("menu.border-width = 3\n[ popups ]\nborder-width = 4\n")
         self.run_setup()
@@ -95,6 +96,13 @@ class DesktopSetupTests(unittest.TestCase):
         for table, border in (("menu", 3), ("popups", 4)):
             self.assertEqual(settings[table]["border-width"], border)
             self.assertEqual(settings[table]["background-alpha"], .95)
+
+    def test_restoring_personal_manually_is_not_an_interrupted_install(self):
+        original = self.shell.read_text()
+        self.run_setup()
+        self.shell.write_text(original)
+        self.run_setup()
+        self.assertEqual(self.shell.read_text(), original)
 
     def test_invalid_style_leaves_layout_intact(self):
         self.style.write_text("[menu")

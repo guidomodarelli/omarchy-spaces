@@ -23,5 +23,7 @@ Item {
   onToastChanged: mark = findMark(toast)
   Binding { target: control.mark; property: "font.pixelSize"; value: Commons.Style.space(26) }
   Binding { target: control.button; property: "implicitWidth"; value: Commons.Style.space(34) }
-  Binding { target: control.button; property: "implicitHeight"; value: Commons.Style.space(30) }
+  // La altura de la zona de clic no debe separar el título del cuerpo.
+  Binding { target: control.button; property: "implicitHeight"; value: Commons.Style.space(20) }
+  Binding { target: control.button; property: "height"; value: Commons.Style.space(30) }
 }

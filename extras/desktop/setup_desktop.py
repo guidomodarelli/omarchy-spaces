@@ -74,13 +74,15 @@ def configure_layout(config, defaults, profiles):
     bar = settings["bar"]
     dock = settings.get("dock", {})
     saved = profiles / "personal.json"
+    pending = profiles / ".setup-pending"
     previous_layout = {"bar": bar, "dock": dock}
     # Si se interrumpió entre el respaldo y la activación, reanudar solo
     # cuando la barra sigue idéntica a la copia que acabamos de guardar.
     if ((profiles / "family.json").exists()
-            or (saved.exists() and json.loads(saved.read_text()) != previous_layout)
+            or (saved.exists() and (not pending.exists() or json.loads(saved.read_text()) != previous_layout))
             or bar.get("position", "top") != "top"
             or standard_layout(bar["layout"]) != standard_layout(defaults["bar"]["layout"])):
+        pending.unlink(missing_ok=True)
         return
     layout = family_layout(bar, dock)
     # Si se instaló solo Spaces, no habilitar un widget de otro plugin.
@@ -98,8 +100,10 @@ def configure_layout(config, defaults, profiles):
         if key in dock:
             layout["dock"][key] = dock[key]
     if not saved.exists():
+        pending.touch()
         write_json(saved, previous_layout)
     write_json(config, {**settings, **layout})
+    pending.unlink(missing_ok=True)
 
 
 def activate(config, state, omarchy):
