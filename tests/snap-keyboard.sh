@@ -86,6 +86,29 @@ form_pair() {
 }
 form_pair
 third=$(windows | jq -r '.[2].address // empty')
+# Elevar una tercera ventana sin darle el teclado reproduce el caso que
+# no se detecta mirando solo el foco. Comprobar la capa real de entrada.
+wait_for_divider() {
+  for attempt in {1..50}; do
+    if hyprctl -j layers | jq -e --argjson visible "$1" '
+      any(.. | objects; .namespace == "omarchy-spaces-divider") == $visible' >/dev/null; then return; fi
+    sleep .03
+  done
+  echo "El separador no alcanzó la visibilidad esperada ($1)" >&2
+  exit 1
+}
+if [[ -n $third ]]; then
+  wait_for_divider true
+  read -r left top < <(hyprctl -j monitors | jq -er '.[] | select(.focused) |
+    [(.x + .width / .scale / 2 - 160 | floor), (.y + .height / .scale / 2 - 100 | floor)] | @tsv')
+  hyprctl dispatch "hl.dsp.window.move({window=\"address:$third\",x=$left,y=$top,relative=false})" >/dev/null
+  hyprctl dispatch "hl.dsp.window.alter_zorder({window=\"address:$third\",mode=\"top\"})" >/dev/null
+  wait_for_divider false
+  [[ $(hyprctl -j activewindow | jq -r .address) == "$(jq -r '.[0].address' <<<"$pair")" ]]
+  hyprctl dispatch "hl.dsp.window.alter_zorder({window=\"address:$third\",mode=\"bottom\"})" >/dev/null
+  wait_for_divider true
+fi
+
 cover_pair() {
   local target=${third:-$address}
   hyprctl dispatch "hl.dsp.focus({window=\"address:$target\"})" >/dev/null

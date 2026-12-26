@@ -18,16 +18,16 @@ function loadSwitcher() {
 
 const switcher = loadSwitcher()
 
-test("Super + Tab pressed once and released leaves the grid open", () => {
-  assert.equal(switcher.staysOpenOnRelease("grid", 1), true)
+test("Super + Tab una vez alterna la grilla al soltar Super", () => {
+  assert.equal(switcher.togglesGridOnRelease("grid", 1), true)
 })
 
-test("holding Super and pressing Tab again picks the marked window on release", () => {
-  assert.equal(switcher.staysOpenOnRelease("grid", 2), false)
-  assert.equal(switcher.staysOpenOnRelease("grid", 5), false)
+test("Varios Tab con Super sostenido confirman la ventana al soltarlo", () => {
+  assert.equal(switcher.togglesGridOnRelease("grid", 2), false)
+  assert.equal(switcher.togglesGridOnRelease("grid", 5), false)
 })
 
-test("Alt + ` always picks the window on release", () => {
-  assert.equal(switcher.staysOpenOnRelease("single", 1), false)
-  assert.equal(switcher.staysOpenOnRelease("single", 3), false)
+test("Alt + ` siempre confirma la ventana al soltar Alt", () => {
+  assert.equal(switcher.togglesGridOnRelease("single", 1), false)
+  assert.equal(switcher.togglesGridOnRelease("single", 3), false)
 })

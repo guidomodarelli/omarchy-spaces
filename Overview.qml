@@ -132,8 +132,9 @@ Item {
   // Steps of the keyboard gesture in progress (Alt + ` held), so that it
   // continues from the marked window after a close.
   property int gestureSteps: 0
-  // Tab presses (and repeats) of that gesture: one press of Super + Tab leaves
-  // the grid open on release (lib/switcher.js).
+  // Un solo Tab alterna la grilla. Varios con Super sostenido confirman
+  // la selección al soltarlo, incluso si la grilla ya estaba abierta.
+  property bool gestureStartedInGrid: false
   property int gesturePresses: 0
   // Minimum movement, in pixels, for pressing a card to count as a drag.
   readonly property int dragThreshold: 8
@@ -476,10 +477,25 @@ Item {
     close(confirmed)
   }
 
+  // Al cancelar por teclado Hyprland ya salió del submapa. Otro reset
+  // podría interrumpir el siguiente gesto antes de que llegue a esta vista.
+  function cancelSelection() {
+    if (!opened || closing) return
+    cancelledGesture = activeGesture
+    if (previewOpen || originWorkspaceId === currentWorkspaceId) {
+      close()
+      return
+    }
+    // Evitar recrear un escritorio eliminado durante la navegación.
+    const originExists = spaces.some(space => !space.isNew && space.id === originWorkspaceId)
+    goToSpace(originExists ? originWorkspaceId : currentWorkspaceId)
+  }
+
   function releaseGesture() {
+    if (cancelledGesture === activeGesture) return
     cancelledGesture = activeGesture
     if (mode === "single") Hyprland.dispatch("function() omarchy_spaces_finish_preview(" + activeGesture + ") end")
-    else Hyprland.dispatch('hl.dsp.submap("reset")')
+    else Hyprland.dispatch("function() omarchy_spaces_finish_grid(" + activeGesture + ") end")
   }
 
   function activeWindowIndex() {
@@ -500,8 +516,7 @@ Item {
       if (previewOpen) dismiss()
       const expand = direction === "up" && opened && !closing && mode === "grid" && ownsKeyboard
       if (opened && !ownsKeyboard) {
-        cancelledGesture = activeGesture
-        Hyprland.dispatch('hl.dsp.submap("reset")')
+        releaseGesture()
         source = "touchpad"
       }
       takeControl()
@@ -811,10 +826,9 @@ Item {
   function goToSpace(workspaceId) {
     if (!(workspaceId > 0) || workspaceId === barMotion.removingId) return
     takeControl()
-    cancelledGesture = activeGesture
+    releaseGesture()
     closing = true
     revealAnimation.stop()
-    Hyprland.dispatch('hl.dsp.submap("reset")')
     exitView.start(currentWorkspaceId, workspaceId, spaceThumbnailRect(workspaceId))
     pendingWorkspace.start(workspaceId)
   }
@@ -943,13 +957,12 @@ Item {
       }
       if (parts[0] === root.switcherEventName) {
         if (parts[1] === "mission-control") root.toggleMissionControl()
-        else if ((parts[1] === "cancel" || parts[1] === "picked") && root.mode === "single"
+        else if (parts[1] === "cancel" && Number(parts[2]) === root.activeGesture
+            && root.activeGesture !== root.cancelledGesture) root.cancelSelection()
+        else if (parts[1] === "picked" && root.previewOpen && previewTimeout.running
             && Number(parts[2]) === root.activeGesture) {
-          root.cancelledGesture = root.activeGesture
-          if (parts[1] === "picked" && previewTimeout.running) {
-            previewTimeout.stop()
-            singlePanel.finish()
-          } else if (parts[1] === "cancel") root.close()
+          previewTimeout.stop()
+          singlePanel.finish()
         } else if (parts[1] === "focus-elsewhere") root.yieldFocus(parts[2] ?? "")
         else if (parts[1] === "gesture" && parts.length >= 7)
           root.handleGesture(Number(parts[2]), Number(parts[3]), Number(parts[4]), parts[5] === "true", parts[6], parts.slice(7))
@@ -999,6 +1012,10 @@ Item {
       if (serial <= root.latestSerial || identifier === root.cancelledGesture) return
       root.latestSerial = serial
       root.gestureSteps = steps
+      // Registrar el estado antes de interrumpir una restauración de grupo.
+      // En ese caso el atajo recupera la grilla, igual que durante la salida.
+      if (identifier !== root.activeGesture)
+        root.gestureStartedInGrid = root.handlesSwitches && root.ownsKeyboard && !root.groupPending
       root.takeControl()
       if (identifier !== root.activeGesture) {
         root.activeGesture = identifier
@@ -1024,9 +1041,11 @@ Item {
       // steps is negative when going backwards (a held gesture with direction -1).
       const index = count ? ((root.initialIndex + steps) % count + count) % count : -1
       if (finish) {
-        // Super + Tab once and released: the grid stays open, like three
-        // fingers up, and takes the keyboard for arrows, Enter and Escape.
-        if (root.opened && !root.closing && Switcher.staysOpenOnRelease(root.mode, root.gesturePresses)) {
+        if (root.handlesSwitches && Switcher.togglesGridOnRelease(root.mode, root.gesturePresses)) {
+          if (root.gestureStartedInGrid) {
+            root.cancelSelection()
+            return
+          }
           root.source = "shortcut"
           root.currentIndex = index
         } else if (index >= 0) root.selectAt(index)
@@ -1132,11 +1151,7 @@ Item {
         if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && root.gridGroups[event.key - Qt.Key_1]) {
           root.selectGroup(root.gridGroups[event.key - Qt.Key_1])
         } else if (event.key === Qt.Key_Escape) {
-          // Evitar recrear un escritorio eliminado durante la navegación.
-          const origin = root.originWorkspaceId
-          if (origin === root.currentWorkspaceId) root.dismiss()
-          else if (root.spaces.some(space => !space.isNew && space.id === origin)) root.goToSpace(origin)
-          else root.goToSpace(root.currentWorkspaceId)
+          root.cancelSelection()
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
           if (root.currentIndex >= 0 && root.currentIndex < root.choiceCount) root.selectAt(root.currentIndex)
           else if (root.currentWorkspaceId !== root.originWorkspaceId) root.goToSpace(root.currentWorkspaceId)

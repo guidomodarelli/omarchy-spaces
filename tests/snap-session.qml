@@ -19,6 +19,18 @@ ShellRoot {
     if (!condition) throw new Error(message)
   }
 
+  function toggleGrid(serial) {
+    overview.handleGesture(serial, serial, 1, false, "grid", [])
+    overview.handleGesture(serial + 1, serial, 1, true, "grid", [])
+  }
+
+  function requestRestore() {
+    const group = { layout: snap.available[0], members: changes.concat([{ address: "def", index: 1 }]) }
+    snap.restore(group, overview.targetScreen, 1)
+    expect(overview.groupPending, "No se envió la restauración del grupo")
+    return snap.pending.sequence
+  }
+
   function submit() {
     snap.submit(snap.available[0], changes, changes, false)
     expect(!!snap.pending, "Falta la solicitud de ubicación")
@@ -96,10 +108,7 @@ ShellRoot {
       test.expect(overview.handlesSwitches && !snap.pending && focused.length === 1, "La grilla perdió el foco")
       overview.reveal = 1
       overview.dismiss()
-      const group = { layout: snap.available[0], members: test.changes.concat([{ address: "def", index: 1 }]) }
-      snap.restore(group, overview.targetScreen, 1)
-      test.expect(!!snap.pending, "No se envió la restauración del grupo")
-      const request = snap.pending.sequence
+      const request = test.requestRestore()
       overview.open(true)
       snap.confirmed(request, true)
       afterReopen.start()
@@ -127,6 +136,31 @@ ShellRoot {
     onTriggered: {
       test.expect(snap.showingPicker && !overview.opened && overview.reveal === 0 && focused.length === 1,
         "La animación interrumpida volvió a dibujar la grilla o cambió el foco")
+      test.toggleGrid(1)
+      test.expect(overview.handlesSwitches && overview.ownsKeyboard && !snap.active,
+        "Super + Tab no recuperó el teclado del selector")
+      const request = test.requestRestore()
+      test.toggleGrid(3)
+      snap.confirmed(request, true)
+      test.expect(!snap.pending && overview.handlesSwitches && overview.ownsKeyboard,
+        "Super + Tab cerró la grilla al interrumpir la restauración de un grupo")
+      overview.reveal = 1
+      test.toggleGrid(5)
+      test.expect(!overview.handlesSwitches, "El segundo atajo no cerró la grilla vacía")
+      test.toggleGrid(7)
+      test.expect(overview.handlesSwitches, "El tercer atajo no interrumpió el cierre")
+      // Una confirmación tardía del cierre no puede elegir ni cerrar.
+      overview.handleGesture(9, 5, 2, true, "grid", [])
+      afterGridReopen.start()
+    }
+  }
+
+  Timer {
+    id: afterGridReopen
+    interval: 600
+    onTriggered: {
+      test.expect(overview.handlesSwitches && overview.ownsKeyboard && overview.reveal === 1 && focused.length === 1,
+        "El cierre anterior retiró la grilla reabierta o cambió el foco")
       console.log("Interrupciones de Spaces verificadas")
       Qt.quit()
     }

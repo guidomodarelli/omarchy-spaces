@@ -396,6 +396,36 @@ release_super()
 local _, _, home_steps, home_finish = gesture(#commands)
 assert(home_steps == 0 and home_finish == "true", "Returning to the starting window must also be confirmed on Super release")
 
+-- Mientras Super sigue pulsado, Escape llega al submapa de Hyprland.
+-- Cancelar tiene que cortar tanto la repetición como la confirmación.
+press_super()
+bindings["SUPER + TAB"].callback()
+hold_timer:fire()
+local _, cancelled_grid = gesture(#commands)
+escape.callback()
+local cancelled_grid_count = #commands
+assert(commands[cancelled_grid_count] == "omarchy-spaces-switcher cancel " .. cancelled_grid,
+  "Escape debe cancelar la grilla aun con Super pulsado")
+assert(current_submap == "default" and not hold_timer.enabled, "Escape debe liberar la grilla y detener Tab")
+release_super()
+assert(#commands == cancelled_grid_count, "Soltar Super después de cancelar no debe elegir una ventana")
+
+-- El cierre de la primera grilla puede llegar desde Quickshell después de
+-- iniciar otro gesto. El segundo tiene que conservar el submapa y el timer.
+press_super()
+bindings["SUPER + TAB"].callback()
+local _, next_grid = gesture(#commands)
+omarchy_spaces_finish_grid(tonumber(cancelled_grid))
+assert(current_submap == overview_submap and hold_timer.enabled, "El cierre anterior interrumpió el nuevo Super + Tab")
+hold_timer:fire()
+local _, repeated_grid, grid_steps = gesture(#commands)
+assert(repeated_grid == next_grid and grid_steps == 2, "La repetición debe continuar el mismo gesto")
+omarchy_spaces_finish_grid(tonumber(next_grid))
+assert(current_submap == "default" and not hold_timer.enabled, "Un clic en la grilla actual debe liberar el teclado")
+local clicked_grid_count = #commands
+release_super()
+assert(#commands == clicked_grid_count, "Soltar Super después de un clic no debe confirmar dos veces")
+
 print("Grid and single modes, switcher submap, repetition while holding Tab and confirmation on Super or Alt release (also before Tab) verified, also backwards with Super + Shift + Tab.")
 
 -- Three fingers: Omarchy's up (Quake console) and down (menu) gestures are

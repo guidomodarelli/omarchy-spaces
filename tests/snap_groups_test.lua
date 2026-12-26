@@ -65,6 +65,37 @@ omarchy_spaces_snap_watch({ "0xa", "0xb" })
 tick(4)
 assert(#drain() == 0, "Un grupo sin cambios no debe avisar nada")
 
+-- El foco sigue en la primera mitad aunque una tercera ventana se eleve.
+local other = client("0xc", 620, 360)
+local stack = { other, windows["0xb"], windows["0xa"] }
+function workspace:get_windows() return stack end
+local owners = { ["0xa"] = "0xa", ["0xb"] = "0xa" }
+omarchy_spaces_snap_watch({ "0xa", "0xb" }, owners)
+assert(drain()[1] == "covers 0xa", "Una ventana detrás del grupo tapó el separador")
+geometry.fit(windows["0xa"], geometry.usable_area(monitor), 0)
+tick()
+assert(drain()[1] == "covers blocked", "La ventana maximizada quedó debajo de su propio tirador")
+geometry.fit(windows["0xa"], { x = 0, y = 0, width = 800, height = 900 }, 0)
+tick()
+assert(drain()[1] == "covers 0xa")
+stack = { windows["0xb"], other, windows["0xa"] }
+tick()
+assert(drain()[1] == "covers 0xa 620 0 360 900", "El foco ocultó el cambio de orden")
+tick(3)
+assert(#drain() == 0, "Se repitió la misma cobertura")
+other.hidden = true
+tick()
+assert(drain()[1] == "covers 0xa", "Una ventana minimizada siguió tapando el separador")
+other.hidden, other.pinned = false, true
+stack = { other, windows["0xb"], windows["0xa"] }
+tick()
+assert(drain()[1] == "covers 0xa 620 0 360 900", "Se ignoró una ventana fijada")
+other.pinned = false
+tick()
+assert(drain()[1] == "covers 0xa")
+omarchy_spaces_snap_watch({ "0xa", "0xb" })
+drain()
+
 -- Mientras el borde se sigue moviendo no se avisa. Quieto, un solo aviso.
 windows["0xa"].size.x = 500
 tick(2)
@@ -121,4 +152,23 @@ assert(group_action("adopt", {
   { window = windows["0xa"], box = { x = 0, y = 0, width = 400, height = 900 } },
   { window = windows["0xb"], box = { x = 400, y = 0, width = 1200, height = 900 } },
 }) == "rejected", "Se adoptó una ventana que ya no pertenece al grupo")
+
+
+-- Una aplicación exige un ancho mínimo tras cambiar de contenido. Una
+-- adopción fallida debe conservar incluso el ajuste manual del primer cliente.
+windows["0xb"].fullscreen = 0
+windows["0xa"].size.x = 620
+windows["0xb"].at.x = 400
+local resize = hl.dsp.window.resize
+hl.dsp.window.resize = function(options)
+  if options.window == windows["0xb"] then options.x = math.max(options.x, 1100) end
+  return resize(options)
+end
+assert(group_action("adopt", {
+  { window = windows["0xa"], box = { x = 0, y = 0, width = 600, height = 900 } },
+  { window = windows["0xb"], box = { x = 600, y = 0, width = 1000, height = 900 } },
+}) == "rejected")
+assert(windows["0xa"].size.x == 620 and windows["0xb"].size.x == 1200 and windows["0xb"].at.x == 400,
+  "La adopción rechazada dejó parte del grupo redimensionado")
+assert(not placement.current(windows["0xa"]) and placement.current(windows["0xb"]))
 print("snap_groups_test: ok")

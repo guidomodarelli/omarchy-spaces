@@ -114,3 +114,14 @@ test("la vigilancia se apaga sin grupos y rechaza direcciones ajenas al protocol
   assert.equal(placementCommand(22, 1, [item], false, "activate"), "")
   assert.equal(placementCommand(22, 1, [item, item], false, 'resize"'), "")
 })
+
+test("el compositor distingue grupos superpuestos que comparten escritorio", () => {
+  const groups = [{ members: members.slice(0, 2) }, { members: members.slice(2) }]
+  const output = execFileSync("lua", ["-"], {
+    input: `function omarchy_spaces_snap_watch(addresses, owners)
+      for _, address in ipairs(addresses) do print(address, owners[address]) end
+    end
+    (${watchCommand(groups)})()`, encoding: "utf8"
+  })
+  assert.deepEqual(output.trim().split("\n"), ["0xa\t0xa", "0xb\t0xa", "0xc\t0xc", "0xd\t0xc"])
+})

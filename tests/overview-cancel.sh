@@ -3,6 +3,7 @@
 # detectar si una miniatura tapa a la activa aunque nunca haya tomado el foco.
 set -euo pipefail
 overview() { omarchy-shell gmodarelli.spaces status; }
+toggle_grid() { wtype -M logo -P Super_L -s 40 -k Tab -s 40 -p Super_L -m logo; }
 workspace=$(overview | jq -er 'select(.opened == false and .workspace > 0) | .workspace')
 hyprctl -j getoption input:resolve_binds_by_sym | jq -e .bool >/dev/null
 name="spaces-cancel-$$"
@@ -41,7 +42,7 @@ blue_at_center() {
   grim -t ppm -g "$x,$y 4x4" - | magick ppm:- -scale '1x1!' -format '%[fx:b>r]' info:
 }
 [[ $(blue_at_center) == 1 ]]
-wtype -M logo -P Super_L -s 40 -k Tab -s 40 -p Super_L -m logo
+toggle_grid
 sleep .6
 count=$(overview | jq -er 'select(.opened and .reveal==1) | .windows + (.groupBoxes | length)')
 for ((index = 0; index < count; index++)); do
@@ -58,3 +59,32 @@ fi
 sleep .65
 overview | jq -e '.opened == false' >/dev/null
 [[ $(hyprctl -j activewindow | jq -r .address) == "$front" && $(blue_at_center) == 1 ]]
+
+check_cancelled() {
+  sleep .65
+  if ! overview | jq -e '.opened == false and .closing == false and .reveal == 0' >/dev/null ||
+      [[ $(hyprctl submap) != default || $(hyprctl -j activewindow | jq -r .address) != "$front" ]]; then
+    echo "$1 no cerró la grilla conservando el foco en la ventana original del escritorio $workspace." >&2
+    exit 1
+  fi
+}
+
+# Antes de soltar Super, Hyprland recibe Escape en lugar del panel de QML.
+wtype -M logo -P Super_L -s 40 -k Tab -s 60 -k Escape -s 40 -p Super_L -m logo
+check_cancelled "Escape con Super pulsado"
+wtype -M logo -P Super_L -s 40 -k Tab -s 60 -k Tab -s 60 -k Escape -s 40 -p Super_L -m logo
+check_cancelled "Escape al recorrer varias ventanas"
+
+# Soltar y volver a pulsar Super distingue dos atajos de recorrer con Tab.
+# El segundo atajo invierte la entrada y el tercero puede reabrir la vista.
+toggle_grid
+overview | jq -e '.opened and (.closing | not)' >/dev/null
+toggle_grid
+check_cancelled "El segundo Super + Tab"
+toggle_grid
+toggle_grid
+toggle_grid
+sleep .65
+overview | jq -e '.opened and (.closing | not) and .reveal == 1 and .source == "shortcut"' >/dev/null
+wtype -k Escape
+check_cancelled "Escape después de reabrir"

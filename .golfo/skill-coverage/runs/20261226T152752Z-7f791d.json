@@ -1,0 +1,159 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/vista-y-separadores",
+    "commit": "cd87faa69397feeae1e80807033f8e741ea05149",
+    "fingerprint": "sha256:fe823b7d368ec940b6ac152dcdd88b07355e6171694cc2bd39ddc3287504df00",
+    "uncommittedFiles": [
+      "Overview.qml",
+      "SnapDividers.qml",
+      "SnapSession.qml",
+      "hypr/snap-groups.lua",
+      "hypr/window-geometry.lua",
+      "hypr/window-snap.lua",
+      "lib/snap-dividers.mjs",
+      "lib/snap-groups.mjs"
+    ],
+    "fileCount": 23,
+    "inputCount": 23
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T15:29:06.938Z",
+      "source": "attested",
+      "summary": "El grupo se publica al confirmar. Se retira la región del ratón cuando el tirador se tapa y se revierte todo el reparto ante restricciones de tamaño. Se comprobaron selección, cancelación, espera, rechazo y devolución del foco."
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T15:29:07.007Z",
+      "source": "attested",
+      "summary": "Con Hyprland y Quickshell reales, la tercera ventana ocultó el tirador sin cambiar el foco. En cuadrantes quedó libre el acceso a las otras tres divisiones. El arrastre de 4 píxeles modificó ambos anchos.",
+      "tool": "Hyprland"
+    },
+    {
+      "command": "lua tests/snap_groups_test.lua && node --test tests/snap-dividers.test.mjs tests/snap-groups.test.mjs tests/snap-adjust.test.mjs",
+      "durationMs": 155,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "15675e48c9fcde0cf493bf8af682513737594691ebb803087197e680bb025db7",
+      "recordedAt": "2026-12-26T15:29:07.232Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T15:29:07.329Z",
+  "result": "verified",
+  "runId": "20261226T152752Z-7f791d",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "skill definition changed (1.7.0 → 1.7.1): SKILL.md",
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "15 of 23 parts changed: the unit is reviewed as a whole"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "extras/snap/drag.cpp#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "hypr/snap-groups.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "hypr/snap-session.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "hypr/spaces.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "hypr/window-geometry.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "hypr/window-snap.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "i18n/en.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "i18n/es.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "lib/snap-dividers.mjs#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "lib/snap-groups.mjs#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "lib/snap-layouts.mjs#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "Overview.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "SnapDividers.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "SnapSession.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "Spaces.qml#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "whole unit spaces.snap: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T15:27:52.602Z",
+  "unitId": "spaces.snap"
+}

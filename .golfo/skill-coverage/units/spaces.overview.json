@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "spaces.overview",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Spaces",
+    "page": null,
+    "section": null,
+    "subflow": "Abrir, recorrer y cancelar la Vista de tareas con Super + Tab"
+  },
+  "entries": [
+    {
+      "path": "Overview.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "OverviewSwitch.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "WorkspaceExit.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/overview.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/modifier-release.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/switcher.js",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/spaces.js",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}
