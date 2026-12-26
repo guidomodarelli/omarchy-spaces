@@ -2,11 +2,13 @@
 # Pruebas automáticas. overview-keyboard.sh se ejecuta en una sesión gráfica.
 set -euo pipefail
 if [[ ${SPACES_TEST_SESSION:-} != private ]]; then
+  bash "$(dirname "$0")/test-session.sh"
+  SPACES_NODE=$(node -p process.execPath)
+  export SPACES_NODE
   exec bash "$(dirname "$0")/../extras/test-session/run.sh" bash "$0" "$@"
 fi
 cd "$(dirname "$0")/.."
-bash tests/test-session.sh
-node --test tests/*.test.mjs
+"${SPACES_NODE:-node}" --test tests/*.test.mjs
 for test_file in tests/*_test.lua; do
   lua "$test_file"
 done

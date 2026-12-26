@@ -17,10 +17,18 @@ filter_crashes <<<"$events" | jq -es 'map(.id)==[2,3,4,5,6]' >/dev/null
 result=0
 bash extras/test-session/run.sh bash -ec '
   [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-}${HYPRLAND_INSTANCE_SIGNATURE:-} ]]
+  [[ $XDG_RUNTIME_DIR == "${XDG_RUNTIME_DIR}" ]]
   [[ -d $HOME && $HOME == "$XDG_RUNTIME_DIR/home" ]]
   [[ $DBUS_SESSION_BUS_ADDRESS != "$1" ]]
-  dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
-    org.freedesktop.DBus.ListActivatableNames | grep -q org.freedesktop.DBus
+  names=$(dbus-send --session --print-reply=literal --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+    org.freedesktop.DBus.ListActivatableNames)
+  [[ $(tr -d "[:space:]" <<<"$names") == "array[org.freedesktop.DBus]" ]]
   exit 42
 ' prueba "${DBUS_SESSION_BUS_ADDRESS:-}" || result=$?
 [[ $result == 42 ]]
+
+if [[ -S ${XDG_RUNTIME_DIR:-}/systemd/private ]]; then
+  # Un exec descarta las trampas de salida de la shell de prueba.
+  child=$(bash extras/test-session/run.sh bash -c 'sleep 20 >/dev/null & echo "$!"; exec true')
+  [[ ! -d /proc/$child ]]
+fi
