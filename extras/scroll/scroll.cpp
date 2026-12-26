@@ -78,6 +78,7 @@ private:
 
 class ScrollAcceleration : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QObject *panels READ panels CONSTANT)
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged)
 public:
     ScrollAcceleration() {
@@ -85,6 +86,7 @@ public:
         connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, &ScrollAcceleration::watch);
     }
 
+    QObject *panels() { return &observer; }
     bool enabled() const { return listening; }
     void setEnabled(bool enabled) {
         if (listening == enabled) return;
@@ -146,6 +148,7 @@ private:
         return true;
     }
 
+    PanelObserver observer;
     QPointer<QQuickWindow> window;
     QPointer<QQuickItem> target;
     const QPointingDevice *device = nullptr;
@@ -161,7 +164,6 @@ class SpacesScrollPlugin final : public QQmlExtensionPlugin {
     Q_PLUGIN_METADATA(IID QQmlExtensionInterface_iid)
 public:
     void registerTypes(const char *uri) override {
-        qmlRegisterType<PanelObserver>(uri, 1, 0, "PanelObserver");
         qmlRegisterType<ScrollAcceleration>(uri, 1, 0, "ScrollAcceleration");
     }
 };

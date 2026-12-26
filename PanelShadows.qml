@@ -15,10 +15,11 @@ Item {
 
   onObserverChanged: observer?.inspectVisible()
 
-  function decorate(container, panel, popup, keyboard) {
+  function decorate(container, panel, popup, keyboard, deck = null) {
     const surface = container.children.find(child => child instanceof BorderSurface)
-    if (!surface || container.children.some(child => child instanceof PanelShadow)) return
-    shadow.createObject(service, {surface, panel, popup, keyboard})
+    const host = deck ? panel.contentItem : container
+    if (!surface || host.children.some(child => child instanceof PanelShadow && child.surface === surface)) return
+    shadow.createObject(service, {surface, panel, popup, keyboard, deck})
   }
 
   Connections {
@@ -51,7 +52,7 @@ Item {
     readonly property var deck: panel?.mask?.item ?? null
     onPanelChanged: if (!panel) destroy()
     function refresh() {
-      for (const toast of deck?.children ?? []) service.decorate(toast, panel, false, false)
+      for (const toast of deck?.children ?? []) service.decorate(toast, panel, false, false, deck)
     }
     onDeckChanged: Qt.callLater(refresh)
     Connections {
@@ -68,30 +69,37 @@ Item {
     required property var panel
     required property bool popup
     required property bool keyboard
+    required property Item deck
+    // Los avisos se animan desde el centro superior dentro de un contenedor
+    // recortado. Seguirlos desde fuera para conservar el degradado completo.
+    readonly property Item toast: deck ? surface?.parent ?? null : null
+    readonly property Item clipper: deck?.parent ?? null
+    transformOrigin: Item.Top
+    scale: toast?.scale ?? 1
     // El servicio conserva la propiedad para restaurar los Binding al
     // descargar Spaces. El padre visual sigue la superficie de Omarchy.
-    Component.onCompleted: parent = Qt.binding(() => surface?.parent ?? null)
+    Component.onCompleted: parent = Qt.binding(() => deck ? panel?.contentItem ?? null : surface?.parent ?? null)
     onSurfaceChanged: if (!surface) destroy()
-    z: (surface?.z ?? 0) - 0.1
-    x: surface?.x ?? 0
-    y: surface?.y ?? 0
+    z: deck ? -1 : (surface?.z ?? 0) - 0.1
+    x: (surface?.x ?? 0) + (toast?.x ?? 0) + (deck?.x ?? 0) + (clipper?.x ?? 0)
+    y: (surface?.y ?? 0) + (toast?.y ?? 0) + (deck?.y ?? 0) + (clipper?.y ?? 0)
     width: surface?.width ?? 0
     height: surface?.height ?? 0
     radius: surface?.radius ?? 0
     visible: !!surface?.visible && width > 0 && height > 0
-    opacity: surface?.opacity ?? 0
+    opacity: (surface?.opacity ?? 0) * (toast?.opacity ?? 1)
     enabled: false
     // childAt() incluye hasta elementos deshabilitados. No interceptar
     // la lista que el filtro de rueda busca debajo de la sombra.
     containmentMask: QtObject { function contains(point: point): bool { return false } }
-    blur: popup ? 18 : 36
-    offset: Qt.vector2d(0, popup ? 3 : 7)
+    blur: deck ? 14 : popup ? 18 : 36
+    offset: Qt.vector2d(0, popup || deck ? 3 : 7)
     color: "#99000000"
 
     // La ventana de la bandeja se ajusta al contenido. Reservar el margen
     // fuera del panel para no comprimir la lista ni recortar la sombra.
     readonly property int gutter: popup && panel
-      ? Math.max(0, Math.min(14, Math.floor((panel.availableCardWidth - panel.contentWidth) / 2),
+      ? Math.max(0, Math.min(8, Math.floor((panel.availableCardWidth - panel.contentWidth) / 2),
                             Math.floor((panel.availableCardHeight - panel.contentHeight) / 2))) : 0
     Binding { target: shade.popup ? shade.panel : null; property: "implicitWidth"; value: (shade.panel?.contentWidth ?? 0) + 2 * shade.gutter }
     Binding { target: shade.popup ? shade.panel : null; property: "implicitHeight"; value: (shade.panel?.contentHeight ?? 0) + 2 * shade.gutter }

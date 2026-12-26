@@ -1900,7 +1900,7 @@ Item {
 
             ClippingRectangle {
               anchors.fill: parent
-              color: "transparent"
+              color: Commons.Color.background
               radius: flyingWindow.radius
               WindowCapture {
                 id: preview

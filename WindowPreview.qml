@@ -180,7 +180,7 @@ PanelWindow {
                 y: option.barHeight
                 width: parent.width
                 height: parent.height - y
-                color: "transparent"
+                color: Commons.Color.background
                 radius: frameStyle.rounding
                 WindowCapture {
                   id: capture
