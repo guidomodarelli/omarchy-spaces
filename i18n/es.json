@@ -71,6 +71,7 @@
   "start.empty": "Sin aplicaciones coincidentes",
   "start.add": "Nuevo escritorio",
   "start.applications": "Aplicaciones",
+  "start.launchFailed": "No se pudo abrir la aplicación. Comprobá que siga instalada y volvé a elegirla.",
   "start.folders": "Carpetas",
   "start.windows": "Ventanas",
   "start.omarchy-browser": "Navegador",

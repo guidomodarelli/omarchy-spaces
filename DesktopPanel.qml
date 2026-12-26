@@ -1,7 +1,9 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs.Ui
+import "lib/applications.mjs" as Applications
 
 // Inicio y Buscar deben soltar el teclado en las mismas condiciones,
 // incluso si uno reemplaza al otro durante la animación de apertura.
@@ -27,9 +29,24 @@ KeyboardPanel {
     }
   }
 
+  // No sustituir el modelo debajo del puntero o de la selección del teclado.
+  // Si Quickshell todavía está arrancando, esperar al primer catálogo completo.
+  property var applications: []
+  property Connections initialCatalog: Connections {
+    target: DesktopEntries.applications
+    enabled: panel.open && !panel.applications.length
+    function onValuesChanged() { Qt.callLater(panel.loadInitialCatalog) }
+  }
+  function loadInitialCatalog() {
+    if (open && !applications.length) applications = Applications.snapshot(DesktopEntries.applications.values)
+  }
+
   function prepare() {
     if (bar?.sessionLocked) return false
-    if (!open) pendingWorkspace = spaces?.prepareStartMenu() ?? 0
+    if (!open) {
+      pendingWorkspace = spaces?.prepareStartMenu() ?? 0
+      applications = Applications.snapshot(DesktopEntries.applications.values)
+    }
     return true
   }
 
@@ -66,9 +83,31 @@ KeyboardPanel {
     else if (key === "desktop") Hyprland.dispatch("function() omarchy_spaces_show_desktop() end")
     else if (commands[key]) bar.run(commands[key])
   }
+  // Una sola apertura por vez. La respuesta de un panel anterior no debe
+  // cerrar otro que el usuario ya volvió a abrir.
+  property Process launcher: Process {
+    property var catalog
+    property var entry
+    command: ["/usr/bin/python3", panel.scripts + "launch.py"]
+    onStarted: {
+      write(JSON.stringify(entry) + "\n")
+      stdinEnabled = false
+    }
+    onExited: code => {
+      if (code !== 0) console.warn("Spaces DesktopPanel.launch: GIO no abrió la aplicación, código", code)
+      if (!panel.open || catalog !== panel.applications) return
+      if (code === 0) panel.close()
+      else {
+        panel.applications = Applications.snapshot(DesktopEntries.applications.values)
+        Quickshell.execDetached(["notify-send", "--", panel.label("applications"), panel.label("launchFailed")])
+      }
+    }
+  }
   function launch(entry) {
-    if (!entry) return
-    close()
-    Quickshell.execDetached(["gtk-launch", entry.id])
+    if (!open || !entry?.id || launcher.running) return
+    launcher.catalog = applications
+    launcher.entry = entry
+    launcher.stdinEnabled = true
+    launcher.running = true
   }
 }

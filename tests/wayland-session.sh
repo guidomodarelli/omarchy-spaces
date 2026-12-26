@@ -44,7 +44,13 @@ fi
 # Una lista XDG propia hace reproducible el paso entre categorías sin leer
 # aplicaciones ni archivos recientes del usuario.
 export XDG_DATA_DIRS="$temporary/share"
-mkdir -p "$XDG_DATA_DIRS/applications"
+mkdir -p "$XDG_DATA_DIRS/applications" "$HOME/.config/omarchy/plugins"
+ln -s "$PWD" "$HOME/.config/omarchy/plugins/gmodarelli.spaces"
+cat > "$temporary/argumentos" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$XDG_RUNTIME_DIR/teclado"
+SH
+chmod +x "$temporary/argumentos"
 for i in {1..73}; do
   if (( i <= 6 )); then category=Network
   elif (( i <= 19 )); then category=Office
@@ -52,23 +58,64 @@ for i in {1..73}; do
   elif (( i <= 33 )); then category=Game
   else category=Utility
   fi
-  printf '[Desktop Entry]\nType=Application\nName=App %02d\nIcon=/usr/share/icons/hicolor/48x48/apps/omarchy-browser.png\nExec=true\nCategories=%s;\n' \
-    "$i" "$category" > "$XDG_DATA_DIRS/applications/test-$i.desktop"
+  launch=true
+  if (( i == 2 )); then launch="\"$temporary/argumentos\" %c %i %k https://example.test/a%%20b %U"; fi
+  printf '[Desktop Entry]\nType=Application\nName=App %02d\nIcon=/usr/share/icons/hicolor/48x48/apps/omarchy-browser.png\nExec=%s\nCategories=%s;\n' \
+    "$i" "$launch" "$category" > "$XDG_DATA_DIRS/applications/test-$i.desktop"
 done
+# El favorito se instala durante la búsqueda. Las aplicaciones de prueba
+# dejan constancia de cuál se ejecutó en el escritorio aislado.
+printf '[Desktop Entry]\nType=Application\nName=App 00\nIcon=folder\nExec=touch "%s"\n' \
+  "$temporary/abierta" > "$XDG_DATA_DIRS/folio.desktop"
+cp "$XDG_DATA_DIRS/applications/test-2.desktop" "$XDG_DATA_DIRS/original.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Otra\nIcon=folder\nExec=touch "%s"\n' \
+  "$temporary/equivocada" > "$XDG_DATA_DIRS/reemplazo.desktop"
+if command -v foot >/dev/null && command -v xdg-terminal-exec >/dev/null; then
+  mkdir -p "$XDG_CONFIG_HOME"
+  printf 'test-73.desktop\n' > "$XDG_CONFIG_HOME/xdg-terminals.list"
+  printf '[Desktop Entry]\nType=Application\nName=App 73\nExec=foot\nCategories=Utility;TerminalEmulator;\n' \
+    > "$XDG_DATA_DIRS/applications/test-73.desktop"
+  printf '#!/usr/bin/env bash\n[[ -t 0 ]] && touch "$XDG_RUNTIME_DIR/terminal"\n' > "$temporary/detectar-terminal"
+  chmod +x "$temporary/detectar-terminal"
+  printf '[Desktop Entry]\nType=Application\nName=App 03\nTerminal=true\nExec="%s" %%F\nCategories=Network;\n' \
+    "$temporary/detectar-terminal" > "$XDG_DATA_DIRS/applications/test-3.desktop"
+fi
 cp tests/start-menu.qml "$temporary/shell.qml"
 if ! timeout -k 1 12 qs -p "$temporary/shell.qml" > "$temporary/menu.log" 2>&1 ||
     ! grep -q 'Cierre de Inicio verificado' "$temporary/menu.log" ||
     ! grep -q 'Interrupciones de Inicio verificadas' "$temporary/menu.log" ||
     ! grep -q 'Cambios de escritorio verificados' "$temporary/menu.log" ||
+    ! grep -q 'Navegación de Inicio verificada' "$temporary/menu.log" ||
+    ! grep -q 'Reapertura de Inicio verificada' "$temporary/menu.log" ||
+    ! grep -q 'Reemplazo de aplicación verificado' "$temporary/menu.log" ||
     grep -q 'Binding loop detected' "$temporary/menu.log"; then
   echo "Inicio no completó las pruebas de desplazamiento y cierre en Wayland." >&2
   tail -n 35 "$temporary/menu.log" >&2
   exit 1
 fi
+for attempt in {1..50}; do
+  [[ -e $temporary/abierta && -e $temporary/teclado && ( ! -x $temporary/detectar-terminal || -e $temporary/terminal ) ]] && break
+  sleep .04
+done
+[[ -e $temporary/abierta ]] || { echo "Inicio no abrió el favorito instalado durante la búsqueda." >&2; exit 1; }
+[[ -e $temporary/teclado ]] || { echo "Enter no abrió la aplicación elegida con las flechas." >&2; exit 1; }
+printf '%s\n' 'App 02' --icon /usr/share/icons/hicolor/48x48/apps/omarchy-browser.png \
+  "$XDG_DATA_DIRS/applications/test-2.desktop" 'https://example.test/a%20b' | diff -u - "$temporary/teclado"
+[[ ! -e $temporary/equivocada ]] || { echo "Inicio abrió una aplicación que cambió durante la búsqueda." >&2; exit 1; }
+[[ ! -x $temporary/detectar-terminal || -e $temporary/terminal ]] || { echo "Inicio abrió la aplicación de consola sin terminal." >&2; exit 1; }
+
+# Probar un acceso con un ejecutable disponible que requiere otra dependencia.
+# GIO debe rechazarlo aunque Quickshell ya lo haya incluido en el catálogo.
+printf '[Desktop Entry]\nType=Application\nName=Falta un programa\nTryExec=%s\nExec=true\n' \
+  "$temporary/no-instalado" > "$XDG_DATA_DIRS/applications/incompleta.desktop"
+result=0
+python3 extras/desktop/launch.py <<'JSON' || result=$?
+{"id":"incompleta","execString":"true","noDisplay":false,"workingDirectory":"","runInTerminal":false}
+JSON
+[[ $result == 1 ]] || { echo "Inicio ignoró la dependencia TryExec del acceso." >&2; exit 1; }
 
 if command -v wtype >/dev/null && command -v c++ >/dev/null && pkg-config --exists Qt6Quick; then
-  mkdir -p "$HOME/.config/omarchy/"{plugins,extensions}
-  ln -s "$PWD" "$HOME/.config/omarchy/plugins/gmodarelli.spaces"
+  mkdir -p "$HOME/.config/omarchy/extensions"
   ln -s "$PWD/extras/desktop/omarchy-menu.jsonc" "$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
   # La ventana del menú necesita un teclado Wayland para adquirir el foco.
   # Registrar uno sin pulsar teclas en el compositor privado.

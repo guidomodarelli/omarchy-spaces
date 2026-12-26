@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { list } from "../lib/applications.mjs"
+import { favorites, list, snapshot } from "../lib/applications.mjs"
 
 const entries = [
   {name: "Notas", categories: ["Office", "Utility"]},
@@ -12,6 +12,23 @@ const entries = [
   {name: "Otra"}
 ]
 const label = key => ({"omarchy-browser": "Navegador", office: "Productividad", assistants: "Asistentes de IA"}[key] || key)
+
+test("Inicio conserva los accesos y los nombres tras reemplazar las entradas XDG", () => {
+  const files = { id: "folio", name: "Files", icon: "folder", categories: ["FileManager"], keywords: ["folder"] }
+  const catalog = snapshot([{ id: "omacalc", name: "Calculadora" }, files, ...entries])
+
+  files.id = undefined
+  files.icon = undefined
+  files.keywords.length = 0
+  files.categories.length = 0
+
+  const shortcuts = favorites(catalog)
+  assert.deepEqual(shortcuts.map(entry => entry.id), ["omarchy-browser", "folio", "omacalc"])
+  assert.equal(shortcuts[1].icon, "folder")
+  assert.deepEqual(shortcuts[1].keywords, ["folder"])
+  assert.deepEqual(shortcuts[1].categories, ["FileManager"])
+  assert.equal(list(catalog, "folio", label)[0].entry.id, "folio")
+})
 
 test("Cada aplicación visible aparece una vez y solo la primera lleva encabezado", () => {
   const rows = list(entries, "", label)

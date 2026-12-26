@@ -1,0 +1,97 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/abrir-apps-inicio",
+    "commit": "94810b12c3c1241d129bed6bade9e74c0d7bc3de",
+    "fingerprint": "sha256:38c671c18ccde978f3c165de0dda0ecda7d85fc300bf15df8afbb8a84d9f5db7",
+    "uncommittedFiles": [
+      "i18n/en.json",
+      "i18n/es.json"
+    ],
+    "fileCount": 8,
+    "inputCount": 8
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T16:57:15.945Z",
+      "source": "attested",
+      "summary": "Los textos del editor, las zonas, la confirmación y la recuperación del guardado se conservan. La nueva traducción solo corresponde a Inicio."
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T16:57:16.014Z",
+      "source": "attested",
+      "summary": "Con Super+Z y N el editor abrió con el nombre seleccionado y el primer paso para crear una zona. Escape cerró el editor y el selector, con y sin animaciones.",
+      "tool": "Hyprland"
+    },
+    {
+      "command": "node --test tests/snap-layouts.test.mjs tests/snap-geometry.test.mjs && bash tests/snap-storage.sh",
+      "durationMs": 567,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "d4ce07c24cb9af4ebfe82a6e6920c06e19e6d52ffe711928b5ea60ef5be33e07",
+      "recordedAt": "2026-12-26T16:57:16.650Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T16:57:16.742Z",
+  "result": "verified",
+  "runId": "20261226T165520Z-4789e6",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "skill definition changed (1.7.0 → 1.7.1): SKILL.md",
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "previous run was partial"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "i18n/en.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "i18n/es.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "lib/snap-layouts.mjs#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: missing passing evidence of kind browser or accessibility",
+      "re-check the unit against the rules changed in ui-ux-flow-patterns/SKILL.md",
+      "i18n/en.json (whole file) — behavior of this code in every state of the unit that uses it",
+      "i18n/es.json (whole file) — behavior of this code in every state of the unit that uses it",
+      "lib/snap-layouts.mjs (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T16:55:20.831Z",
+  "unitId": "spaces.layouts"
+}

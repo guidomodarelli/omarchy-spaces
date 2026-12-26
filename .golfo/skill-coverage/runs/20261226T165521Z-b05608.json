@@ -1,0 +1,99 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/abrir-apps-inicio",
+    "commit": "94810b12c3c1241d129bed6bade9e74c0d7bc3de",
+    "fingerprint": "sha256:ab74f14fb703b603494ddbe25e4cb51814e6d0aebebc9a3a377606deeacfc622",
+    "uncommittedFiles": [
+      "i18n/en.json",
+      "i18n/es.json"
+    ],
+    "fileCount": 23,
+    "inputCount": 23
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T16:57:17.664Z",
+      "source": "attested",
+      "summary": "Las traducciones de Organizar no cambiaron. La vista de tareas retira el separador y su entrada mientras está abierta y conserva el grupo al cancelar."
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T16:57:17.737Z",
+      "source": "attested",
+      "summary": "Selección y ajuste por teclado, recuperación del grupo y vuelta de la Vista de tareas comprobados en el compositor de prueba con y sin animaciones.",
+      "tool": "Hyprland"
+    },
+    {
+      "command": "lua tests/snap_groups_test.lua && node --test tests/snap-dividers.test.mjs tests/snap-groups.test.mjs tests/snap-adjust.test.mjs",
+      "durationMs": 149,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "206cd0a98349107f6c1a02a6e1114763954c9be682c620738c7aabef3e798945",
+      "recordedAt": "2026-12-26T16:57:17.961Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T16:57:18.059Z",
+  "result": "verified",
+  "runId": "20261226T165521Z-b05608",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "4 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "i18n/en.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "i18n/es.json#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "Overview.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "SnapGroupPreview.qml#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "i18n/en.json (whole file) — behavior of this code in every state of the unit that uses it",
+      "i18n/es.json (whole file) — behavior of this code in every state of the unit that uses it",
+      "Overview.qml (whole file) — behavior of this code in every state of the unit that uses it",
+      "SnapGroupPreview.qml (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T16:55:21.070Z",
+  "unitId": "spaces.snap"
+}
