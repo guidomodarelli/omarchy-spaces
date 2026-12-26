@@ -1,7 +1,8 @@
 local monitor = { x = 0, y = 0, width = 1920, height = 1080, scale = 1, reserved = { top = 26 } }
 local window = { address = "0x1", at = { x = 100, y = 130 }, size = { x = 720, y = 480 },
   fullscreen = 0, floating = true, mapped = true, monitor = monitor }
-local keys, events = {}, {}
+local keys, events, rules, tags = {}, {}, {}, {}
+local inspect
 
 -- El compositor redimensiona desde el centro y redondea los dos límites
 -- por separado. Reproducir el cruce del origen en el borde externo del test.
@@ -21,18 +22,34 @@ local config = {
 }
 
 o = {
-  has_tag = function() return true end,
+  has_tag = function(_, name) return name == "omarchy-titlebar" or tags[name] == true end,
   rebind = function(key, _, callback) keys[key] = callback end,
 }
 
 hl = {
   get_active_window = function() return window end,
+  get_windows = function() return { window } end,
   get_config = function(option) return config[option] end,
   plugin = { hyprbars = true },
   on = function(name, callback) events[name] = callback end,
-  timer = function(callback) callback() end,
+  window_rule = function(rule) rules[rule.name] = rule end,
+  workspace_rule = function(rule) rules[rule.workspace] = rule end,
+  timer = function(callback, options)
+    if options.type == "oneshot" then callback() return end
+    inspect = { callback = callback, set_enabled = function(self, enabled) self.enabled = enabled end }
+    return inspect
+  end,
   dispatch = function(callback) callback() end,
   dsp = { window = {
+    tag = function(options)
+      return function()
+        tags[options.tag:sub(2)] = options.tag:sub(1, 1) == "+"
+        window.tags = {}
+        for tag, enabled in pairs(tags) do
+          if enabled then table.insert(window.tags, tag) end
+        end
+      end
+    end,
     move = function(options) return function() window.at = { x = options.x, y = options.y } end end,
     resize = function(options)
       return function()
@@ -53,6 +70,9 @@ dofile("hypr/window-center.lua")
 
 local function expect(x, y, width, height)
   assert(window.floating and window.fullscreen == 0)
+  local full = width == monitor.width and height == monitor.height - (monitor.reserved.top or 0) - 30
+  assert(inspect.enabled == full)
+  assert((tags["spaces-full-width"] == true) == full)
   assert(window.at.x == x and window.at.y == y and window.size.x == width and window.size.y == height)
 end
 
@@ -60,6 +80,45 @@ keys["SUPER + ALT + F"]()
 expect(0, 56, 1920, 1024)
 keys["SUPER + ALT + F"]()
 expect(100, 130, 720, 480)
+
+-- La terminal redondea a celdas sin alejarse del origen útil.
+keys["SUPER + ALT + F"]()
+window.size = { x = 1916, y = 1016 }
+inspect.callback()
+assert(tags["spaces-full-width"], "El redondeo de celdas devolvió el borde")
+keys["SUPER + ALT + F"]()
+expect(100, 130, 720, 480)
+
+-- Un arrastre seguido del atajo puede adelantarse al próximo control.
+keys["SUPER + ALT + F"]()
+window.at, window.size = { x = 120, y = 150 }, { x = 710, y = 460 }
+keys["SUPER + ALT + F"]()
+expect(0, 56, 1920, 1024)
+keys["SUPER + ALT + F"]()
+expect(120, 150, 710, 460)
+window.at, window.size = { x = 100, y = 130 }, { x = 720, y = 480 }
+
+-- Una ventana que viene de la versión anterior no trae tamaño guardado.
+window.at, window.size = { x = 0, y = 56 }, { x = 1920, y = 1024 }
+events["config.reloaded"]()
+expect(0, 56, 1920, 1024)
+keys["SUPER + ALT + F"]()
+expect(192, 161, 1536, 813)
+window.at, window.size = { x = -14, y = 130 }, { x = 720, y = 480 }
+keys["SUPER + ALT + F"]()
+dofile("hypr/floating-full-width.lua")
+events["config.reloaded"]()
+keys["SUPER + ALT + F"]()
+expect(-14, 130, 720, 480)
+
+local rule = rules["spaces-full-width"]
+assert(rule.border_size == 0 and rule.rounding == 0 and rule.no_shadow)
+assert(rules["f[1]"].gaps_out == 0)
+keys["SUPER + ALT + F"]()
+window.at.x = 3
+inspect.callback()
+assert(not inspect.enabled and not tags["spaces-full-width"])
+window.at, window.size = { x = 100, y = 130 }, { x = 720, y = 480 }
 
 window.fullscreen = 1
 events["window.fullscreen"](window)

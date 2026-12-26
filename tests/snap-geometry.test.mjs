@@ -70,3 +70,18 @@ test("la previsualización coincide píxel a píxel con Lua en las ocho posicion
     assert.equal(actual[i], previews[i], "Semilla " + seed + ", caso " + input[i])
   assert.ok(result.stdout.equals(Buffer.from(previews.join("\n") + "\n")))
 })
+
+test("al salir del maximizado las mitades recuperan el borde y los márgenes bajo la barra", () => {
+  const area = { x: 0, y: 26, width: 1920, height: 1054,
+    outer: { left: 10, top: 10, right: 10, bottom: 10 },
+    inner: { left: 5, top: 5, right: 5, bottom: 5 }, border: 2 }
+  const rows = ["start", "end"].map(side => [0, 0, 1920, 1080, 1, 0, 0, 26, 0, 0,
+    ...Object.values(area.outer), ...Object.values(area.inner), area.border, side, "full", "."].join("\x1f"))
+  const result = spawnSync(process.env.SPACES_LUA || "lua", ["tests/snap-geometry-driver.lua"], {
+    input: rows.join("\n") + "\n"
+  })
+  assert.equal(result.status, 0, result.stderr?.toString())
+  const boxes = divide([zone()], 0, "x").map(tile => boxFor(area, tile))
+  assert.deepEqual(boxes, [{ x: 12, y: 38, width: 941, height: 1030 }, { x: 967, y: 38, width: 941, height: 1030 }])
+  assert.equal(result.stdout.toString(), boxes.map(box => [box.x, box.y, box.width, box.height, "."].join("\x1f") + "\n").join(""))
+})
