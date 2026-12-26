@@ -12,6 +12,7 @@ dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
 require("default.hypr.helpers")
 require("default.hypr.looknfeel")
 require("default.hypr.qconsole")
+hl.config({ decoration = { rounding = 20 } })
 assert(loadfile("$PWD/hypr/workspace-policy.lua"))(true)
 o.bind("SUPER + code:49", "Quake", hl.dsp.workspace.toggle_special("qconsole"))
 dofile("$PWD/hypr/agent-console.lua")
@@ -112,7 +113,10 @@ for agent in codex claude; do
   await_state quake_panel
   device=$(selector)
   menu 0
-  sleep .3
+  sleep .5
+  grim -g "240,0 800x4" "$XDG_RUNTIME_DIR/top.png"
+  # El borde superior debe tener el mismo fondo en ambos extremos y en el centro.
+  [[ $(magick "$XDG_RUNTIME_DIR/top.png" -format "%[fx:p{1,1}==p{400,1} && p{798,1}==p{400,1}]" info:) == 1 ]]
   if [[ $agent == claude ]]; then wtype -k Down; fi
   wtype -k Return
   await_state grep -Fxq "$agent $device" "$XDG_RUNTIME_DIR/agents"

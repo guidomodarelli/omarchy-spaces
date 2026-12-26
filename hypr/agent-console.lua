@@ -5,6 +5,9 @@ local console_name = "special:qconsole"
 local toggle = hl.dsp.workspace.toggle_special("qconsole")
 local pending
 
+-- El panel queda al ras de la barra. Hyprland 0.57 usa un solo radio.
+hl.window_rule({ match = { workspace = console_name }, rounding = 0 })
+
 -- Abrir la terminal directamente en Quake. Crear el escritorio vacío antes
 -- de tiempo haría que Omarchy lanzara también su agente predeterminado.
 local function open_terminal(origin)
