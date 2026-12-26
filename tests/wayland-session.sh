@@ -76,6 +76,7 @@ if command -v wtype >/dev/null && command -v c++ >/dev/null && pkg-config --exis
   keyboard=$!
   mkdir -p "$HOME/Documents"
   touch "$HOME/Documents/"{"Cálculos de enero.ods","2024-01-15 informe.pdf","2+4.txt","<b>texto.txt"}
+  cp extras/desktop/glass.toml "$HOME/.config/omarchy/shell.toml"
   cp tests/search-panel.qml "$temporary/shell.qml"
   if ! timeout -k 1 15 qs -p "$temporary/shell.qml" > "$temporary/search.log" 2>&1 ||
       ! grep -q 'Búsqueda y reapertura verificadas' "$temporary/search.log" ||

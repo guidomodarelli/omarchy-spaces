@@ -1,0 +1,46 @@
+# Cristal. Conservar los colores de cada tema y suavizar los contornos.
+[bar]
+size-horizontal = 32
+
+[popups]
+# El color también se usa para los separadores internos de la bandeja.
+border = "foreground"
+border-alpha = 0.32
+background-alpha = 0.95
+border-width = 0
+
+[menu]
+background-alpha = 0.95
+border-width = 0
+scrim-alpha = 0.20
+selected-background-alpha = 0.14
+
+[notifications]
+background-alpha = 0.95
+border-width = 0
+
+[tooltip]
+background-alpha = 0.96
+border-width = 0
+
+[controls]
+normal-border-width = 0
+normal-fill-alpha = 0.08
+hover-cursor-fill-alpha = 0.13
+# Única señal de foco de los interruptores al navegar por el panel.
+hover-cursor-border-width = 1
+hover-cursor-border-alpha = 0.28
+selected-border-width = 0
+focus-border-width = 0
+focus-fill-alpha = 0.21
+
+[polkit]
+border-width = 0
+border-error-width = 2
+
+[lock]
+border-active-width = 0
+border-error-width = 2
+
+[image-picker]
+unselected-border-alpha = 0

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Integración en un compositor anidado. Foot aporta superficies Wayland con
+# los mismos identificadores que vimos en la captura y las preferencias.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+parent="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+XDG_RUNTIME_DIR=$(mktemp -d)
+export XDG_RUNTIME_DIR XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache"
+unset HYPRLAND_INSTANCE_SIGNATURE
+cleanup() {
+  if [[ -n ${compositor:-} ]]; then
+    kill "$compositor" 2>/dev/null || true
+    wait "$compositor" || true
+  fi
+  rm -rf -- "$XDG_RUNTIME_DIR"
+}
+trap cleanup EXIT
+configure() {
+  cat > "$XDG_RUNTIME_DIR/hyprland.lua" <<LUA
+hl.monitor({ output = "", mode = "1100x720@60", position = "0x0", scale = 1 })
+dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
+require("default.hypr.helpers")
+require("default.hypr.looknfeel")
+hl.window_rule({ match = { class = "^flameshot$" }, float = true, size = {600, 400} })
+dofile("$PWD/hypr/flameshot.lua")
+assert(loadfile("$PWD/hypr/glass.lua"))("$1")
+require("default.hypr.toggles.bar-glassy")
+hl.config({ animations = { enabled = $2 } })
+LUA
+}
+configure premium true
+AQ_BACKEND=wayland WAYLAND_DISPLAY="$parent" HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1 \
+  Hyprland --config "$XDG_RUNTIME_DIR/hyprland.lua" > "$XDG_RUNTIME_DIR/compositor.log" 2>&1 &
+compositor=$!
+instance=""
+for i in {1..50}; do
+  # Sin instancias, hyprctl imprime un corchete suelto hasta publicar el registro.
+  instances=$(hyprctl instances -j)
+  if [[ "$instances" == *"wl_socket"* ]]; then
+    instance=$(jq -c --argjson pid "$compositor" '.[] | select(.pid == $pid)' <<<"$instances")
+  fi
+  [[ -n "$instance" ]] && break
+  sleep .1
+done
+[[ -n "$instance" ]]
+HYPRLAND_INSTANCE_SIGNATURE=$(jq -r .instance <<<"$instance")
+WAYLAND_DISPLAY=$(jq -r .wl_socket <<<"$instance")
+export HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY
+check_profile() {
+  [[ -z $(hyprctl configerrors) ]]
+  [[ $(hyprctl -j getoption decoration:blur:enabled | jq .bool) == "$1" ]]
+  [[ $(hyprctl -j getoption decoration:rounding | jq .int) == "$2" ]]
+  if [[ $1 == true ]]; then
+    [[ $(hyprctl -j getoption decoration:blur:passes | jq .int) == "$3" ]]
+  fi
+}
+check_profile true 20 3
+for title in Configuration flameshot; do
+  foot -a flameshot -T "$title" sleep 8 >"$XDG_RUNTIME_DIR/foot.log" 2>&1 &
+  for i in {1..50}; do
+    if hyprctl clients -j | jq -e --arg title "$title" 'any(.[]; .initialTitle==$title)' >/dev/null; then break; fi
+    sleep .05
+  done
+done
+hyprctl clients -j | jq -e 'any(.[]; .initialTitle=="Configuration" and .fullscreen==0)
+  and any(.[]; .initialTitle=="flameshot" and .fullscreen==2)' >/dev/null
+for profile in balanced efficient premium; do
+  animations=true
+  if [[ $profile == premium ]]; then animations=false; fi
+  configure "$profile" "$animations"
+  hyprctl reload >/dev/null
+  sleep .3
+  case "$profile" in
+    balanced) check_profile true 17 2 ;;
+    efficient) check_profile false 12 ;;
+    premium) check_profile false 20 ;;
+  esac
+done
