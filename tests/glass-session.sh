@@ -34,9 +34,17 @@ dofile("$PWD/hypr/flameshot.lua")
 assert(loadfile("$PWD/hypr/focus-highlight.lua"))(dofile("$PWD/hypr/window-options.lua"))
 assert(loadfile("$PWD/hypr/glass.lua"))("$1")
 require("default.hypr.toggles.bar-glassy")
-hl.config({ animations = { enabled = $2 } })
+hl.config({ animations = { enabled = $2 }, input = { resolve_binds_by_sym = true } })
 LUA
 }
+# Probar el atajo sin enviar una captura al servicio D-Bus de la sesión real.
+cat > "$XDG_RUNTIME_DIR/flameshot" <<'COMMAND'
+#!/bin/sh
+[ "$1" = gui ] || exit 1
+exec foot -a flameshot -T flameshot sleep 8
+COMMAND
+chmod +x "$XDG_RUNTIME_DIR/flameshot"
+export PATH="$XDG_RUNTIME_DIR:$PATH"
 configure premium true
 AQ_BACKEND=wayland WAYLAND_DISPLAY="$parent" HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1 \
   Hyprland --config "$XDG_RUNTIME_DIR/hyprland.lua" > "$XDG_RUNTIME_DIR/compositor.log" 2>&1 &
@@ -70,7 +78,11 @@ hyprctl -j binds | jq -e '[.[] | select(.modmask == 72 and .key == "X")] | lengt
 [[ $(hyprctl -j getoption general:resize_on_border | jq .bool) == true ]]
 [[ $(hyprctl -j getoption general:extend_border_grab_area | jq .int) -gt 0 ]]
 for title in Configuration flameshot; do
-  foot -a flameshot -T "$title" sleep 8 >"$XDG_RUNTIME_DIR/foot.log" 2>&1 &
+  if [[ $title = flameshot ]] && command -v wtype >/dev/null; then
+    wtype -M logo -M alt -k x -m alt -m logo
+  else
+    foot -a flameshot -T "$title" sleep 8 >"$XDG_RUNTIME_DIR/foot.log" 2>&1 &
+  fi
   for i in {1..50}; do
     if hyprctl clients -j | jq -e --arg title "$title" 'any(.[]; .initialTitle==$title)' >/dev/null; then break; fi
     sleep .05

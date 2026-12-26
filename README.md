@@ -293,7 +293,9 @@ En `auto` se estima la capacidad de la GPU de arranque con los datos que publica
 
 Para fijar un perfil en una máquina, agregá `glass = "premium",` a la tabla `omarchy_spaces_options` antes de cargar Spaces en `bindings.lua`. Omití la clave para volver al modo automático o usá `glass = false` para conservar la apariencia anterior a estos perfiles. Ejecutá `hyprctl reload`. El ahorro por renderizado por software de Omarchy tiene prioridad y apagar las animaciones también apaga el desenfoque y las sombras. Estos ajustes de Hyprland afectan a toda la sesión.
 
-Para el acabado translúcido, activá `omarchy bar background glassy` y `omarchy dock background glassy`. La plantilla opcional del plugin define la altura de la barra y la opacidad de los paneles. Si ya personalizaste `shell.toml`, integrá solo las claves que quieras conservar. El comando siguiente respeta un archivo existente.
+Al ejecutar el paso `omarchy_spaces` de system-config, el instalador del plugin completa las claves que falten en `shell.toml`. Si la distribución de la barra es la original de Omarchy y no hay perfiles guardados, guarda Personal y activa Familiar con la búsqueda, el reloj, la barra y el dock de cristal. Conserva widgets personalizados, aplicaciones fijadas, formatos propios, archivos enlazados y las preferencias de Hyprland. Si faltan el idioma o el fondo, usa español y la imagen de ondas incluida en Omarchy cuando está disponible. Solo sustituye el menú de ejemplo original.
+
+En una instalación independiente, para el acabado translúcido, activá `omarchy bar background glassy` y `omarchy dock background glassy`. La plantilla opcional del plugin define la altura de la barra y la opacidad de los paneles. Si ya personalizaste `shell.toml`, integrá solo las claves que quieras conservar. El comando siguiente respeta un archivo existente.
 
 ```sh
 cp -n ~/.config/omarchy/plugins/gmodarelli.spaces/extras/desktop/glass.toml ~/.config/omarchy/shell.toml
@@ -303,4 +305,4 @@ Si usás mosaicos y activás el primer escritorio flotante durante la sesión, O
 
 ### Capturas de Flameshot
 
-La selección de región de `flameshot gui` se abre a pantalla completa en el monitor de destino, incluso en escritorios flotantes. La configuración de Flameshot conserva su tamaño normal.
+**Super + Alt + X** ejecuta `flameshot gui`. El paso Flameshot de system-config agrega también **Super + Shift + X**. La selección de región se abre a pantalla completa en el monitor de destino, incluso en escritorios flotantes. La configuración de Flameshot conserva su tamaño normal.
