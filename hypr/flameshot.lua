@@ -1,3 +1,5 @@
+o.rebind("SUPER + ALT + X", "Capturar una región con Flameshot", "flameshot gui")
+
 -- Registrar la flotación en Omarchy evita el tamaño genérico de 1100 px.
 o.window("^flameshot$", { float = true })
 

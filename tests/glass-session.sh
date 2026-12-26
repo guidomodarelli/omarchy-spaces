@@ -64,6 +64,7 @@ check_profile() {
   fi
 }
 check_profile true 20 3
+hyprctl -j binds | jq -e '[.[] | select(.modmask == 72 and .key == "X")] | length == 1' >/dev/null
 [[ $(hyprctl -j getoption decoration:shadow:range | jq .int) == 16 ]]
 [[ $(hyprctl -j getoption general:border_size | jq .int) == 1 ]]
 [[ $(hyprctl -j getoption general:resize_on_border | jq .bool) == true ]]
