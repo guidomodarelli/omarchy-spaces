@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 
+SPACES_WIDGET = "gmodarelli.spaces"
 CLOCK_WIDGET = "omarchy.clock"
 CLOCK_FORMAT = "dddd d MMM HH:mm"
 PREVIOUS_FAMILY_CLOCK_FORMAT = "HH:mm   dd/MM"
@@ -25,6 +26,22 @@ def bar_widgets(bar):
     for group in bar["layout"].values():
         if isinstance(group, list):
             yield from (widget for widget in group if isinstance(widget, dict))
+
+
+def place_tools(bar):
+    """Separa los accesos una vez y respeta su ubicación si ya se movieron."""
+    spaces = [widget for widget in bar_widgets(bar) if widget.get("id") == SPACES_WIDGET]
+    primary = next((widget for widget in spaces if not widget.get("spacesTools")), None)
+    if primary is None or primary.get("spacesToolsPlaced"):
+        return
+    # La ausencia posterior de los botones pasa a ser una elección del usuario.
+    primary["spacesToolsPlaced"] = True
+    if any(widget.get("spacesTools") for widget in spaces):
+        return
+    right = bar["layout"].setdefault("right", [])
+    position = next((index for index, widget in enumerate(right)
+                     if isinstance(widget, dict) and widget.get("id") == CLOCK_WIDGET), len(right))
+    right.insert(position, {"id": SPACES_WIDGET, "spacesTools": True})
 
 
 def switch(config, state):
@@ -52,10 +69,12 @@ def switch(config, state):
             right = [{"id": name} for name in widgets]
             right.append({"id": CLOCK_WIDGET, "format": CLOCK_FORMAT})
             layout = {"bar": {**bar, "position": "top", "background": "none", "layout": {
-                "left": [{"id": "gmodarelli.spaces", "spacesFamily": True},
+                "left": [{"id": SPACES_WIDGET, "spacesFamily": True},
                          {"id": "gmodarelli.taskbar"}], "center": [], "centerBegin": [],
                 "centerEnd": [], "right": right, "tray": bar["layout"].get("tray", [])}},
                 "dock": {**settings["dock"], "position": "bottom", "visibility": "first-app"}}
+        if other == "family":
+            place_tools(layout["bar"])
         write_json(state / (current + ".json"), {"bar": bar, "dock": settings["dock"]})
         write_json(config, {**settings, "bar": layout["bar"], "dock": layout["dock"]})
 

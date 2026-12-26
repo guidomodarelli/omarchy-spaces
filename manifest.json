@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gmodarelli.spaces",
   "name": "Spaces",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "author": "gmodarelli",
   "description": "macOS-style desktops: a sliding desktop switch, Mission Control with a desktops bar, and adding, removing, reordering and renaming desktops",
   "kinds": [
@@ -12,13 +12,13 @@
   "keepLoaded": true,
   "entryPoints": {
     "service": "Spaces.qml",
-    "barWidget": "BarDesktops.qml"
+    "barWidget": "SpacesBar.qml"
   },
   "barWidget": {
     "displayName": "Spaces desktops",
     "description": "Desktop indicators for up to 16 desktops, in place of Workspaces",
     "category": "Compositor",
-    "allowMultiple": false,
+    "allowMultiple": true,
     "defaultSection": "left"
   }
 }

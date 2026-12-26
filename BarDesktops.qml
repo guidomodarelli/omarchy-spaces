@@ -16,6 +16,7 @@ import qs.Commons as Commons
 BarWidget {
   id: root
   moduleName: "gmodarelli.spaces"
+  required property Item popoutOwner
 
   // Every monitor has workspaces 1-10 of its own, which Hyprland numbers in a
   // block of ten per monitor: 1-10, 11-20, and so on (see
@@ -151,7 +152,7 @@ BarWidget {
   StartMenu {
     id: startMenu
     spaces: root.bar?.shell?.serviceFor(root.moduleName) ?? null
-    owner: root
+    owner: root.popoutOwner
     anchorItem: startButton
     bar: root.bar
     family: root.family
@@ -187,7 +188,7 @@ BarWidget {
     id: grid
     anchors.fill: parent
     anchors.rightMargin: root.trailingGap
-    columns: root.vertical ? 1 : root.workspaceIds.length + 4
+    columns: root.vertical ? 1 : root.workspaceIds.length + 3
     columnSpacing: root.vertical ? 0 : Style.space(1)
     rowSpacing: root.vertical ? Style.space(2) : 0
 
@@ -198,18 +199,11 @@ BarWidget {
       tooltipText: startMenu.label("start")
       onPressed: button => startMenu.show(button === Qt.RightButton ? "options" : "start")
     }
-    WidgetButton {
-      bar: root.bar
-      text: ""
-      visible: root.family
-      tooltipText: startMenu.label("search")
-      onPressed: startMenu.show("apps")
-    }
-    WidgetButton {
-      bar: root.bar
-      text: "󰖲"
-      tooltipText: startMenu.label("overview") + "  ·  Super+Tab"
-      onPressed: startMenu.choose("overview")
+    Loader {
+      active: !Object.values(root.bar?.layoutConfig ?? {}).some(group =>
+        Array.isArray(group) && group.some(item => item.id === root.moduleName && item.spacesTools === true))
+      visible: active
+      sourceComponent: BarTools { bar: root.bar; showSearch: root.family }
     }
     Repeater {
       id: buttons
