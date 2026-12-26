@@ -34,7 +34,13 @@ for agent in codex claude; do
   cat > "$XDG_RUNTIME_DIR/$agent" <<'COMMAND'
 #!/bin/bash
 set -eu
+[[ -z ${BASH_ENV:-} ]] || exit 1
 echo "${0##*/} $(tty)" >> "$XDG_RUNTIME_DIR/agents"
+if [[ ${!#} == *omarchy-diagnose-crash* ]]; then
+  printf "%s" "${!#}" > "$XDG_RUNTIME_DIR/${0##*/}.prompt"
+  read -r -t 10 confirmation
+  exit 0
+fi
 exec sleep 30
 COMMAND
   chmod +x "$XDG_RUNTIME_DIR/$agent"
@@ -138,3 +144,53 @@ for agent in codex claude; do
   await_state console ""
 done
 diff -u <(printf '%s\n' codex claude) <(cut -d' ' -f1 "$XDG_RUNTIME_DIR/agents")
+
+# Los avisos deben elegir el agente en su propia terminal. Capturar el argv
+# que Omarchy entrega al bus y reproducir el clic sin publicar notificaciones.
+cat > "$XDG_RUNTIME_DIR/busctl" <<'COMMAND'
+#!/bin/bash
+while (( $# )); do
+  if [[ $1 == omarchy-exec-argv ]]; then
+    printf '%s' "$3" > "$XDG_RUNTIME_DIR/click.json"
+    exit 0
+  fi
+  shift
+done
+COMMAND
+chmod +x "$XDG_RUNTIME_DIR/busctl"
+source "$PWD/extras/test-session/crash-watch.bash"
+omarchy-notification-send "Memoria" "Sin diagnóstico"
+[[ ! -f $XDG_RUNTIME_DIR/click.json ]]
+omarchy-notification-send "Otro aviso" --exec ejemplo "dos palabras"
+jq -e '. == ["ejemplo","dos palabras"]' "$XDG_RUNTIME_DIR/click.json" >/dev/null
+name='WPEWebProcess $(touch inesperado)'
+omarchy-notification-send "Proceso" "Diagnóstico" --exec omarchy-agent-crash 99999999 "$name" "/ruta con espacio/$name" SIGSEGV
+mapfile -d '' -t click < <(jq -j '.[] | ., "\u0000"' "$XDG_RUNTIME_DIR/click.json")
+diagnosis_open() { hyprctl -j clients | jq -e 'any(.[]; .title=="Diagnóstico")' >/dev/null; }
+diagnosis_closed() { hyprctl -j clients | jq -e 'all(.[]; .title!="Diagnóstico")' >/dev/null; }
+for agent in cancelar codex claude; do
+  "${click[@]}" &
+  launcher=$!
+  await_state diagnosis_open
+  sleep .3
+  console ""
+  if [[ $agent == cancelar ]]; then
+    wtype -k Escape
+    await_state diagnosis_closed
+    wait "$launcher" || [[ $? == 130 || $? == 129 ]]
+    [[ ! -f $XDG_RUNTIME_DIR/claude.prompt && ! -f $XDG_RUNTIME_DIR/codex.prompt ]]
+    continue
+  fi
+  if [[ $agent == claude ]]; then wtype -k Down; fi
+  wtype -k Return
+  prompt="$XDG_RUNTIME_DIR/$agent.prompt"
+  await_state test -s "$prompt"
+  for fact in 99999999 "/ruta con espacio/$name" SIGSEGV omarchy-diagnose-crash; do
+    grep -Fq -- "$fact" "$prompt"
+  done
+  wtype -k Return
+  await_state diagnosis_closed
+  wait "$launcher"
+done
+[[ ! -e inesperado ]]
+diff -u <(printf '%s\n' codex claude codex claude) <(cut -d' ' -f1 "$XDG_RUNTIME_DIR/agents")
