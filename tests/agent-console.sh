@@ -107,6 +107,26 @@ await_state console special:qconsole
 wtype -M ctrl -k c -m ctrl
 await_state console ""
 [[ ! -e $XDG_RUNTIME_DIR/agents ]]
+# Cambiar el foco entre ventanas existentes también cancela la apertura tardía.
+focused() { hyprctl -j activewindow | jq -e --arg app "$1" '.class == $app' >/dev/null; }
+for app in destino origen; do
+  foot --app-id="$app" sleep 30 >>"$XDG_RUNTIME_DIR/terminal.log" 2>&1 &
+  await_state focused "$app"
+done
+toggle
+hyprctl dispatch 'hl.dsp.focus({ window = "class:^destino$" })'
+await_state focused destino
+await_state selector
+sleep .4
+console ""
+focused destino
+toggle
+await_state console special:qconsole
+wtype -k Escape
+await_state console ""
+for app in destino origen; do
+  hyprctl dispatch "hl.dsp.window.close({ window = 'class:^$app$' })"
+done
 touch "$XDG_RUNTIME_DIR/agents"
 for agent in codex claude; do
   if [[ $agent == claude ]]; then

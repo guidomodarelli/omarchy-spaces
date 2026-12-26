@@ -44,6 +44,13 @@ hl.on("window.open", function(window)
   end
 end)
 
+-- Si el usuario ya eligió otra ventana, completar el arranque en segundo plano.
+hl.on("window.active", function(window)
+  if pending and window and window.workspace and window.workspace.name ~= console_name then
+    pending.show = false
+  end
+end)
+
 hl.on("workspace.special_active", function(workspace)
   if pending and workspace and workspace.name ~= console_name then pending.show = false end
 end)
