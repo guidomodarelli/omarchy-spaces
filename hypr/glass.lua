@@ -41,7 +41,7 @@ local function apply()
         o.window(match.pattern, { opacity = terminal_opacity })
       end
     end
-    o.window([[(folio|org\.gnome\.Nautilus)]], { opacity = "0.90 override 0.90 override 1 override" })
+    o.window([[(folio|org\.gnome\.Nautilus)]], { opacity = "0.95 override 0.95 override 1 override" })
   end
 
   -- El visor y la vista previa también pueden entregar píxeles con alfa propio.
