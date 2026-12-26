@@ -25,21 +25,19 @@ end
 -- el desenfoque. El modo glassy también redefine la opacidad de todas las
 -- ventanas. Aplicar ambas preferencias al final de cada carga.
 local function apply()
-  -- En escritorios flotantes Omarchy fuerza el 100 %. Recuperar el cristal
-  -- de las terminales salvo que se haya elegido el modo opaco del sistema.
+  -- El escritorio flotante impone el 100 % y el modo glassy reduce la
+  -- opacidad de todas las ventanas. Aplicar las excepciones en último lugar.
+  o.window(".*", { opacity = "1 override 1 override 1 override" })
   local paths = require("default.hypr.paths")
   local opaque = io.open(paths.state_home .. "/omarchy/toggles/hypr/window-opaque.lua", "r")
   if opaque then
     opaque:close()
   else
-    o.window({ tag = "terminal" }, { opacity = "0.97 override 0.97 override 1 override" })
+    local glass_opacity = "0.97 override 0.97 override 1 override"
+    o.window({ tag = "terminal" }, { opacity = glass_opacity })
+    o.window([[(folio|org\.gnome\.Nautilus)]], { opacity = glass_opacity })
   end
 
-  -- Conservar la preferencia del explorador y proteger las demás ventanas.
-  local file_managers = [[(folio|org\.gnome\.Nautilus)]]
-  o.window({ class = "negative:" .. file_managers, tag = "negative:terminal" }, {
-    opacity = "1 override 1 override 1 override",
-  })
   -- El visor y la vista previa también pueden entregar píxeles con alfa propio.
   o.window("(omaview|folio-preview)", { force_rgbx = true })
 
