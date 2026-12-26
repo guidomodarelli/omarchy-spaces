@@ -51,6 +51,8 @@ end
 local function panel(page)
   return function() hl.dispatch(hl.dsp.event("spaces-menu " .. page)) end
 end
+-- Evitar que una pulsación de Mayús al buscar oculte la barra en cualquiera de los perfiles.
+hl.unbind("SUPER + SHIFT + SPACE")
 o.rebind("CTRL + ALT + DELETE", "Opciones de sesión", has_widget and panel("session") or { menu = "system" })
 if family or floating_only then o.rebind("SUPER + L", "Bloquear", "omarchy-system-lock") end
 o.rebind("SUPER + E", "Abrir Archivos", { omarchy = "files" })
