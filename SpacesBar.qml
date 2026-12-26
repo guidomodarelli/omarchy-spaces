@@ -29,6 +29,6 @@ BarWidget {
   }
   Component {
     id: tools
-    BarTools { bar: root.bar }
+    BarTools { bar: root.bar; popoutOwner: root }
   }
 }

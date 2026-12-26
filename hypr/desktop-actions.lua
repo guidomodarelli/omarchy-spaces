@@ -57,5 +57,6 @@ o.rebind("SUPER + E", "Abrir Archivos", { omarchy = "files" })
 o.rebind("SUPER + D", "Mostrar o restaurar el escritorio", omarchy_spaces_show_desktop)
 o.rebind("ALT + F4", "Cerrar ventana", hl.dsp.window.close())
 if family then
-  o.rebind("SUPER + SPACE", "Abrir Inicio", panel("start"))
+  o.rebind("SUPER + SPACE", "Buscar", panel("search"))
+  o.rebind("SUPER + R", "Abrir Inicio", panel("start"))
 end

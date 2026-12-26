@@ -196,7 +196,7 @@ BarWidget {
       id: startButton
       bar: root.bar
       text: root.vertical ? "󰍜" : "󰍜  " + startMenu.label("start")
-      tooltipText: startMenu.label("start")
+      tooltipText: startMenu.label("start") + (root.family ? "  ·  Super+R" : "")
       onPressed: button => startMenu.show(button === Qt.RightButton ? "options" : "start")
     }
     Loader {

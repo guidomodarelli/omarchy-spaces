@@ -265,4 +265,12 @@ Familiar usa ventanas flotantes, una barra superior, botones de colores a la izq
 - En Familiar, **Buscar** y **Vista de tareas** están a la derecha, entre la batería del equipo (si la hay) y el reloj. Para separar esos botones en un diseño propio, agregá `{"id":"gmodarelli.spaces","spacesTools":true}` a `bar.layout.right` y conservá el widget original con los escritorios. Sin esa segunda instancia, los accesos se mantienen junto a Inicio.
 - **Vista de tareas** y **+** permiten elegir ventanas y crear escritorios. **Organizar** abre el selector de distribuciones. En Familiar también se abre dejando el puntero sobre el botón verde de una ventana flotante activa con barra de Spaces.
 - **Inicio → Escritorio** y **Super+D** ocultan y recuperan las ventanas del escritorio actual. Las que ya estaban minimizadas se mantienen así.
-- **Ctrl+Alt+Supr** abre Sesión. Cerrar sesión, reiniciar y apagar requieren confirmación. **Super+E** abre Archivos y **Alt+F4** cierra la ventana. En Familiar **Super+Espacio** abre Inicio. **Super+L** bloquea en Familiar o con `floating_only`.
+- **Ctrl+Alt+Supr** abre Sesión. Cerrar sesión, reiniciar y apagar requieren confirmación. **Super+E** abre Archivos y **Alt+F4** cierra la ventana. En Familiar **Super+R** abre Inicio. **Super+L** bloquea en Familiar o con `floating_only`.
+
+### Búsqueda rápida
+
+En Familiar, hacé clic en la **lupa** de la barra o pulsá **Super+Espacio**. Escribí para buscar aplicaciones, ventanas abiertas, carpetas, archivos locales y opciones del sistema. Por ejemplo, «wifi» abre la configuración de red y «vista de tareas» muestra las ventanas. Los nombres admiten búsquedas sin tildes. Para una cuenta como `(120 + 80) / 4`, elegí el resultado para copiarlo.
+
+- Un clic o **Enter** abre el resultado. Usá **↑** y **↓** para recorrer la lista. **Escape**, la **×**, un clic fuera del panel o repetir el atajo cierran la búsqueda.
+- Desde dos caracteres se buscan nombres en Documentos, Descargas, Escritorio, Imágenes, Música y Videos dentro de tu carpeta personal. La búsqueda es local, se cancela al cambiar el texto y no mantiene un índice. Se excluyen entradas ocultas y enlaces. Hay límites de recorrido y de tiempo para que una carpeta grande no demore la interfaz.
+- El perfil Personal mantiene su atajo de Omarchy. Si separaste los controles de la barra, también podés buscar con la lupa en ese perfil.

@@ -74,6 +74,18 @@ if command -v wtype >/dev/null && command -v c++ >/dev/null && pkg-config --exis
   # Registrar uno sin pulsar teclas en el compositor privado.
   wtype -s 30000 &
   keyboard=$!
+  mkdir -p "$HOME/Documents"
+  touch "$HOME/Documents/"{"Cálculos de enero.ods","2024-01-15 informe.pdf","2+4.txt","<b>texto.txt"}
+  cp tests/search-panel.qml "$temporary/shell.qml"
+  if ! timeout -k 1 15 qs -p "$temporary/shell.qml" > "$temporary/search.log" 2>&1 ||
+      ! grep -q 'Búsqueda y reapertura verificadas' "$temporary/search.log" ||
+      ! grep -q 'Cesión del teclado verificada' "$temporary/search.log" ||
+      ! grep -q 'Interrupciones de Buscar verificadas' "$temporary/search.log" ||
+      grep -Eq 'Binding loop detected|ReferenceError|TypeError' "$temporary/search.log"; then
+    echo "Buscar no completó las pruebas de entrada y cierre en Wayland." >&2
+    tail -n 40 "$temporary/search.log" >&2
+    exit 1
+  fi
   cp tests/scroll-session.qml "$temporary/shell.qml"
   if ! timeout -k 1 25 qs -p "$temporary/shell.qml" > "$temporary/scroll.log" 2>&1 ||
       ! grep -q 'Cambio de lista verificado' "$temporary/scroll.log" ||
