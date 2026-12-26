@@ -786,6 +786,16 @@ Item {
     interruptForOverlay(true)
   }
 
+  function interruptForMenu() {
+    const target = pendingWorkspace.running ? pendingWorkspace.workspaceId : switchDestination
+    const needsDispatch = pendingWorkspace.running && pendingWorkspace.attempts === 0 && target !== currentWorkspaceId
+    interruptForOverlay(true)
+    // El clic ya se confirmó. Si todavía no llegó el primer cuadro, enviarlo
+    // al retirar la grilla, sin dejar reintentos que se impongan sobre Inicio.
+    if (needsDispatch) Hyprland.dispatch(Spaces.focusWorkspaceCommand(target))
+    return target
+  }
+
   function interruptForOverlay(retireView) {
     pendingFocus.stop()
     pendingWorkspace.stop()

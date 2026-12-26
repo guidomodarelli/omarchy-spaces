@@ -18,11 +18,11 @@ Item {
   readonly property bool overlayActive: snap.active || overview.opened || slide.active
 
   function prepareStartMenu() {
-    const destination = slide.active ? slide.committedId : overview.switchDestination
+    const destination = slide.active ? slide.committedId : 0
     snap.cancel()
     slide.interrupt()
-    overview.interruptForOverlay(true)
-    return destination
+    const overviewDestination = overview.interruptForMenu()
+    return destination || overviewDestination
   }
 
   SnapSession {

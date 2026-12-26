@@ -64,6 +64,16 @@ ShellRoot {
           verify(menu.open && !overview.opened)
           menu.close()
           tryVerify(() => !menu.visible)
+          // Abrir Inicio antes del primer intento de navegación (25 ms).
+          overview.open(false)
+          overview.goToSpace(5)
+          menu.show("apps")
+          compare(menu.pendingWorkspace, 5)
+          menu.workspaceChanged(5)
+          wait(100)
+          verify(menu.open && !overview.opened && menu.focusTarget.activeFocus)
+          menu.close()
+          tryVerify(() => !menu.visible)
           console.log("Cambios de escritorio verificados")
         }
 
