@@ -3,7 +3,7 @@ local options = ...
 o.spaces_focus_border = options.border_size
 -- El grosor general también alcanza a las ventanas inactivas y en mosaico.
 -- Mantener la zona invisible de redimensionado que configura Omarchy.
-if options.border_size == 0 then hl.config({ general = { border_size = 0 } }) end
+if options.border_size <= 1 then hl.config({ general = { border_size = options.border_size } }) end
 -- La etiqueta del escritorio ya está presente cuando Omarchy vuelve a
 -- calcular la etiqueta de la barra de título durante un cambio de tema.
 for _, tag in ipairs({ "omarchy-titlebar", "omarchy-floating-workspace" }) do
