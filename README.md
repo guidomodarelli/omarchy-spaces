@@ -278,6 +278,8 @@ En Familiar, hacé clic en la **lupa** de la barra o pulsá **Super+Espacio**. E
 
 ### Perfiles de cristal
 
+Los paneles de la barra, como Audio y Red, se muestran sin contorno al activar la plantilla de cristal. Se conserva el indicador de foco de las aplicaciones.
+
 Spaces elige los efectos al iniciar o recargar Hyprland en Familiar y Personal. No sondea la GPU durante el uso. Los tres mantienen el color del tema y los atajos.
 
 | Perfil | Desenfoque | Esquinas | Sombra |
@@ -295,3 +297,9 @@ Para el acabado translúcido, activá `omarchy bar background glassy` y `omarchy
 ```sh
 cp -n ~/.config/omarchy/plugins/gmodarelli.spaces/extras/desktop/glass.toml ~/.config/omarchy/shell.toml
 ```
+
+Si usás mosaicos y activás el primer escritorio flotante durante la sesión, Omarchy puede volver a encender las sombras hasta la siguiente recarga.
+
+### Capturas de Flameshot
+
+La selección de región de `flameshot gui` se abre a pantalla completa en el monitor de destino, incluso en escritorios flotantes. La configuración de Flameshot conserva su tamaño normal.

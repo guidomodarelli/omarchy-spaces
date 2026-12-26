@@ -4,8 +4,7 @@ size-horizontal = 32
 
 [popups]
 background-alpha = 0.84
-border = "foreground"
-border-alpha = 0.32
+border-width = 0
 
 [menu]
 background-alpha = 0.87

@@ -7,7 +7,6 @@ local profile = glass.profiles[selected]
 
 hl.config({
   decoration = { rounding = profile.rounding, rounding_power = 2.6 },
-  general = { col = { inactive_border = "rgba(becfe337)" } },
 })
 
 if profile.passes > 0 then
@@ -15,7 +14,7 @@ if profile.passes > 0 then
   hl.layer_rule({
     match = { namespace = "^(omarchy-menu|omarchy-keyboard-panel|omarchy-notifications)$" },
     blur = true,
-    ignore_alpha = 0.35,
+    ignore_alpha = 0.55,
   })
   hl.animation({ leaf = "windowsIn", enabled = true, speed = 2.3, bezier = "easeOutQuint", style = "popin 95%" })
   hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.3, bezier = "almostLinear", style = "popin 97%" })

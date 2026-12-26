@@ -22,6 +22,7 @@ assert(loadfile(directory .. "/focus-highlight.lua"))(options)
 assert(loadfile(directory .. "/glass.lua"))(omarchy_spaces_options and omarchy_spaces_options.glass)
 assert(loadfile(directory .. "/workspace-policy.lua"))(options.floating_only)
 assert(loadfile(directory .. "/desktop-actions.lua"))(family, options.floating_only, has_widget)
+dofile(directory .. "/flameshot.lua")
 -- Geometría de ventanas flotantes y traslado a escritorios en mosaico.
 dofile(directory .. "/floating-full-width.lua")
 loadfile(directory .. "/snap-session.lua")(modifier_release)
