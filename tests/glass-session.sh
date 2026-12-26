@@ -42,8 +42,9 @@ assert(loadfile("$PWD/hypr/focus-highlight.lua"))(dofile("$PWD/hypr/window-optio
 assert(loadfile("$PWD/hypr/glass.lua"))("$1")
 require("default.hypr.toggles.bar-glassy")
 o.window(".*", { opacity = "0.95 0.95 0.95" })
--- Los escritorios flotantes de Omarchy imponen el 100 % incluso a Foot.
+-- Los escritorios flotantes de Omarchy imponen el 100 % incluso a Foot y Folio.
 o.window({ tag = "terminal" }, { opacity = "1 override 1 override" })
+o.window("folio", { opacity = "1 override 1 override" })
 hl.config({ animations = { enabled = $2 }, input = { resolve_binds_by_sym = true } })
 LUA
 }
@@ -130,10 +131,10 @@ for app in omaview folio-preview google-chrome foot folio org.gnome.Nautilus; do
   for prop in opacity opacity_inactive opacity_fullscreen; do
     expected=1
     case "$app" in
-      foot) if [[ $prop != opacity_fullscreen ]]; then expected=0.97; fi ;;
-      folio|org.gnome.Nautilus) expected=0.95 ;;
+      foot|folio|org.gnome.Nautilus) if [[ $prop != opacity_fullscreen ]]; then expected=0.97; fi ;;
     esac
     [[ $(hyprctl getprop "class:^$app$" "$prop") == "$expected" ]]
   done
 done
 [[ $(hyprctl getprop class:^omaview$ force_rgbx) == true ]]
+[[ $(hyprctl getprop class:^folio-preview$ force_rgbx) == true ]]
