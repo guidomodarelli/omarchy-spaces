@@ -13,6 +13,18 @@ Item {
   property var shell: null
   property var manifest: null
 
+  // La barra y las vistas comparten este servicio. Entregar el foco antes
+  // de abrir una capa evita que reaparezca la anterior al pulsar Escape.
+  readonly property bool overlayActive: snap.active || overview.opened || slide.active
+
+  function prepareStartMenu() {
+    const destination = slide.active ? slide.committedId : 0
+    snap.cancel()
+    slide.interrupt()
+    const overviewDestination = overview.interruptForMenu()
+    return destination || overviewDestination
+  }
+
   SnapSession {
     id: snap
     suspendDividers: overview.opened || slide.active

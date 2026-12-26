@@ -128,6 +128,9 @@ local function flush_pending()
 end
 
 _G[workspace_swipe_done_function] = function(token)
+  -- Si otra vista tomó el control antes de levantar los dedos, el gesto
+  -- interrumpido ya no puede confirmar un destino ni activar el temporizador.
+  if swipe.active and swipe.token == tonumber(token) then swipe.active = false end
   if not pending or pending.token ~= tonumber(token) then return end
   fallback_timer:set_enabled(false)
   local switch = pending

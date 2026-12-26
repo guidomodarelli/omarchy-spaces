@@ -35,3 +35,28 @@ if [[ ! -S $temporary/$WAYLAND_DISPLAY ]] || ! timeout 10 qs -p "$temporary/shel
   tail -n 35 "$temporary/"*.log >&2
   exit 1
 fi
+
+# Una lista XDG propia hace reproducible el paso entre categorías sin leer
+# aplicaciones ni archivos recientes del usuario.
+export XDG_DATA_DIRS="$temporary/share"
+mkdir -p "$XDG_DATA_DIRS/applications"
+for i in {1..73}; do
+  if (( i <= 6 )); then category=Network
+  elif (( i <= 19 )); then category=Office
+  elif (( i <= 32 )); then category=Audio
+  elif (( i <= 33 )); then category=Game
+  else category=Utility
+  fi
+  printf '[Desktop Entry]\nType=Application\nName=App %02d\nIcon=/usr/share/icons/hicolor/48x48/apps/omarchy-browser.png\nExec=true\nCategories=%s;\n' \
+    "$i" "$category" > "$XDG_DATA_DIRS/applications/test-$i.desktop"
+done
+cp tests/start-menu.qml "$temporary/shell.qml"
+if ! timeout -k 1 12 qs -p "$temporary/shell.qml" > "$temporary/menu.log" 2>&1 ||
+    ! grep -q 'Cierre de Inicio verificado' "$temporary/menu.log" ||
+    ! grep -q 'Interrupciones de Inicio verificadas' "$temporary/menu.log" ||
+    ! grep -q 'Cambios de escritorio verificados' "$temporary/menu.log" ||
+    grep -q 'Binding loop detected' "$temporary/menu.log"; then
+  echo "Inicio no completó las pruebas de desplazamiento y cierre en Wayland." >&2
+  tail -n 35 "$temporary/menu.log" >&2
+  exit 1
+fi
