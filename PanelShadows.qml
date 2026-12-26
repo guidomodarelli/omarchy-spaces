@@ -92,8 +92,8 @@ Item {
     // childAt() incluye hasta elementos deshabilitados. No interceptar
     // la lista que el filtro de rueda busca debajo de la sombra.
     containmentMask: QtObject { function contains(point: point): bool { return false } }
-    blur: deck ? 14 : popup ? 18 : 36
-    offset: Qt.vector2d(0, popup || deck ? 3 : 7)
+    blur: deck ? 14 : popup ? 10 : 36
+    offset: Qt.vector2d(0, popup ? 1 : deck ? 3 : 7)
     color: "#99000000"
 
     // La ventana de la bandeja se ajusta al contenido. Reservar el margen

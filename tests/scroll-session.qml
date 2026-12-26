@@ -63,6 +63,8 @@ ShellRoot {
     return null
   }
 
+  Plugin.CaptureFrame { id: frame; captured: false }
+
   TestCase {
     name: "Desplazamiento"
     when: true
@@ -70,6 +72,14 @@ ShellRoot {
     function initTestCase() {
       const loader = service.children.find(child => child instanceof Plugin.ScrollService)
       tryVerify(() => loader?.item, 10000)
+    }
+
+    function test_fondoEsperaLaCaptura() {
+      compare(frame.color.a, 0)
+      frame.captured = true
+      compare(frame.color.a, 1)
+      frame.captured = false
+      compare(frame.color.a, 0)
     }
 
     function test_cambiarDeLista() {

@@ -1898,9 +1898,9 @@ Item {
               hovered: card.hovered
             }
 
-            ClippingRectangle {
+            CaptureFrame {
               anchors.fill: parent
-              color: Commons.Color.background
+              captured: preview.hasContent
               radius: flyingWindow.radius
               WindowCapture {
                 id: preview
