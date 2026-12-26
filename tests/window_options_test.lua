@@ -1,0 +1,61 @@
+local options = assert(loadfile("hypr/window-options.lua"))
+local defaults = options()
+assert(defaults.border_size == 2 and defaults.halo_opacity == 9 and not defaults.floating_only)
+for _, value in ipairs({ -1, 1.5, "2", false }) do
+  assert(not pcall(options, { border_size = value }))
+  assert(not pcall(options, { halo_opacity = value }))
+end
+assert(not pcall(options, { halo_opacity = 101 }))
+assert(not pcall(options, { border_size = 21 }))
+assert(not pcall(options, { floating_only = "false" }))
+
+-- Simular solo la API externa de Hyprland y el cargador de modos de Omarchy.
+local rules, events, removed, commands = {}, {}, {}, {}
+local config, applied
+hl = {
+  window_rule = function(rule) rules[rule.match.tag] = rule end,
+  get_config = function() return { colors = { 0xff7aa2f7 } } end,
+  config = function(values) config = values end,
+  unbind = function(shortcut) removed[shortcut] = true end,
+  on = function(event, handler) events[event] = handler end,
+  exec_cmd = function(command) table.insert(commands, command) end,
+}
+local focus = assert(loadfile("hypr/focus-highlight.lua"))
+focus(defaults)
+assert(config.general.col.active_border == "#97c9ff")
+assert(config.decoration.shadow.color == "rgba(97c9ff17)")
+assert(rules["omarchy-floating-workspace"].border_size == 2)
+assert(rules["omarchy-titlebar"].match.focus and rules["omarchy-titlebar"].match.float)
+focus(options({ border_size = 0, halo_opacity = 0 }))
+assert(config.decoration.shadow.color == "rgba(97c9ff00)")
+assert(rules["omarchy-titlebar"].border_size == 0)
+hl.get_config = function() return { colors = { "0xFF81A1C1" } } end
+focus(options({ border_size = 5, halo_opacity = 100 }))
+assert(config.decoration.shadow.color == "rgba(a0c8efff)")
+assert(rules["omarchy-floating-workspace"].border_size == 5)
+
+local policy = assert(loadfile("hypr/workspace-policy.lua"))
+policy(false)
+assert(not next(removed))
+omarchy_spaces_cycle_layout("")
+assert(commands[1] == "omarchy-hyprland-workspace-layout-toggle")
+package.preload["default.hypr.workspace-modes"] = function()
+  o = { workspace_mode = function(spec) applied = spec end }
+end
+policy(true)
+assert(applied.default == "floating")
+o.workspace_mode({ default = "scrolling" })
+o.workspace_mode({ workspace = "1", mode = "dwindle" })
+assert(applied.default == "floating")
+for _, key in ipairs({ "SUPER + L", "SUPER + ALT + L", "XF86Display", "SUPER + T", "SUPER + J", "SUPER + CTRL + F" }) do
+  assert(removed[key])
+end
+assert(not removed["SUPER + F"] and not removed["SUPER + Z"])
+events["config.reloaded"]()
+assert(not pcall(o.workspace_mode, { workspace = "1", mode = "scrolling" }))
+assert(not pcall(o.workspace_mode, { default = "dwindle" }))
+omarchy_spaces_cycle_layout("HDMI-A-1")
+assert(#commands == 1)
+o.workspace_mode({ workspace = "2", mode = "floating" })
+assert(applied.workspace == "2")
+print("Preferencias de ventanas y escritorios verificadas")

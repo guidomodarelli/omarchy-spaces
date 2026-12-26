@@ -1,0 +1,19 @@
+-- Opciones personales de bindings.lua. Validar antes de cambiar atajos o modos.
+local options = ... or {}
+assert(type(options) == "table", "omarchy_spaces_options debe ser una tabla")
+
+local function integer(name, default, maximum)
+  local value = options[name]
+  if value == nil then return default end
+  assert(type(value) == "number" and value % 1 == 0 and value >= 0 and value <= maximum,
+    ("omarchy_spaces_options.%s debe ser un entero de 0 a %d"):format(name, maximum))
+  return value
+end
+
+assert(options.floating_only == nil or type(options.floating_only) == "boolean",
+  "omarchy_spaces_options.floating_only debe ser true o false")
+return {
+  floating_only = options.floating_only == true,
+  border_size = integer("border_size", 2, 20),
+  halo_opacity = integer("halo_opacity", 9, 100),
+}
