@@ -260,6 +260,7 @@ Con el widget de Spaces en la barra, abrí **Inicio → Configuración → Usar 
 
 Familiar usa ventanas flotantes, una barra superior, botones de colores a la izquierda y el dock abajo, que se oculta al abrir una aplicación. Conserva las aplicaciones fijadas. Para controlar las ventanas desde la barra instalá también [Taskbar 1.4 o posterior](https://github.com/guidomodarelli/omarchy-taskbar). El menú usa Python 3 y gtk-launch.
 
+- **Reloj** muestra el día de la semana, el número, el mes abreviado y la hora de 24 horas en el idioma de Omarchy. Por ejemplo, «miércoles 7 ene 18:45». Un clic abre el calendario. Si ya usabas Familiar al actualizar, pasá a Personal y volvé a Familiar para renovar el formato anterior. Los demás formatos se conservan.
 - **Inicio** reúne aplicaciones agrupadas por uso, búsqueda por categoría o nombre, favoritos, carpetas y hasta cuatro archivos locales recientes del historial XBEL. Las opciones avanzadas abren el menú de Omarchy.
 - **Vista de tareas** y **+** permiten elegir ventanas y crear escritorios. **Organizar** abre el selector de distribuciones. En Familiar también se abre dejando el puntero sobre el botón verde de una ventana flotante activa con barra de Spaces.
 - **Inicio → Escritorio** y **Super+D** ocultan y recuperan las ventanas del escritorio actual. Las que ya estaban minimizadas se mantienen así.
