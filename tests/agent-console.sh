@@ -5,6 +5,7 @@ if [[ ${SPACES_TEST_SESSION:-} != private ]]; then
 fi
 cd "$(dirname "$0")/.."
 source tests/headless-parent.sh
+bash extras/quake/build.sh
 export OMARCHY_PATH=/usr/share/omarchy QT_QUICK_BACKEND=software
 cat > "$XDG_RUNTIME_DIR/hyprland.lua" <<LUA
 hl.monitor({output="",mode="1280x800@60",position="0x0",scale=1})
@@ -12,7 +13,8 @@ dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
 require("default.hypr.helpers")
 require("default.hypr.looknfeel")
 require("default.hypr.qconsole")
-hl.config({ decoration = { rounding = 20 } })
+require("default.hypr.apps.terminals")
+assert(loadfile("$PWD/hypr/glass.lua"))("premium")
 assert(loadfile("$PWD/hypr/workspace-policy.lua"))(true)
 o.bind("SUPER + code:49", "Quake", hl.dsp.workspace.toggle_special("qconsole"))
 dofile("$PWD/hypr/agent-console.lua")
@@ -114,9 +116,13 @@ for agent in codex claude; do
   device=$(selector)
   menu 0
   sleep .5
-  grim -g "240,0 800x4" "$XDG_RUNTIME_DIR/top.png"
+  grim -g "240,0 800x400" "$XDG_RUNTIME_DIR/panel.png"
   # El borde superior debe tener el mismo fondo en ambos extremos y en el centro.
-  [[ $(magick "$XDG_RUNTIME_DIR/top.png" -format "%[fx:p{1,1}==p{400,1} && p{798,1}==p{400,1}]" info:) == 1 ]]
+  if [[ -f $XDG_CACHE_HOME/omarchy-spaces/quake/corners.so ]]; then
+    [[ $(magick "$XDG_RUNTIME_DIR/panel.png" -format "%[fx:p{1,1}==p{400,1} && p{798,1}==p{400,1}]" info:) == 1 ]]
+    # Comprobar que la franja no oculte el cuerpo ni rellene la curva inferior.
+    [[ $(magick "$XDG_RUNTIME_DIR/panel.png" -format "%[fx:p{400,1}==p{400,200} && p{400,200}==p{400,398} && p{1,398}!=p{400,398} && p{798,398}!=p{400,398}]" info:) == 1 ]]
+  fi
   if [[ $agent == claude ]]; then wtype -k Down; fi
   wtype -k Return
   await_state grep -Fxq "$agent $device" "$XDG_RUNTIME_DIR/agents"

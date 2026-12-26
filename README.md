@@ -314,3 +314,11 @@ Si usás mosaicos y activás el primer escritorio flotante durante la sesión, O
 ### Capturas de Flameshot
 
 **Super + Alt + X** ejecuta `flameshot gui`. El paso Flameshot de system-config agrega también **Super + Shift + X**. La selección de región se abre a pantalla completa en el monitor de destino, incluso en escritorios flotantes. La configuración de Flameshot conserva su tamaño normal.
+
+### Consola Quake
+
+**Super + acento grave** muestra u oculta la terminal del panel superior. Si está vacía, el selector de `fzf` aparece dentro de la terminal. **Enter** abre Codex, **↓** y **Enter** abren Claude y **Esc** cancela. Mientras la conversación siga abierta, el atajo vuelve a ella directamente.
+
+En Hyprland 0.57, ejecutá `bash extras/quake/build.sh` y después `hyprctl reload` para que las dos esquinas superiores queden rectas y las inferiores conserven el radio del tema. La extensión usa la cola de dibujo interna de esa versión. Después de actualizar Hyprland o hyprutils, Spaces deja de cargar las compilaciones incompatibles y conserva el redondeo del tema en las cuatro esquinas hasta que haya una compilación compatible.
+
+La prueba `bash tests/agent-console.sh` usa un escritorio aislado y verifica la geometría del panel, sus esquinas, la selección por teclado y la continuidad de la terminal.

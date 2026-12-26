@@ -5,8 +5,11 @@ local console_name = "special:qconsole"
 local toggle = hl.dsp.workspace.toggle_special("qconsole")
 local pending
 
--- El panel queda al ras de la barra. Hyprland 0.57 usa un solo radio.
-hl.window_rule({ match = { workspace = console_name }, rounding = 0 })
+-- Conservar el radio del tema en la base. Si cambia la ABI, Quake sigue
+-- funcionando con la decoración normal hasta recompilar la extensión.
+local compiled_library = dofile(directory .. "/compiled-library.lua")
+local corners = compiled_library("quake", "corners.so", { "hyprland", "hyprutils" })
+if corners then hl.plugin.load(corners) end
 
 -- Abrir la terminal directamente en Quake. Crear el escritorio vacío antes
 -- de tiempo haría que Omarchy lanzara también su agente predeterminado.
