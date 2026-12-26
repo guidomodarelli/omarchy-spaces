@@ -61,7 +61,7 @@ await_state menu 0
 toggle
 await_state menu 1
 sleep .2
-omarchy-menu-select "Otro menú" Otro &
+timeout 5 omarchy-menu-select "Otro menú" Otro &
 replacement=$!
 sleep .3
 wtype -k Escape
@@ -106,7 +106,7 @@ done
 # Apertura normal con una sola confirmación.
 toggle
 await_state menu 1
-sleep .2
+sleep 1.3
 wtype -k Return
 await_state console special:qconsole
 menu 0
