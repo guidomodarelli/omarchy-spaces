@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import qs.Ui
 import "Plugin" as Plugin
 import "plugins/menu" as Native
+import "plugins/notifications" as Notices
 
 // El menú instalado usa un WheelHandler distinto del desplazamiento de Qt
 // que usa Inicio. El recorrido de rueda debe llegar una sola vez a cada uno.
@@ -30,6 +31,16 @@ ShellRoot {
     implicitWidth: 480
     implicitHeight: 200
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    Notices.Toast {
+      id: toast
+      z: 1
+      visible: false
+      hovered: true
+      property int dismissals: 0
+      row: ({summary: "El proceso falló: xdg-desktop-portal-hyprland", body: "Diagnosticar"})
+      onDismissed: dismissals++
+    }
+    Plugin.NotificationClose { id: closeControl; toast: toast }
     component Targets: ListView {
       id: results
       width: 160
@@ -72,6 +83,20 @@ ShellRoot {
     function initTestCase() {
       const loader = service.children.find(child => child instanceof Plugin.ScrollService)
       tryVerify(() => loader?.item, 10000)
+    }
+
+    function test_cierreDeAvisos() {
+      panel.visible = true
+      toast.visible = true
+      tryVerify(() => closeControl.button?.visible && panel.contentItem.Window.active)
+      const button = closeControl.button
+      verify(button.width >= 32 && button.height >= 28)
+      verify(closeControl.mark.font.pixelSize >= 22)
+      mouseClick(button, 3, button.height / 2)
+      compare(toast.dismissals, 1)
+      console.log("Cierre de aviso verificado")
+      toast.visible = false
+      panel.visible = false
     }
 
     function test_fondoEsperaLaCaptura() {

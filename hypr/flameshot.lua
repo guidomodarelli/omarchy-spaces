@@ -1,3 +1,8 @@
+o.rebind("SUPER + ALT + X", "Capturar una región con Flameshot", "flameshot gui")
+
+-- Registrar la flotación en Omarchy evita el tamaño genérico de 1100 px.
+o.window("^flameshot$", { float = true })
+
 -- La captura y las preferencias comparten clase. Solo la superficie de
 -- selección debe cubrir también el espacio de la barra y del título.
 hl.window_rule({
@@ -9,3 +14,13 @@ hl.window_rule({
   rounding = 0,
   no_shadow = true,
 })
+
+-- Corregir un conflicto de foco únicamente durante el mapeo. Una selección
+-- posterior del usuario siempre prevalece, incluso en el mismo escritorio.
+hl.on("window.open", function(window)
+  if window.class ~= "flameshot" or window.title ~= "flameshot" or window.fullscreen == 2 then return end
+  local active = hl.get_active_workspace()
+  if window.hidden or not active or not window.workspace or window.workspace.id ~= active.id then return end
+  hl.dispatch(hl.dsp.focus({ window = window }))
+  hl.dispatch(hl.dsp.window.fullscreen({ window = window, mode = "fullscreen", action = "set" }))
+end)
