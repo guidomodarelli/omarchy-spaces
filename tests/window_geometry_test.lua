@@ -81,6 +81,23 @@ expect(0, 56, 1920, 1024)
 keys["SUPER + ALT + F"]()
 expect(100, 130, 720, 480)
 
+-- La terminal redondea a celdas sin alejarse del origen útil.
+keys["SUPER + ALT + F"]()
+window.size = { x = 1916, y = 1016 }
+inspect.callback()
+assert(tags["spaces-full-width"], "El redondeo de celdas devolvió el borde")
+keys["SUPER + ALT + F"]()
+expect(100, 130, 720, 480)
+
+-- Un arrastre seguido del atajo puede adelantarse al próximo control.
+keys["SUPER + ALT + F"]()
+window.at, window.size = { x = 120, y = 150 }, { x = 710, y = 460 }
+keys["SUPER + ALT + F"]()
+expect(0, 56, 1920, 1024)
+keys["SUPER + ALT + F"]()
+expect(120, 150, 710, 460)
+window.at, window.size = { x = 100, y = 130 }, { x = 720, y = 480 }
+
 -- Una ventana que viene de la versión anterior no trae tamaño guardado.
 window.at, window.size = { x = 0, y = 56 }, { x = 1920, y = 1024 }
 events["config.reloaded"]()

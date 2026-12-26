@@ -14,13 +14,18 @@ hl.workspace_rule({ workspace = "f[1]", gaps_out = 0 })
 -- ventanas sin marco y detener el reloj cuando se restaura la última.
 local maximized = {}
 
+-- La terminal puede ajustar el tamaño a celdas. El origen sí debe coincidir
+-- para distinguir el maximizado de un arrastre o una zona con márgenes.
+local function fills_screen(window, area, titlebar)
+  return window.at.x == area.x and window.at.y == area.y + titlebar
+    and geometry.fills(window, area, titlebar)
+end
+
 local function update_frame(window)
   local monitor = window.monitor
   local area = monitor and geometry.usable_area(monitor)
   local titlebar = geometry.titlebar(window)
-  local full = area ~= nil and window.floating and (window.fullscreen or 0) == 0
-    and window.at.x == area.x and window.at.y == area.y + titlebar
-    and window.size.x == area.width and window.size.y == area.height - titlebar
+  local full = area ~= nil and fills_screen(window, area, titlebar)
   maximized[window.address] = full and window or nil
   if o.has_tag(window, frame_tag) ~= full then
     hl.dispatch(hl.dsp.window.tag({ window = window, tag = (full and "+" or "-") .. frame_tag }))
@@ -64,13 +69,13 @@ local function toggle_width(window)
   local area = geometry.usable_area(monitor)
   local titlebar = geometry.titlebar(window)
   local original = take_original(window)
-  if original and geometry.fills(window, area, titlebar) then
-    geometry.set(window, original)
-    return
-  end
-  -- Ventanas que ya estaban maximizadas al instalar Spaces.
-  if maximized[window.address] then
-    geometry.fit(window, geometry.centered_box(area), titlebar)
+  if fills_screen(window, area, titlebar) then
+    if original then
+      geometry.set(window, original)
+    else
+      -- Ventanas que ya estaban maximizadas al instalar Spaces.
+      geometry.fit(window, geometry.centered_box(area), titlebar)
+    end
     return
   end
 
