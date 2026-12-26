@@ -27,6 +27,11 @@ hl.on("window.open", function(window)
   if pending and window.workspace and window.workspace.id == pending.origin then pending.show = false end
   if not window.workspace or window.workspace.name ~= console_name then return end
   local launch = pending
+  -- El escritorio flotante puede aplicar su tamaño antes de que la terminal
+  -- llegue a Quake. Solo el mosaico respeta los márgenes del panel superior.
+  if launch and window.floating then
+    hl.dispatch(hl.dsp.window.float({ window = window, action = "off" }))
+  end
   pending = nil
   if launch and launch.show and active_id() == launch.origin and not window.workspace.visible then
     hl.dispatch(toggle)

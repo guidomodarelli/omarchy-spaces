@@ -12,6 +12,7 @@ dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
 require("default.hypr.helpers")
 require("default.hypr.looknfeel")
 require("default.hypr.qconsole")
+assert(loadfile("$PWD/hypr/workspace-policy.lua"))(true)
 o.bind("SUPER + code:49", "Quake", hl.dsp.workspace.toggle_special("qconsole"))
 dofile("$PWD/hypr/agent-console.lua")
 LUA
@@ -64,6 +65,10 @@ terminal() {
   hyprctl -j clients | jq -er '[.[] | select(.workspace.name == "special:qconsole")] |
     select(length == 1) | .[0].address'
 }
+quake_panel() {
+  hyprctl -j clients | jq -e '.[] | select(.workspace.name=="special:qconsole") |
+    .floating == false and .at == [240,0] and .size == [800,400]' >/dev/null
+}
 selector() {
   local terminal_pid child
   terminal_pid=$(hyprctl -j clients | jq -er '.[]|select(.workspace.name=="special:qconsole")|.pid') || return 1
@@ -104,6 +109,7 @@ for agent in codex claude; do
   await_state console special:qconsole
   await_state selector
   original=$(terminal)
+  await_state quake_panel
   device=$(selector)
   menu 0
   sleep .3
@@ -111,6 +117,7 @@ for agent in codex claude; do
   wtype -k Return
   await_state grep -Fxq "$agent $device" "$XDG_RUNTIME_DIR/agents"
   [[ $(terminal) == "$original" ]]
+  quake_panel
   toggle
   await_state console ""
   toggle
