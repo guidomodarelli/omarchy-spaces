@@ -31,6 +31,8 @@ if [[ -S ${XDG_RUNTIME_DIR:-}/systemd/private ]]; then
   # Un exec descarta las trampas de salida de la shell de prueba.
   child=$(bash extras/test-session/run.sh bash -c 'sleep 20 >/dev/null & echo "$!"; exec true')
   # Un supervisor puede demorar la recolección de un hijo ya terminado.
-  state=$(ps -p "$child" -o stat= || true)
-  [[ -z $state || $state == Z* ]]
+  [[ $child =~ ^[1-9][0-9]*$ ]]
+  if [[ -d /proc/$child ]]; then
+    grep -q '^State:[[:space:]]*Z' "/proc/$child/status" || [[ ! -d /proc/$child ]]
+  fi
 fi
