@@ -22,6 +22,14 @@ dofile("/usr/share/omarchy/default/hypr/bootstrap.lua")
 require("default.hypr.helpers")
 require("default.hypr.looknfeel")
 hl.window_rule({ match = { class = "^flameshot$" }, float = true, size = {600, 400} })
+-- Una ventana que toma el foco durante el mapeo deja la captura flotando.
+hl.on("window.open", function(window)
+  if window.class ~= "flameshot" or window.title ~= "flameshot" then return end
+  hl.timer(function()
+    hl.dispatch(hl.dsp.window.fullscreen({ window = window, mode = "fullscreen", action = "unset" }))
+    hl.dispatch(hl.dsp.focus({ window = "title:^Configuration$" }))
+  end, { type = "oneshot", timeout = 1 })
+end)
 dofile("$PWD/hypr/flameshot.lua")
 assert(loadfile("$PWD/hypr/focus-highlight.lua"))(dofile("$PWD/hypr/window-options.lua"))
 assert(loadfile("$PWD/hypr/glass.lua"))("$1")
@@ -67,6 +75,8 @@ for title in Configuration flameshot; do
     sleep .05
   done
 done
+sleep .25
+hyprctl -j activewindow | jq -e '.initialTitle=="flameshot" and .fullscreen==2' >/dev/null
 hyprctl clients -j | jq -e 'any(.[]; .initialTitle=="Configuration" and .fullscreen==0)
   and any(.[]; .initialTitle=="flameshot" and .fullscreen==2)' >/dev/null
 for profile in balanced efficient premium; do
