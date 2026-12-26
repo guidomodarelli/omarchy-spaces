@@ -15,12 +15,15 @@ loadfile(directory .. "/window-cycle.lua")(modifier_release)
 -- The desktop switch that slides like on a Mac (shortcuts and 3-finger swipe).
 dofile(directory .. "/slide.lua")
 -- Titlebars of floating windows like on a Mac (red, yellow and green buttons).
+local family, has_widget = dofile(directory .. "/family.lua")
 dofile(directory .. "/titlebars.lua")
 local options = assert(loadfile(directory .. "/window-options.lua"))(omarchy_spaces_options)
 assert(loadfile(directory .. "/focus-highlight.lua"))(options)
 assert(loadfile(directory .. "/workspace-policy.lua"))(options.floating_only)
+assert(loadfile(directory .. "/desktop-actions.lua"))(family, options.floating_only, has_widget)
 -- Geometría de ventanas flotantes y traslado a escritorios en mosaico.
 dofile(directory .. "/floating-full-width.lua")
 loadfile(directory .. "/snap-session.lua")(modifier_release)
 dofile(directory .. "/window-center.lua")
 if not options.floating_only then dofile(directory .. "/floating-workspace-move.lua") end
+if family then dofile(directory .. "/hover-picker.lua") end

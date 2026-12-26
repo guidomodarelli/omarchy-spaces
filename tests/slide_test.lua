@@ -553,4 +553,13 @@ assert(#focused == early_focused + 2, "The end of the slide must not switch agai
 _G.omarchy_spaces_slide_commit(early_token, 3)
 assert(#focused == early_focused + 2, "An early request after the end must be ignored")
 
+active_workspace = { id = 1, monitor = monitor }
+bindings["SUPER + CTRL + RIGHT"]()
+local interrupted_token = last_event()[2]
+local before_interrupt = #focused
+omarchy_spaces_finish_slide()
+assert(last_event()[1] == "cancel" and #focused == before_interrupt + 1 and focused[#focused] == "slot 2")
+done(interrupted_token)
+assert(#focused == before_interrupt + 1, "Una respuesta tardía no debe repetir el cambio")
+
 print("Mac-style desktop switch verified: shortcuts, gesture, pinch, confirmation, fallback and desktops view.")

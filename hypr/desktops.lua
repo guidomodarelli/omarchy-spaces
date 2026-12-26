@@ -201,6 +201,7 @@ end
 
 local function change_id(previous, current)
   hl.dispatch(hl.dsp.workspace.change_id({ workspace = tostring(previous), id = current }))
+  if omarchy_spaces_reassign_minimized then omarchy_spaces_reassign_minimized(previous, current) end
   notify_id_change(previous, current)
 end
 
@@ -275,6 +276,7 @@ local function remove_desktop(id)
   names[id] = nil
   save_names()
 
+  if omarchy_spaces_reassign_minimized then omarchy_spaces_reassign_minimized(id, destination) end
   notify_id_change(id, 0)
   local above = {}
   for position = index + 1, #ids do table.insert(above, ids[position]) end

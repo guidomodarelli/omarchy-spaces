@@ -6,6 +6,7 @@ import Quickshell.Io
 import "lib/spaces.js" as Spaces
 import qs.Commons
 import qs.Ui
+import qs.Commons as Commons
 
 // Desktops widget for the bar, in place of Omarchy's omarchy.workspaces. It is
 // Omarchy's widget (MIT, https://github.com/omacom/omarchy) with the desktop
@@ -141,6 +142,30 @@ BarWidget {
     }
   }
 
+  readonly property bool family: setting("spacesFamily", false)
+  readonly property var favorites: ["omarchy-browser", "folio", "omawrite", "omacalc"]
+    .map(identifier => DesktopEntries.byId(identifier)).filter(entry => !!entry)
+  function close() { startMenu.open = false }
+  Commons.Translations { id: startStrings; directory: Qt.resolvedUrl("i18n") }
+  StartMenu {
+    id: startMenu
+    owner: root
+    anchorItem: startButton
+    bar: root.bar
+    family: root.family
+    strings: startStrings
+    favorites: root.favorites
+  }
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event.name !== "custom" || !root.monitor?.focused || !root.bar || root.bar.sessionLocked) return
+      const fields = String(event.data).split(" ")
+      if (fields[0] === "spaces-menu" && ["start", "session", "options"].includes(fields[1]))
+        startMenu.show(fields[1])
+    }
+  }
+
   readonly property real trailingGap: root.vertical ? 0 : Style.spaceReal(1.5)
 
   implicitWidth: grid.implicitWidth + trailingGap
@@ -160,10 +185,30 @@ BarWidget {
     id: grid
     anchors.fill: parent
     anchors.rightMargin: root.trailingGap
-    columns: root.vertical ? 1 : Math.max(1, root.workspaceIds.length)
+    columns: root.vertical ? 1 : root.workspaceIds.length + 4
     columnSpacing: root.vertical ? 0 : Style.space(1)
     rowSpacing: root.vertical ? Style.space(2) : 0
 
+    WidgetButton {
+      id: startButton
+      bar: root.bar
+      text: root.vertical ? "󰍜" : "󰍜  " + startMenu.label("start")
+      tooltipText: startMenu.label("start")
+      onPressed: button => startMenu.show(button === Qt.RightButton ? "options" : "start")
+    }
+    WidgetButton {
+      bar: root.bar
+      text: ""
+      visible: root.family
+      tooltipText: startMenu.label("search")
+      onPressed: startMenu.show("apps")
+    }
+    WidgetButton {
+      bar: root.bar
+      text: "󰖲"
+      tooltipText: startMenu.label("overview") + "  ·  Super+Tab"
+      onPressed: startMenu.choose("overview")
+    }
     Repeater {
       id: buttons
       model: root.workspaceIds
@@ -195,6 +240,13 @@ BarWidget {
         }
         onWheelMoved: function(delta) { root.scrollWorkspaces(delta) }
       }
+    }
+    WidgetButton {
+      bar: root.bar
+      text: "+"
+      fontSize: 19
+      tooltipText: startMenu.label("add")
+      onPressed: root.dispatch(Spaces.addDesktopCommand(root.monitorName, ""))
     }
   }
 }

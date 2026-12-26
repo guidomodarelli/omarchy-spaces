@@ -55,13 +55,14 @@ modifier_release.on_release(function(modifier)
   end
 end)
 
-o.bind("SUPER + Z", "Elegir una distribución de ventanas", function()
+function omarchy_spaces_picker()
   pending = nil
   local window = hl.get_active_window()
   if not usable(window) then return end
   omarchy_spaces_snap_metrics()
   send("open", window.address, window.monitor.name)
-end)
+end
+o.bind("SUPER + Z", "Elegir una distribución de ventanas", omarchy_spaces_picker)
 
 local function integer(value)
   return type(value) == "number" and math.tointeger(value) ~= nil

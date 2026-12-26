@@ -221,11 +221,21 @@ local function overview_transition(target_id, commit)
   hl.dispatch(hl.dsp.event(overview_switch_event .. " " .. serial .. " " .. workspace.id .. " " .. target_id))
 end
 
-local function transition(target_id, commit)
+local function cancel_gesture()
   if swipe.active then
     swipe.active = false
     if not swipe.overview then emit("cancel", swipe.token) end
   end
+end
+
+function omarchy_spaces_finish_slide()
+  cancel_gesture()
+  if pending then emit("cancel", pending.token) end
+  flush_pending()
+end
+
+local function transition(target_id, commit)
+  cancel_gesture()
   if overview_visible() then
     overview_transition(target_id, commit)
     return
