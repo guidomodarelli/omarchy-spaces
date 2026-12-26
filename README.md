@@ -246,13 +246,17 @@ bash extras/snap/build.sh
 hyprctl reload
 ```
 
-El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic, el editor, las sugerencias y los atajos. El observador solo envía el movimiento de ventanas y el inicio y el fin de un redimensionado con el ratón al shell, y detecta clics para cerrar el selector mientras la capa está abierta. Al actualizar Spaces, volvé a compilarlo para incorporar los avisos nuevos.
+El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic, el editor, las sugerencias y los atajos. El observador avisa al shell cuando movés o redimensionás ventanas y detecta los clics para cerrar el selector mientras está abierto.
+
+Con foco por clic (`input.follow_mouse = 0`), el observador también devuelve el puntero a la aplicación al salir del separador. El teclado sigue en la ventana activa. Si venís de una versión anterior, recompilá el observador y reiniciá la sesión para cargar la versión nueva.
 
 `bash tests/run.sh` compara la geometría de Lua y la vista previa en 1.600 posiciones. También verifica el cierre del selector y, con Quickshell y jq instalados, la recuperación de los diseños después de errores de lectura o escritura.
 
 Si están instalados Sway y Quickshell en Omarchy, la misma suite ejecuta el plugin en una sesión Wayland aislada para simular respuestas tardías del compositor.
 
 En un escritorio de prueba con dos o más ventanas flotantes, `wtype` y `input.resolve_binds_by_sym` activado, `bash tests/snap-keyboard.sh` distribuye dos ventanas en mitades y recupera el grupo mientras se vuelve a abrir **Super + Tab**. En el mismo escritorio, con `foot`, `grim` e ImageMagick, `bash tests/overview-cancel.sh` comprueba que cancelar **Super + Tab** con **Esc** deja delante y con el foco la ventana que ya estaba activa.
+
+En un escritorio de prueba vacío, con el observador cargado, Qt 6, `c++`, `wtype`, foco por clic y `input.resolve_binds_by_sym` activado, `bash tests/snap-cursor.sh` comprueba que el puntero llegue a la otra ventana y a sus controles sin cambiar el foco del teclado. Prueba mitades y tres columnas.
 
 ## Perfil Familiar y menú Inicio
 

@@ -1,0 +1,79 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cursor-separadores",
+    "commit": "e2fd4f1b425f0f0272dce4eeb500ec7547a9512e",
+    "fingerprint": "sha256:3451f86e0aa727acffd12b11847759806648c0a85ac8e7c28f6ce4574c70223f",
+    "uncommittedFiles": [
+      "extras/snap/drag.cpp"
+    ],
+    "fileCount": 23,
+    "inputCount": 23
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T17:05:58.782Z",
+      "source": "attested",
+      "summary": "El observador se limita a la transición desde el separador y respeta los botones apretados. Compara las ventanas por sus superficies principales incluso al cambiar el foco entre ventanas de un mismo proceso."
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T17:05:58.849Z",
+      "source": "attested",
+      "summary": "En Hyprland con foco por clic se probó la llegada del puntero a la otra mitad, a una subsuperficie y a una tercera columna. Las teclas y la rueda conservaron su destino. Se verificó el cambio de foco por Alt+Mayús+Tab y por clic.",
+      "tool": "Hyprland"
+    },
+    {
+      "command": "lua tests/snap_groups_test.lua && node --test tests/snap-dividers.test.mjs tests/snap-groups.test.mjs tests/snap-adjust.test.mjs",
+      "durationMs": 138,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "b71bdc8533d59c92e92c8c87a161fcc87e5caf74eb2374a6bcf31cee66b1043c",
+      "recordedAt": "2026-12-26T17:05:59.056Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T17:05:59.147Z",
+  "result": "verified",
+  "runId": "20261226T170443Z-0d79c5",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "extras/snap/drag.cpp#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "extras/snap/drag.cpp (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T17:04:43.939Z",
+  "unitId": "spaces.snap"
+}
