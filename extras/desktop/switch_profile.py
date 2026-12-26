@@ -44,6 +44,19 @@ def place_tools(bar):
     right.insert(position, {"id": SPACES_WIDGET, "spacesTools": True})
 
 
+def family_layout(bar, dock):
+    """Diseño inicial compartido por el selector y la instalación."""
+    widgets = ["omarchy.tray", "omarchy.indicators", "omarchy.keyboard-layout",
+               "omarchy.bluetooth", "omarchy.network", "omarchy.audio", "omarchy.power"]
+    right = [{"id": name} for name in widgets]
+    right.append({"id": CLOCK_WIDGET, "format": CLOCK_FORMAT})
+    return {"bar": {**bar, "position": "top", "background": "none", "layout": {
+        "left": [{"id": SPACES_WIDGET, "spacesFamily": True},
+                 {"id": "gmodarelli.taskbar"}], "center": [], "centerBegin": [],
+        "centerEnd": [], "right": right, "tray": bar["layout"].get("tray", [])}},
+        "dock": {**dock, "position": "bottom", "visibility": "first-app"}}
+
+
 def switch(config, state):
     """Conserva el último diseño de cada perfil, incluidas las aplicaciones fijadas."""
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -64,15 +77,7 @@ def switch(config, state):
         elif family:
             raise FileNotFoundError("Falta el diseño personal guardado")
         else:
-            widgets = ["omarchy.tray", "omarchy.indicators", "omarchy.keyboard-layout",
-                       "omarchy.bluetooth", "omarchy.network", "omarchy.audio", "omarchy.power"]
-            right = [{"id": name} for name in widgets]
-            right.append({"id": CLOCK_WIDGET, "format": CLOCK_FORMAT})
-            layout = {"bar": {**bar, "position": "top", "background": "none", "layout": {
-                "left": [{"id": SPACES_WIDGET, "spacesFamily": True},
-                         {"id": "gmodarelli.taskbar"}], "center": [], "centerBegin": [],
-                "centerEnd": [], "right": right, "tray": bar["layout"].get("tray", [])}},
-                "dock": {**settings["dock"], "position": "bottom", "visibility": "first-app"}}
+            layout = family_layout(bar, settings["dock"])
         if other == "family":
             place_tools(layout["bar"])
         write_json(state / (current + ".json"), {"bar": bar, "dock": settings["dock"]})
