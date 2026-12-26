@@ -562,4 +562,16 @@ assert(last_event()[1] == "cancel" and #focused == before_interrupt + 1 and focu
 done(interrupted_token)
 assert(#focused == before_interrupt + 1, "Una respuesta tardía no debe repetir el cambio")
 
+swipe.action.start({ delta = { x = -210, y = 0 }, time_ms = 55000 })
+local menu_token = last_event()[2]
+done(menu_token)
+swipe.action.finish({ cancelled = false, time_ms = 55250 })
+assert(not timer.enabled and #focused == before_interrupt + 1, "Inicio debe cancelar el gesto sin confirmar")
+swipe.action.start({ delta = { x = -210, y = 0 }, time_ms = 56000 })
+done(menu_token)
+swipe.action.finish({ cancelled = false, time_ms = 56250 })
+assert(timer.enabled, "La respuesta anterior canceló un gesto nuevo")
+done(last_event()[2])
+assert(#focused == before_interrupt + 2 and focused[#focused] == "slot 2")
+
 print("Mac-style desktop switch verified: shortcuts, gesture, pinch, confirmation, fallback and desktops view.")

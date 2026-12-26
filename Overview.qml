@@ -64,6 +64,7 @@ Item {
   property int originWorkspaceId: 0
   // El índice de una ventana solo tiene sentido dentro de su escritorio.
   onCurrentWorkspaceIdChanged: {
+    if (currentWorkspaceId === switchDestination) switchDestination = 0
     if (previewOpen) dismiss()
     else if (opened && ownsKeyboard) currentIndex = -1
   }
@@ -883,6 +884,10 @@ Item {
   readonly property string swipeDoneFunction: "omarchy_spaces_slide_done"
   readonly property string overviewVisibleGlobal: "omarchy_spaces_overview_visible"
   readonly property bool handlesSwitches: gridOpen && !closing
+  // El cambio se confirma al completar o interrumpir la captura. El evento de
+  // Hyprland puede llegar después de que otro panel ya haya tomado el teclado.
+  property int switchDestination: 0
+  onOpenedChanged: if (!opened) switchDestination = 0
   onHandlesSwitchesChanged: Hyprland.dispatch("function() " + overviewVisibleGlobal + " = " + handlesSwitches + " end")
   readonly property int switchMs: 320
 
@@ -892,6 +897,7 @@ Item {
 
   function beginSwitch(token, fromId, toId) {
     if (closing) interruptForSlide()
+    switchDestination = toId
     interruptInput()
     pendingWorkspace.stop()
     if (!handlesSwitches || reveal < 1) {

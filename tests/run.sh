@@ -14,5 +14,5 @@ if command -v qs >/dev/null && command -v jq >/dev/null; then
   bash tests/snap-storage.sh
 fi
 if command -v qs >/dev/null && command -v sway >/dev/null && [[ -d ${OMARCHY_PATH:-/usr/share/omarchy}/shell/Commons ]]; then
-  bash tests/snap-session.sh
+  bash tests/wayland-session.sh
 fi

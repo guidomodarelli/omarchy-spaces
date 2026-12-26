@@ -135,6 +135,7 @@ BarWidget {
       // A workspace that changes number is only learned by asking too. Every
       // bar shares what Hyprland answers, so one asks after a plain switch.
       var switched = name === "workspacev2" && root.monitor !== null && root.monitor.focused
+      if (switched && startMenu.open) startMenu.workspaceChanged(Number(String(event.data).split(",", 1)[0]))
       if (switched || name === "moveworkspacev2" || name === "changeworkspaceid") {
         Hyprland.refreshMonitors()
         Hyprland.refreshWorkspaces()
@@ -149,6 +150,7 @@ BarWidget {
   Commons.Translations { id: startStrings; directory: Qt.resolvedUrl("i18n") }
   StartMenu {
     id: startMenu
+    spaces: root.bar?.shell?.serviceFor(root.moduleName) ?? null
     owner: root
     anchorItem: startButton
     bar: root.bar
@@ -235,6 +237,7 @@ BarWidget {
         fixedHeight: root.barSize
 
         onPressed: function() {
+          root.close()
           if (indicator.current) root.cycleLayout()
           else root.focusWorkspace(modelData)
         }
@@ -246,7 +249,10 @@ BarWidget {
       text: "+"
       fontSize: 19
       tooltipText: startMenu.label("add")
-      onPressed: root.dispatch(Spaces.addDesktopCommand(root.monitorName, ""))
+      onPressed: {
+        root.close()
+        root.dispatch(Spaces.addDesktopCommand(root.monitorName, ""))
+      }
     }
   }
 }

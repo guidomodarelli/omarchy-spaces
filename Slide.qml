@@ -198,7 +198,7 @@ Item {
 
   function interrupt() {
     if (!active) return
-    if (committedId) Hyprland.dispatch("function() " + doneFunction + "(" + token + ") end")
+    if (following || committedId) Hyprland.dispatch("function() " + doneFunction + "(" + token + ") end")
     hideNow()
   }
 

@@ -13,6 +13,10 @@ KeyboardPanel {
   required property bool family
   required property var strings
   required property var favorites
+  property var spaces: null
+  property int pendingWorkspace: 0
+  readonly property bool superseded: !!bar?.sessionLocked || !!spaces?.overlayActive
+  onSupersededChanged: if (open && superseded) close()
   property string page: "start"
   property string confirmation: ""
   property var recent: []
@@ -27,8 +31,16 @@ KeyboardPanel {
     pictures: 'xdg-open "$(xdg-user-dir PICTURES)"', keys: "omarchy-menu-keybindings"
   })
   function label(key) { return strings.t("start." + key) }
+  // La confirmación de un desplazamiento anterior puede llegar cuando Inicio
+  // ya está abierto en el destino. Solo el siguiente cambio debe cerrarlo.
+  function workspaceChanged(id) {
+    if (open && id !== pendingWorkspace) close()
+    pendingWorkspace = 0
+  }
   function show(target) {
     if (open && page === target && !confirmation) { close(); return }
+    if (bar?.sessionLocked) return
+    if (!open) pendingWorkspace = spaces?.prepareStartMenu() ?? 0
     confirmation = ""
     search.text = ""
     page = target
@@ -37,7 +49,6 @@ KeyboardPanel {
       recent = []
       if (!history.running) history.running = true
     }
-    Qt.callLater(() => search.forceActiveFocus())
   }
   function choose(key) {
     if (["start", "session", "options", "apps"].includes(key)) {
@@ -89,6 +100,14 @@ KeyboardPanel {
     anchors.fill: parent
     TextInput {
       id: search
+      // Ceder la capa si otra aplicación recibe el teclado. Cambiar el foco
+      // entre controles del propio menú deja activa la misma ventana.
+      Connections {
+        target: search.Window.window
+        function onActiveChanged() {
+          if (menu.open && !target.active) menu.close()
+        }
+      }
       anchors { left: parent.left; right: parent.right; top: parent.top }
       height: 40
       clip: true
@@ -130,12 +149,15 @@ KeyboardPanel {
       model: menu.apps
       delegate: Column {
         id: result
+        required property int index
         required property var modelData
         width: results.width
         StartSection {
           visible: !!result.modelData.heading
           text: result.modelData.heading
-          divider: result.y > 0
+          // El divisor cambia la altura de la fila y con ella su posición.
+          // El índice sigue estable cuando ListView reajusta el origen.
+          divider: result.index > 0
         }
         StartAction {
           text: result.modelData.name
