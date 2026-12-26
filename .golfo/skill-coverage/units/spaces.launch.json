@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "id": "spaces.launch",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Spaces",
+    "page": null,
+    "section": null,
+    "subflow": "Seleccionar y abrir aplicaciones desde Inicio y Buscar"
+  },
+  "entries": [
+    {
+      "path": "BarDesktops.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "DesktopPanel.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "StartAction.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "StartMenu.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "StartSection.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SearchContent.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SearchPanel.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "SearchResult.qml",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/applications.mjs",
+      "symbol": "*"
+    },
+    {
+      "path": "lib/search.mjs",
+      "symbol": "*"
+    },
+    {
+      "path": "extras/desktop/launch.py",
+      "symbol": "*"
+    },
+    {
+      "path": "i18n/es.json",
+      "symbol": "*"
+    },
+    {
+      "path": "i18n/en.json",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

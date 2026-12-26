@@ -8,12 +8,13 @@ Rectangle {
   property url iconSource: ""
   property bool submenu: false
   property bool highlighted: false
+  property bool highlightOnHover: true
   property bool compact: false
   signal triggered()
   width: parent ? parent.width : implicitWidth
   height: visible ? (compact ? 30 : 36) : 0
   radius: 8
-  color: pointer.containsMouse || highlighted ? Commons.Style.hoverFill : "transparent"
+  color: highlighted || (highlightOnHover && pointer.containsMouse) ? Commons.Style.hoverFill : "transparent"
   Accessible.role: Accessible.Button
   Accessible.name: text
   Accessible.onPressAction: triggered()

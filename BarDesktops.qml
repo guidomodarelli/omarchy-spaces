@@ -145,8 +145,6 @@ BarWidget {
   }
 
   readonly property bool family: setting("spacesFamily", false)
-  readonly property var favorites: ["omarchy-browser", "folio", "omawrite", "omacalc"]
-    .map(identifier => DesktopEntries.byId(identifier)).filter(entry => !!entry)
   function close() { startMenu.open = false }
   Commons.Translations { id: startStrings; directory: Qt.resolvedUrl("i18n") }
   StartMenu {
@@ -157,7 +155,6 @@ BarWidget {
     bar: root.bar
     family: root.family
     strings: startStrings
-    favorites: root.favorites
   }
   Connections {
     target: Hyprland

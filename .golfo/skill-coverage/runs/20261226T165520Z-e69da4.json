@@ -1,0 +1,93 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/abrir-apps-inicio",
+    "commit": "94810b12c3c1241d129bed6bade9e74c0d7bc3de",
+    "fingerprint": "sha256:38c671c18ccde978f3c165de0dda0ecda7d85fc300bf15df8afbb8a84d9f5db7",
+    "uncommittedFiles": [
+      "i18n/en.json",
+      "i18n/es.json"
+    ],
+    "fileCount": 8,
+    "inputCount": 8
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T16:57:16.814Z",
+      "source": "attested",
+      "summary": "Los textos del editor, las zonas, la confirmación y la recuperación del guardado se conservan. La nueva traducción solo corresponde a Inicio."
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T16:57:16.884Z",
+      "source": "attested",
+      "summary": "Con Super+Z y N el editor abrió con el nombre seleccionado y el primer paso para crear una zona. Escape cerró el editor y el selector, con y sin animaciones.",
+      "tool": "Hyprland"
+    },
+    {
+      "command": "node --test tests/snap-layouts.test.mjs tests/snap-geometry.test.mjs && bash tests/snap-storage.sh",
+      "durationMs": 545,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "67211da9c9b7ddd621f934d3c972796dc1e3c5f0fdd8fee5a3a786da4c77f807",
+      "recordedAt": "2026-12-26T16:57:17.501Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T16:57:17.591Z",
+  "result": "verified",
+  "runId": "20261226T165520Z-e69da4",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "3 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "i18n/en.json#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "i18n/es.json#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "lib/snap-layouts.mjs#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "i18n/en.json (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "i18n/es.json (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "lib/snap-layouts.mjs (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T16:55:20.926Z",
+  "unitId": "spaces.layouts"
+}

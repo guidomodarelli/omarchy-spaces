@@ -1,0 +1,114 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "ui-ux-flow-patterns",
+  "unitId": "spaces.launch",
+  "verified": {
+    "baseline": {
+      "analyzer": "file-level/1",
+      "branch": "feature/abrir-apps-inicio",
+      "commit": "94810b12c3c1241d129bed6bade9e74c0d7bc3de",
+      "files": {
+        "BarDesktops.qml": "349f13190976c165",
+        "DesktopPanel.qml": "84d18d6bf55b31a6",
+        "StartAction.qml": "6910a8ec142500d5",
+        "StartMenu.qml": "cff59cf749984476",
+        "StartSection.qml": "4f3ad4e331ffeb91",
+        "SearchContent.qml": "e8f1756d0024e470",
+        "SearchPanel.qml": "fa274523f4068d62",
+        "SearchResult.qml": "1808a9a91bc1ef93",
+        "lib/applications.mjs": "d8ac3c5b7377bd11",
+        "lib/search.mjs": "71c34bffe3c07f40",
+        "extras/desktop/launch.py": "6ea2a38153653958",
+        "i18n/es.json": "e03b9e0f5eca8897",
+        "i18n/en.json": "41470ea97aab480a"
+      },
+      "fingerprint": "sha256:fbf7f3894ff85086941a7b7761d496047f9a5c86c6bf6b8874e21f84f52f0b8f",
+      "inputs": {
+        "BarDesktops.qml#*": "349f13190976c165",
+        "DesktopPanel.qml#*": "84d18d6bf55b31a6",
+        "StartAction.qml#*": "6910a8ec142500d5",
+        "StartMenu.qml#*": "cff59cf749984476",
+        "StartSection.qml#*": "4f3ad4e331ffeb91",
+        "SearchContent.qml#*": "e8f1756d0024e470",
+        "SearchPanel.qml#*": "fa274523f4068d62",
+        "SearchResult.qml#*": "1808a9a91bc1ef93",
+        "lib/applications.mjs#*": "d8ac3c5b7377bd11",
+        "lib/search.mjs#*": "71c34bffe3c07f40",
+        "extras/desktop/launch.py#*": "6ea2a38153653958",
+        "i18n/es.json#*": "e03b9e0f5eca8897",
+        "i18n/en.json#*": "41470ea97aab480a"
+      },
+      "uncommittedFiles": [
+        "BarDesktops.qml",
+        "DesktopPanel.qml",
+        "SearchContent.qml",
+        "StartAction.qml",
+        "StartMenu.qml",
+        "extras/desktop/launch.py",
+        "i18n/en.json",
+        "i18n/es.json",
+        "lib/applications.mjs"
+      ]
+    },
+    "evidence": [
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T16:57:18.590Z",
+        "source": "attested",
+        "summary": "Inicio y Buscar copian los datos del catálogo. GIO valida y abre la misma entrada sin duplicar el envío ni cerrar un panel reabierto. Verificados los casos sin resultados, de acceso reemplazado o ausente y de terminal y D-Bus."
+      },
+      {
+        "kind": "accessibility",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T16:57:18.660Z",
+        "source": "attested",
+        "summary": "Tras escribir arch, Abajo, Abajo, Arriba y Enter abrieron Archivos. El resaltado sigue el teclado hasta mover el ratón o usar la rueda. Se abrieron los cuatro favoritos con clic en un escritorio privado después de reindexar.",
+        "tool": "Hyprland"
+      },
+      {
+        "command": "node --test tests/applications.test.mjs tests/search.test.mjs && bash tests/wayland-session.sh",
+        "durationMs": 18516,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "811c0a730af27be41e6525b4ec870e73984b88e0dd730c6c58fb98e09fe049ca",
+        "recordedAt": "2026-12-26T16:57:37.247Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      }
+    ],
+    "limitations": [],
+    "mode": "full",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-26T16:57:37.335Z",
+    "result": "verified",
+    "runId": "20261226T165520Z-74cd6e",
+    "scope": {
+      "decision": "full",
+      "reasons": [
+        "no previous coverage: the whole unit is analyzed"
+      ],
+      "relevantChangesAtBegin": [],
+      "suggestedScope": [
+        "whole unit spaces.launch: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "07b2bb2d11c753b5",
+        "references/feedback-channels.md": "aa0394882f505308",
+        "references/flow-catalog.md": "404b43c7dafd5dbf",
+        "references/sources.md": "1508d07e1a7625da",
+        "references/state-matrix.md": "6fc7a7e6c359c710",
+        "references/system-status.md": "00e82fb3ffea38c2",
+        "references/validation-feedback.md": "3e4fb5d227cacfbd"
+      },
+      "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+      "name": "ui-ux-flow-patterns",
+      "version": "1.7.1"
+    },
+    "report": "runs/20261226T165520Z-74cd6e.json"
+  }
+}

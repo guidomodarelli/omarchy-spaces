@@ -13,7 +13,7 @@ Item {
   readonly property alias field: input
   readonly property string query: panel.open ? input.text.trim() : ""
   readonly property var catalog: panel.open
-    ? Search.catalog(DesktopEntries.applications.values, Hyprland.toplevels.values, key => panel.label(key)) : []
+    ? Search.catalog(panel.applications, Hyprland.toplevels.values, key => panel.label(key)) : []
   readonly property var immediate: {
     const matches = Search.find(catalog, query)
     const calculation = Calculator.calculate(query)

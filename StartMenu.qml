@@ -9,7 +9,7 @@ import qs.Commons as Commons
 DesktopPanel {
   id: menu
   required property bool family
-  required property var favorites
+  readonly property var favorites: Applications.favorites(applications)
   property string page: "start"
   property string confirmation: ""
   property var recent: []
@@ -47,7 +47,7 @@ DesktopPanel {
   }
   readonly property bool listing: page === "apps" || search.text.trim() !== ""
   readonly property var apps: open && listing
-    ? Applications.list(DesktopEntries.applications.values, search.text, key => menu.label(key)) : []
+    ? Applications.list(applications, search.text, key => menu.label(key)) : []
   readonly property var rows: confirmation ? [confirmation, "cancel"]
     : page === "session" ? ["lock","monitor","suspend","logout","reboot","shutdown","start"]
     : page === "options" ? ["settings","appearance","capture","clipboard","keys","profile","advanced","start"]
@@ -85,14 +85,25 @@ DesktopPanel {
         }
       }
       Keys.onEscapePressed: menu.close()
-      Keys.onDownPressed: { results.keyboardNavigation = true; results.incrementCurrentIndex() }
-      Keys.onUpPressed: { results.keyboardNavigation = true; results.decrementCurrentIndex() }
+      Keys.onDownPressed: results.moveSelection(1)
+      Keys.onUpPressed: results.moveSelection(-1)
       onAccepted: if (menu.listing) menu.launch(menu.apps[Math.max(0, results.currentIndex)]?.entry)
-      onTextChanged: { menu.confirmation = ""; results.currentIndex = 0 }
+      onTextChanged: {
+        menu.confirmation = ""
+        results.keyboardNavigation = text.length > 0
+        results.currentIndex = 0
+      }
     }
     ListView {
       id: results
       property bool keyboardNavigation: false
+      onMovementStarted: keyboardNavigation = false
+      function moveSelection(step) {
+        if (!count) return
+        keyboardNavigation = true
+        currentIndex = Math.max(0, Math.min(count - 1, currentIndex + step))
+        positionViewAtIndex(currentIndex, ListView.Contain)
+      }
       Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
       anchors { top: search.bottom; topMargin: 10; bottom: back.top; left: parent.left; right: parent.right }
       visible: menu.listing
@@ -113,11 +124,22 @@ DesktopPanel {
         StartAction {
           text: result.modelData.name
           iconSource: Quickshell.iconPath(result.modelData.entry.icon)
+          highlightOnHover: !results.keyboardNavigation
           highlighted: result.ListView.isCurrentItem && (results.keyboardNavigation || !pointer.hovered)
           onTriggered: menu.launch(result.modelData.entry)
         }
       }
-      HoverHandler { id: pointer; onPointChanged: results.keyboardNavigation = false }
+      HoverHandler {
+        id: pointer
+        // Qt también emite pointChanged cuando se desplaza la lista bajo
+        // un ratón quieto. Solo un movimiento real devuelve el resaltado.
+        property point lastPosition: Qt.point(-1, -1)
+        onPointChanged: {
+          if (point.scenePosition === lastPosition) return
+          lastPosition = point.scenePosition
+          results.keyboardNavigation = false
+        }
+      }
       Text {
         anchors.centerIn: parent
         visible: !results.count

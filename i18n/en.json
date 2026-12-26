@@ -71,6 +71,7 @@
   "start.empty": "No matching apps",
   "start.add": "New desktop",
   "start.applications": "Applications",
+  "start.launchFailed": "Could not open the app. Check that it is still installed and select it again.",
   "start.folders": "Folders",
   "start.windows": "Windows",
   "start.omarchy-browser": "Browser",
