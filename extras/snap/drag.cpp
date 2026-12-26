@@ -2,13 +2,19 @@
 // atajos de Hyprland. Observar el movimiento real cubre también Super + ratón
 // y las aplicaciones que dibujan su propia barra, sin interceptar la entrada.
 #include <hyprland/src/Compositor.hpp>
+#include <hyprland/src/config/ConfigValue.hpp>
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/event/EventBus.hpp>
+#include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/ipc/s2/S2.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
+#include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/pointer/PointerManager.hpp>
+#include <hyprland/src/protocols/core/Compositor.hpp>
+#include <hyprland/src/protocols/core/Subcompositor.hpp>
+#include <hyprland/protocols/wlr-layer-shell-unstable-v1.hpp>
 #include <linux/input-event-codes.h>
 #include <cmath>
 #include <format>
@@ -17,7 +23,73 @@
 #include <stdexcept>
 
 namespace {
+// Con follow_mouse=0, al entrar en otra ventana sin hacer clic Hyprland
+// puede dejar el puntero en la capa del separador. Devolver solo el puntero
+// a la superficie bajo el ratón, sin cambiar el foco del teclado.
+struct DividerPointer {
+    CHyprSignalListener focus, keyboard, movement;
+    CConfigValue<Config::INTEGER> followMouse{"input:follow_mouse"};
+
+    // Un cliente Wayland puede tener varias ventanas, y cada ventana puede
+    // repartir sus controles entre distintas superficies.
+    static SP<CWLSurfaceResource> rootSurface(const WP<CWLSurfaceResource>& focus) {
+        const auto surface = focus.lock();
+        if (!surface) return nullptr;
+        const auto role = Hyprutils::Memory::dynamicPointerCast<CSubsurfaceRole>(surface->m_role);
+        if (!role) return surface;
+        const auto child = role->m_subsurface.lock();
+        return child ? child->t1Parent() : nullptr;
+    }
+
+    static bool sameWindow() {
+        const auto& seat = g_pSeatManager->m_state;
+        const auto pointer = rootSurface(seat.pointerFocus);
+        return pointer && pointer == rootSurface(seat.keyboardFocus);
+    }
+
+    void update() {
+        // Si hay espacio entre las ventanas, el puntero puede pasar por el
+        // fondo (o por una zona sin superficie) antes de llegar al cliente.
+        const auto resource = g_pSeatManager->m_state.pointerFocus.lock();
+        if (!resource) return;
+        const auto surface = Desktop::View::CWLSurface::fromResource(resource);
+        const auto view = surface ? surface->view() : nullptr;
+        const auto layer = view ? Desktop::View::CLayerSurface::fromView(view) : nullptr;
+        if (layer && (layer->m_layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND || layer->m_namespace == "omarchy-background")) return;
+        // La ventana puede cambiar de superficie sin cambiar de tamaño,
+        // por ejemplo al entrar en un control hijo con su propia rueda.
+        if (view && !layer && view->type() != Desktop::View::VIEW_TYPE_LOCK_SCREEN && *followMouse == 0) return;
+        movement.reset();
+        if (!layer || layer->m_namespace != "omarchy-spaces-divider") return;
+
+        const PHLLSREF divider = layer;
+        movement = Event::bus()->m_events.input.mouse.move.listen([this, divider](const Vector2D& position, Event::SCallbackInfo& info) {
+            if (!Desktop::View::validMapped(divider)) {
+                movement.reset();
+                return;
+            }
+            if (info.cancelled || *followMouse != 0 || g_pInputManager->hasHeldButtons()) return;
+            g_pInputManager->refocusPointer();
+            // Recuperar el comportamiento habitual dentro de la ventana
+            // activa. El borde extendido todavía puede ser el de origen.
+            const auto active = Desktop::focusState()->window();
+            if (active && active->getWindowMainSurfaceBox().containsPoint(position) && sameWindow())
+                movement.reset();
+        });
+    }
+
+    DividerPointer() {
+        focus = g_pSeatManager->m_events.pointerFocusChange.listen([this] { update(); });
+        // Hacer clic puede cambiar el foco sin mover el puntero.
+        keyboard = g_pSeatManager->m_events.keyboardFocusChange.listen([this] {
+            if (movement && sameWindow()) movement.reset();
+        });
+        update();
+    }
+};
+
 struct DragObserver {
+    DividerPointer dividerPointer;
     CHyprSignalListener motion, frame, ended, keyboard, opened, closed, click;
     bool pressed = false;
     uintptr_t address = 0;
@@ -102,7 +174,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE) {
     if (std::string_view(__hyprland_api_get_hash()) != __hyprland_api_get_client_hash())
         throw std::runtime_error("Spaces necesita recompilar el observador para esta versión de Hyprland");
     observer = std::make_unique<DragObserver>();
-    return {"spaces-drag", "Previsualizar la ubicación de una ventana al moverla", "gmodarelli", "1.0.0"};
+    return {"spaces-drag", "Previsualizar la ubicación de una ventana al moverla", "gmodarelli", "1.1.0"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() { observer.reset(); }
