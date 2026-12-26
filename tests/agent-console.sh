@@ -82,14 +82,15 @@ for agent in codex claude; do
   if [[ $agent == claude ]]; then wtype -k Down; fi
   wtype -k Return
   await_state grep -qx -- "--agent $agent" "$XDG_RUNTIME_DIR/agents"
-  toggle
-  if [[ $agent == claude ]]; then
+  if [[ $agent == codex ]]; then
+    toggle
+  else
     hyprctl dispatch 'hl.dsp.focus({ workspace = "2" })'
-    sleep 1
-    console ""
-    menu 0
-    hyprctl dispatch 'o.spaces_console'
   fi
+  sleep 1
+  console ""
+  menu 0
+  hyprctl dispatch 'o.spaces_console'
   await_state console special:qconsole
   original=$(hyprctl -j clients | jq -er --arg agent "$agent" '.[]|select(.class==$agent)|.address')
   toggle
@@ -102,4 +103,11 @@ for agent in codex claude; do
   hyprctl dispatch 'hl.dsp.window.close()'
   await_state console ""
 done
-diff -u <(printf '%s\n' '--agent codex' '--agent claude') "$XDG_RUNTIME_DIR/agents"
+# Apertura normal con una sola confirmación.
+toggle
+await_state menu 1
+sleep .2
+wtype -k Return
+await_state console special:qconsole
+menu 0
+diff -u <(printf '%s\n' '--agent codex' '--agent claude' '--agent codex') "$XDG_RUNTIME_DIR/agents"

@@ -84,7 +84,11 @@ function o.spaces_console()
   if occupied() then
     interrupt()
     hl.dispatch(toggle)
-  elseif not pending then
+  elseif pending then
+    pending.show = not pending.show
+    local active = hl.get_active_workspace()
+    if active then pending.origin = active.id end
+  else
     serial = serial + 1
     request = serial
     hl.exec_cmd(choose:format(serial))
