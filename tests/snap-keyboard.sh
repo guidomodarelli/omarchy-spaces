@@ -99,6 +99,28 @@ wait_for_divider() {
 }
 if [[ -n $third ]]; then
   wait_for_divider true
+  # Cambiar de mitad conserva la misma superficie y el arrastre en curso.
+  divider_address() {
+    hyprctl -j layers | jq -er '.. | objects | select(.namespace == "omarchy-spaces-divider") | .address'
+  }
+  divider=$(divider_address)
+  focused=$(jq -r '.[0].address' <<<"$pair")
+  for target in "$address" "$focused"; do
+    hyprctl dispatch "hl.dsp.focus({window=\"address:$target\"})" >/dev/null
+    sleep .3
+    [[ $(hyprctl -j activewindow | jq -r .address) == "$target" && $(divider_address) == "$divider" ]]
+  done
+  # La tercera queda dentro de la mitad izquierda, lejos del tirador.
+  # Darle de nuevo el primer lugar a la derecha no recupera el grupo.
+  read -r x y width height < <(jq -r '.[1] | [.at[0], .at[1], (.size[0]*0.6|floor), (.size[1]*0.6|floor)] | @tsv' <<<"$pair")
+  hyprctl dispatch "hl.dsp.window.resize({window=\"address:$third\",x=$width,y=$height,relative=false})" >/dev/null
+  hyprctl dispatch "hl.dsp.window.move({window=\"address:$third\",x=$x,y=$y,relative=false})" >/dev/null
+  hyprctl dispatch "hl.dsp.window.alter_zorder({window=\"address:$third\",mode=\"top\"})" >/dev/null
+  hyprctl dispatch "hl.dsp.window.alter_zorder({window=\"address:$focused\",mode=\"top\"})" >/dev/null
+  wait_for_divider false
+  [[ $(hyprctl -j activewindow | jq -r .address) == "$focused" ]]
+  hyprctl dispatch "hl.dsp.window.alter_zorder({window=\"address:$third\",mode=\"bottom\"})" >/dev/null
+  wait_for_divider true
   read -r left top < <(hyprctl -j monitors | jq -er '.[] | select(.focused) |
     [(.x + .width / .scale / 2 - 160 | floor), (.y + .height / .scale / 2 - 100 | floor)] | @tsv')
   hyprctl dispatch "hl.dsp.window.move({window=\"address:$third\",x=$left,y=$top,relative=false})" >/dev/null

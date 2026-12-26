@@ -17,24 +17,15 @@ Item {
   required property bool suspended
   readonly property var activeWindow: Hyprland.activeToplevel
   readonly property string address: Groups.addressOf(activeWindow)
-  readonly property var group: !suspended && address ? session.groups.find(candidate =>
+  // Retirar todas las superficies y cancelar el arrastre si una ventana
+  // se interpone entre los integrantes, aunque no toque ningún tirador.
+  property string foregroundGroupId: ""
+  readonly property var group: !suspended && address && foregroundGroupId ? session.groups.find(candidate =>
     candidate.workspaceId === activeWindow?.workspace?.id
+    && candidate.members[0]?.address === foregroundGroupId
     && candidate.members.some(member => member.address === address)) ?? null : null
   readonly property var monitor: group ? Quickshell.screens.find(screen => screen.name === group.screen) ?? null : null
   readonly property var handles: monitor ? Dividers.dividersFor(group) : []
-  property string coverageAddress: ""
-  property var covers: []
-
-  function updateCoverage(parts) {
-    const frames = []
-    for (let index = 3; index < parts.length; index += 4) {
-      const values = parts.slice(index, index + 4).map(Number)
-      if (values.length !== 4 || !values.every(Number.isFinite)) return
-      frames.push({ x: values[0], y: values[1], width: values[2], height: values[3] })
-    }
-    covers = frames
-    coverageAddress = parts[2].replace(/^0x/, "")
-  }
 
   property var pending: null
   property var queued: null
@@ -123,8 +114,7 @@ Item {
         readonly property var box: handle ? Dividers.hitBox(handle) : null
         readonly property int reach: box ? (vertical ? box.height : box.width) : 0
         readonly property int origin: box ? (vertical ? box.y : box.x) : 0
-        visible: !!box && !!root.monitor && root.coverageAddress === root.address
-          && !Dividers.covered(box, root.covers)
+        visible: !!box && !!root.monitor
         screen: root.monitor
         anchors { top: true; left: true; right: vertical; bottom: !vertical }
         margins.top: vertical ? origin : 0

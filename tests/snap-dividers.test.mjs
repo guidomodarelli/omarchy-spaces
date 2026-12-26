@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { covered, dividersFor, hitBox, resizedPanes } from "../lib/snap-dividers.mjs"
+import { dividersFor, hitBox, resizedPanes } from "../lib/snap-dividers.mjs"
 import { divide, insetBox, maxZones, moveDivider, presets, zone, zoneBounds } from "../lib/snap-layouts.mjs"
 
 const area = { x: 28, y: 38, width: 1601, height: 917,
@@ -84,20 +84,6 @@ test("los diseños hasta ocho ventanas conservan cobertura y límites tras arras
       group.panes = resizedPanes(group, handle, random(5000) - 2500)
       checkCoverage(group.panes)
     }
-  }
-})
-
-test("un solapamiento parcial del área de clic oculta solo el tirador afectado", () => {
-  const group = groupFor(presets.find(layout => layout.id === "quarters").zones)
-  const boxes = dividersFor(group).map(hitBox)
-  assert.equal(boxes.length, 4)
-  for (const box of boxes) {
-    const corner = { x: box.x - 9, y: box.y - 9, width: 10, height: 10 }
-    assert.deepEqual(boxes.filter(candidate => covered(candidate, [corner])), [box])
-    assert.equal(covered(box, [{ ...corner, x: box.x - 10 }]), false)
-    assert.equal(covered(box, [{ ...corner, y: box.y + box.height }]), false)
-    assert.equal(covered(box, [area]), true)
-    assert.equal(covered(box, []), false)
   }
 })
 

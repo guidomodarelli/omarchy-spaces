@@ -8,6 +8,7 @@ local function client(address, x, width)
     workspace = workspace, monitor = monitor }
 end
 local windows = { ["0xa"] = client("0xa", 0, 800), ["0xb"] = client("0xb", 800, 800) }
+local focused = windows["0xa"]
 local events, sent, timers = {}, {}, {}
 local config = {
   ["general.gaps_out"] = { top = 0, right = 0, bottom = 0, left = 0 },
@@ -18,7 +19,7 @@ local config = {
 o = { has_tag = function() return false end, rebind = function() end }
 local function noop() return function() end end
 hl = {
-  get_active_window = function() return windows["0xa"] end,
+  get_active_window = function() return focused end,
   get_window = function(selector) return windows[selector:gsub("^address:", "")] end,
   get_layers = function() return {} end,
   get_config = function(option) return config[option] end,
@@ -66,12 +67,17 @@ tick(4)
 assert(#drain() == 0, "Un grupo sin cambios no debe avisar nada")
 
 -- El foco sigue en la primera mitad aunque una tercera ventana se eleve.
-local other = client("0xc", 620, 360)
+local other = client("0xc", 900, 360)
 local stack = { other, windows["0xb"], windows["0xa"] }
 function workspace:get_windows() return stack end
 local owners = { ["0xa"] = "0xa", ["0xb"] = "0xa" }
 omarchy_spaces_snap_watch({ "0xa", "0xb" }, owners)
 assert(drain()[1] == "covers 0xa", "Una ventana detrás del grupo tapó el separador")
+focused = windows["0xb"]
+events["window.active"]()
+assert(#drain() == 0, "Cambiar el foco dentro del grupo interrumpió el arrastre del separador")
+focused = windows["0xa"]
+events["window.active"]()
 geometry.fit(windows["0xa"], geometry.usable_area(monitor), 0)
 tick()
 assert(drain()[1] == "covers blocked", "La ventana maximizada quedó debajo de su propio tirador")
@@ -80,19 +86,57 @@ tick()
 assert(drain()[1] == "covers 0xa")
 stack = { windows["0xb"], other, windows["0xa"] }
 tick()
-assert(drain()[1] == "covers 0xa 620 0 360 900", "El foco ocultó el cambio de orden")
+assert(drain()[1] == "covers blocked", "El separador quedó activo aunque la otra mitad estaba detrás de una ventana")
+other.at.x = 620
 tick(3)
-assert(#drain() == 0, "Se repitió la misma cobertura")
+assert(#drain() == 0, "Mover la ventana ajena sin cambiar el orden volvió a avisar")
 other.hidden = true
 tick()
 assert(drain()[1] == "covers 0xa", "Una ventana minimizada siguió tapando el separador")
 other.hidden, other.pinned = false, true
 stack = { other, windows["0xb"], windows["0xa"] }
 tick()
-assert(drain()[1] == "covers 0xa 620 0 360 900", "Se ignoró una ventana fijada")
+assert(drain()[1] == "covers blocked", "Se ignoró una ventana fijada")
+omarchy_spaces_snap_watch({ "0xa", "0xb" }, owners)
+assert(drain()[1] == "covers blocked", "Tras registrar de nuevo el grupo faltó el estado inicial de sus divisores")
 other.pinned = false
 tick()
 assert(drain()[1] == "covers 0xa")
+
+-- Entre dos inspecciones todavía puede llegar un arrastre del tirador anterior.
+stack = { windows["0xb"], other, windows["0xa"] }
+assert(group_action("resize", {
+  { window = windows["0xa"], box = { x = 0, y = 0, width = 700, height = 900 } },
+  { window = windows["0xb"], box = { x = 700, y = 0, width = 900, height = 900 } },
+}) == "rejected", "Un arrastre tardío movió el grupo cubierto")
+assert(windows["0xa"].size.x == 800 and windows["0xb"].at.x == 800)
+assert(drain()[1] == "covers blocked")
+
+-- Importan los integrantes reales, aunque quede libre el cuarto cuadrante.
+local addresses = { "0xa", "0xb" }
+placement.apply(windows["0xa"], { x = 0, y = 0, width = 800, height = 450 })
+placement.apply(windows["0xb"], { x = 800, y = 0, width = 800, height = 450 })
+for _, address in ipairs({ "0xd", "0xe" }) do
+  local member = client(address, 0, 800)
+  windows[address] = member
+  placement.apply(member, { x = (#addresses - 2) * 800, y = 450, width = 800, height = 450 })
+  table.insert(addresses, address)
+  owners[address] = "0xa"
+  stack = { other }
+  for _, participant in ipairs(addresses) do table.insert(stack, windows[participant]) end
+  omarchy_spaces_snap_watch(addresses, owners)
+  assert(drain()[1] == "covers 0xa", "El grupo completo no recuperó sus separadores")
+  table.remove(stack, 1)
+  table.insert(stack, 2, other)
+  tick()
+  assert(drain()[1] == "covers blocked", "Una ventana intercalada dejó separadores en los cuadrantes")
+  table.remove(stack, 2)
+  table.remove(stack)
+  tick()
+  assert(#drain() == 0, "Se mostraron divisores antes de recuperar el último integrante")
+end
+placement.apply(windows["0xa"], { x = 0, y = 0, width = 800, height = 900 })
+placement.apply(windows["0xb"], { x = 800, y = 0, width = 800, height = 900 })
 omarchy_spaces_snap_watch({ "0xa", "0xb" })
 drain()
 
