@@ -23,12 +23,18 @@ require("default.hypr.helpers")
 require("default.hypr.looknfeel")
 hl.window_rule({ match = { class = "^flameshot$" }, float = true, size = {600, 400} })
 -- Una ventana que toma el foco durante el mapeo deja la captura flotando.
+local interrupt_capture = false
 hl.on("window.open", function(window)
   if window.class ~= "flameshot" or window.title ~= "flameshot" then return end
-  hl.timer(function()
+  local function select_settings()
     hl.dispatch(hl.dsp.window.fullscreen({ window = window, mode = "fullscreen", action = "unset" }))
     hl.dispatch(hl.dsp.focus({ window = "title:^Configuration$" }))
-  end, { type = "oneshot", timeout = 1 })
+  end
+  select_settings()
+  if interrupt_capture then
+    hl.timer(select_settings, { type = "oneshot", timeout = 20 })
+  end
+  interrupt_capture = true
 end)
 dofile("$PWD/hypr/flameshot.lua")
 assert(loadfile("$PWD/hypr/focus-highlight.lua"))(dofile("$PWD/hypr/window-options.lua"))
@@ -92,6 +98,11 @@ sleep .25
 hyprctl -j activewindow | jq -e '.initialTitle=="flameshot" and .fullscreen==2' >/dev/null
 hyprctl clients -j | jq -e 'any(.[]; .initialTitle=="Configuration" and .fullscreen==0)
   and any(.[]; .initialTitle=="flameshot" and .fullscreen==2)' >/dev/null
+# Si el usuario cambia de ventana después de la apertura, respetar el cambio.
+foot -a flameshot -T flameshot sleep 8 >"$XDG_RUNTIME_DIR/second.log" 2>&1 &
+sleep .35
+hyprctl -j clients | jq -e '[.[] | select(.initialTitle=="flameshot")] | length==2' >/dev/null
+hyprctl -j activewindow | jq -e '.initialTitle=="Configuration"' >/dev/null
 for profile in balanced efficient premium; do
   animations=true
   if [[ $profile == premium ]]; then animations=false; fi

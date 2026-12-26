@@ -15,17 +15,12 @@ hl.window_rule({
   no_shadow = true,
 })
 
--- Si el compositor perdió el foco al mapear la captura, corregirlo una
--- sola vez. No seguir una ventana cerrada ni cambiar de escritorio.
+-- Corregir un conflicto de foco únicamente durante el mapeo. Una selección
+-- posterior del usuario siempre prevalece, incluso en el mismo escritorio.
 hl.on("window.open", function(window)
-  if window.class ~= "flameshot" or window.title ~= "flameshot" then return end
-  hl.timer(function()
-    local active = hl.get_active_workspace()
-    if not window.mapped or window.hidden or not active or not window.workspace
-        or window.workspace.id ~= active.id or window.title ~= "flameshot" then return end
-    if window.fullscreen ~= 2 then
-      hl.dispatch(hl.dsp.focus({ window = window }))
-      hl.dispatch(hl.dsp.window.fullscreen({ window = window, mode = "fullscreen", action = "set" }))
-    end
-  end, { type = "oneshot", timeout = 60 })
+  if window.class ~= "flameshot" or window.title ~= "flameshot" or window.fullscreen == 2 then return end
+  local active = hl.get_active_workspace()
+  if window.hidden or not active or not window.workspace or window.workspace.id ~= active.id then return end
+  hl.dispatch(hl.dsp.focus({ window = window }))
+  hl.dispatch(hl.dsp.window.fullscreen({ window = window, mode = "fullscreen", action = "set" }))
 end)
