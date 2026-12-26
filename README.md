@@ -153,19 +153,29 @@ It replaces these Omarchy defaults:
 
 ### Personalizar las ventanas
 
-En `~/.config/hypr/bindings.lua`, poné esta tabla **antes** del `dofile` de Spaces y ejecutá `hyprctl reload`. Los colores siguen el tema activo. No hace falta modificar el plugin al actualizar.
+Desde la versión 0.11, los dos perfiles usan ventanas flotantes, borde de 2 px y halo al 9 %. Los colores siguen el tema activo. Estos valores están en `hypr/window-options.lua` y se aplican con el cargador habitual de Spaces.
+
+Si querés otros valores, podés sobrescribirlos antes del `dofile` de Spaces en `~/.config/hypr/bindings.lua` y ejecutar `hyprctl reload`. Este ejemplo vuelve a habilitar los otros diseños.
 
 ```lua
 omarchy_spaces_options = {
   border_size = 2,
   halo_opacity = 9,
-  floating_only = true,
+  floating_only = false,
 }
 ```
 
 - `border_size` controla el borde de la ventana flotante activa entre 0 y 20 px. El valor inicial es 2.
 - `halo_opacity` admite enteros de 0 a 100 y empieza en 9. Usá 0 para apagar el halo.
-- `floating_only` viene desactivado. Al activarlo, Spaces ignora los diseños guardados de Omarchy y evita que un clic en el escritorio actual cambie su modo. Desactiva el cambio de diseño con Super + L y desactiva Super + Alt + L, XF86Display, Super + T, Super + J y Super + Ctrl + F. Super + O fija o desfija sin cambiar de modo. Conserva Super + Z, Super + F y Super + Alt + F. El menú y el dock de Omarchy pueden seguir mostrando opciones de diseño. Al volver a `false` se aplican los diseños que tenga guardados Omarchy.
+- `floating_only` está activado en los dos perfiles. Al activarlo, Spaces ignora los diseños guardados de Omarchy y evita que un clic en el escritorio actual cambie su modo. Desactiva el cambio de diseño con Super + L y desactiva Super + Alt + L, XF86Display, Super + T, Super + J y Super + Ctrl + F. Super + O fija o desfija sin cambiar de modo. Conserva Super + Z, Super + F y Super + Alt + F. El menú y el dock de Omarchy pueden seguir mostrando opciones de diseño. Al volver a `false` se aplican los diseños que tenga guardados Omarchy.
+
+### Menú de distribución y desplazamiento
+
+Para ocultar también los diseños en el menú de Apariencia, Spaces incluye [la extensión del menú](extras/desktop/omarchy-menu.jsonc). Si no tenés otras entradas propias, podés usarla como destino del enlace `~/.config/omarchy/extensions/omarchy-menu.jsonc`. Si personalizaste ese archivo, incorporá solo las tres entradas y conservá las tuyas. Esta extensión es opcional e independiente del bloqueo de cambios de modo. Retirala si volvés a permitir otros diseños.
+
+En las listas y grillas con foco de la interfaz de Omarchy, los pasos rápidos de rueda y los gestos rápidos del touchpad aumentan el recorrido de forma gradual hasta 2,2 veces. El primer paso, los movimientos suaves, las pausas y los cambios de sentido o de lista recuperan la precisión normal. Se conservan los modificadores, el arrastre de la barra, el puntero y las otras aplicaciones.
+
+El servicio prepara el módulo de Qt en segundo plano al cargar Spaces. Usa `gcc`, `pkgconf`, `qt6-base` y `qt6-declarative`. Solo recompila cuando cambian las fuentes o Qt. Los archivos de `$XDG_CACHE_HOME/omarchy-spaces/scroll` (por defecto `~/.cache/omarchy-spaces/scroll`) son descartables. Sin compilador o ante un fallo, se conserva el desplazamiento normal. Con la sesión bloqueada queda inactivo.
 
 ### Optional: touchpad helper
 
@@ -207,9 +217,11 @@ Con `omarchy-hyprland-titlebars` 0.7.4, ejecutá `bash extras/titlebars/build.sh
 - Super + flechas acomoda la ventana en mitades o esquinas.
 - Super + Z abre el selector de distribuciones para la ventana activa.
 - Super + Alt + C centra la ventana al 80 %.
-- Al pasar a un escritorio en mosaico se conservan el tamaño y la posición de la ventana flotante en el mismo monitor.
+- Si habilitás otros diseños con `floating_only = false`, una ventana flotante conserva su tamaño y posición al trasladarla a un escritorio en mosaico del mismo monitor.
 
-Si antes cargabas estos módulos desde system-config, quitá sus cuatro líneas de bindings.lua al actualizar. El setup de system-config lo hace automáticamente. Para probar el traslado desde un escritorio flotante a uno en mosaico, ejecutá `bash tests/floating-move.sh 4` con el número del destino.
+Si antes cargabas estos módulos desde system-config, quitá sus cuatro líneas de bindings.lua al actualizar. El setup de system-config lo hace automáticamente.
+
+La prueba de traslado requiere `floating_only = false` y una recarga con `hyprctl reload`. Prepará un escritorio en mosaico en el mismo monitor. Desde un escritorio flotante ejecutá `bash tests/floating-move.sh 4` con el número del destino.
 
 ### Distribuir ventanas y recuperar grupos
 
@@ -246,7 +258,7 @@ En un escritorio de prueba con dos o más ventanas flotantes, `wtype` y `input.r
 
 Con el widget de Spaces en la barra, abrí **Inicio → Configuración → Usar perfil Familiar**. El clic derecho sobre Inicio abre Configuración directamente. El mismo control permite volver a Personal. Se guarda la barra y el dock de cada perfil en `$XDG_STATE_HOME/omarchy-spaces/profiles` (por defecto `~/.local/state/omarchy-spaces/profiles`). El tema se comparte.
 
-Familiar usa una barra superior, botones de colores a la izquierda y el dock abajo, que se oculta al abrir una aplicación. Conserva las aplicaciones fijadas. Para controlar las ventanas desde la barra instalá también [Taskbar 1.4 o posterior](https://github.com/guidomodarelli/omarchy-taskbar). El menú usa Python 3 y gtk-launch.
+Familiar usa ventanas flotantes, una barra superior, botones de colores a la izquierda y el dock abajo, que se oculta al abrir una aplicación. Conserva las aplicaciones fijadas. Para controlar las ventanas desde la barra instalá también [Taskbar 1.4 o posterior](https://github.com/guidomodarelli/omarchy-taskbar). El menú usa Python 3 y gtk-launch.
 
 - **Inicio** reúne aplicaciones agrupadas por uso, búsqueda por categoría o nombre, favoritos, carpetas y hasta cuatro archivos locales recientes del historial XBEL. Las opciones avanzadas abren el menú de Omarchy.
 - **Vista de tareas** y **+** permiten elegir ventanas y crear escritorios. **Organizar** abre el selector de distribuciones. En Familiar también se abre dejando el puntero sobre el botón verde de una ventana flotante activa con barra de Spaces.

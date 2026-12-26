@@ -1,6 +1,9 @@
 local options = assert(loadfile("hypr/window-options.lua"))
 local defaults = options()
-assert(defaults.border_size == 2 and defaults.halo_opacity == 9 and not defaults.floating_only)
+assert(defaults.border_size == 2 and defaults.halo_opacity == 9 and defaults.floating_only)
+assert(options({ halo_opacity = 6 }).floating_only)
+assert(not options({ floating_only = false }).floating_only)
+assert(options({ floating_only = true }).floating_only)
 for _, value in ipairs({ -1, 1.5, "2", false }) do
   assert(not pcall(options, { border_size = value }))
   assert(not pcall(options, { halo_opacity = value }))
