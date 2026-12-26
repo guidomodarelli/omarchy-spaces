@@ -3,6 +3,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import Quickshell.Widgets
 import Quickshell.Io
 import qs.Commons as Commons
 import "lib/spaces.js" as Spaces
@@ -1391,8 +1392,19 @@ Item {
               }
             }
 
+            SelectionHalo {
+              anchors.fill: thumbnail
+              visible: thumbnail.visible
+              opacity: thumbnail.opacity
+              scale: thumbnail.scale
+              radius: thumbnail.radius
+              compact: true
+              selected: space.dropTarget || space.current
+              hovered: spacePointer.containsMouse
+            }
+
             // The space as a miniature: the background and its windows in place.
-            Rectangle {
+            ClippingRectangle {
               id: thumbnail
               visible: root.spacesReveal > 0
               opacity: root.spacesReveal
@@ -1401,10 +1413,6 @@ Item {
               height: Math.round(spacesBar.thumbnailHeight * (0.6 + 0.4 * root.spacesReveal))
               radius: 8
               color: space.info.isNew ? "#26313e" : "#141a22"
-              // The border goes in frameBorder, above the windows: a maximized
-              // one does not cover it.
-              readonly property int frameWidth: space.dropTarget || space.current ? 3 : 1
-              clip: true
               scale: space.dropTarget ? 1.06 : 1
               Behavior on scale {
                 enabled: !barMotion.frozen
@@ -1413,7 +1421,7 @@ Item {
 
               Loader {
                 id: thumbnailBackground
-                anchors { fill: parent; margins: thumbnail.frameWidth }
+                anchors.fill: parent
                 active: !space.info.isNew
                 sourceComponent: desktopBackground
               }
@@ -1446,16 +1454,6 @@ Item {
                 }
               }
 
-              Rectangle {
-                id: frameBorder
-                anchors.fill: parent
-                z: 20000
-                radius: thumbnail.radius
-                color: "transparent"
-                border.color: space.dropTarget ? "#f3f6fa" : (space.current ? "#a3c8ed" : (spacePointer.containsMouse ? "#7d8b9c" : "#4a5869"))
-                border.width: thumbnail.frameWidth
-              }
-
               Text {
                 visible: space.info.isNew
                 anchors.centerIn: parent
@@ -1478,8 +1476,6 @@ Item {
               height: 22
               radius: 11
               color: removePointer.containsMouse ? "#d0534f" : "#2b3542"
-              border.color: "#c9d3de"
-              border.width: 1
               z: 2
 
               Text {
@@ -1506,10 +1502,8 @@ Item {
               y: (spacesBar.thumbnailHeight + spacesBar.thumbnailGap) * root.spacesReveal
               width: nameEditor.visible ? nameEditor.width + 16 : space.labelWidth
               height: spacesBar.labelHeight - 4
-              border.color: nameEditor.visible ? "#a3c8ed" : "transparent"
-              border.width: nameEditor.visible ? 1 : 0
               radius: height / 2
-              color: space.dropTarget ? "#4a5869" : (space.current ? "#33445a" : (spacePointer.containsMouse ? "#2b3542" : "transparent"))
+              color: nameEditor.visible || space.dropTarget ? "#4a5869" : (space.current ? "#33445a" : (spacePointer.containsMouse ? "#2b3542" : "transparent"))
 
               Text {
                 id: spaceLabel
@@ -1866,7 +1860,6 @@ Item {
             readonly property real startY: card.area ? card.area.y : targetY
             readonly property real startWidth: card.area ? card.area.width : windowFrame.width
             readonly property real startHeight: card.area ? card.area.height : windowFrame.height
-            readonly property int frameWidth: card.selected ? 3 : 2
             // Dragged, it follows the pointer from the point where it was grabbed.
             readonly property bool dragged: root.draggedWindow === card.modelData
             property real dragFactor: dragged ? root.dragScale : 1
@@ -1892,26 +1885,31 @@ Item {
             // With no known place there is nowhere to come from: it appears with
             // the grid.
             opacity: !card.area || (root.closing && root.departingMembers.length > 1 && !confirmed) ? root.reveal : 1
-            radius: 4 * root.reveal
+            radius: 12 * root.reveal
             // With no capture yet, the real window underneath shows through.
             color: preview.hasContent ? "transparent" : Qt.rgba(0.149, 0.192, 0.243, root.reveal)
 
-            WindowCapture {
-              id: preview
-              anchors { fill: parent; margins: flyingWindow.frameWidth * root.reveal }
-              windowHandle: card.modelData.wayland ?? null
-              // At the real window's resolution, so it looks sharp in its place
-              // at the start and the end of the transition.
-              constraintSize: Qt.size(flyingWindow.startWidth, flyingWindow.startHeight)
+            SelectionHalo {
+              anchors.fill: parent
+              z: -1
+              radius: flyingWindow.radius
+              opacity: root.reveal
+              selected: card.selected || flyingWindow.dragged
+              hovered: card.hovered
             }
 
-            Rectangle {
+            ClippingRectangle {
               anchors.fill: parent
-              radius: parent.radius
               color: "transparent"
-              opacity: root.reveal
-              border.color: card.selected ? "#a3c8ed" : (card.hovered ? "#c9d3de" : "#7d8b9c")
-              border.width: flyingWindow.frameWidth
+              radius: flyingWindow.radius
+              WindowCapture {
+                id: preview
+                anchors.fill: parent
+                windowHandle: card.modelData.wayland ?? null
+                // At the real window's resolution, so it looks sharp in its place
+                // at the start and the end of the transition.
+                constraintSize: Qt.size(flyingWindow.startWidth, flyingWindow.startHeight)
+              }
             }
 
             // Close the window from the grid, like the "x" of a space: it

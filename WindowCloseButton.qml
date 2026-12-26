@@ -19,8 +19,6 @@ Rectangle {
   height: 22
   radius: 11
   color: pointer.containsMouse ? "#d0534f" : "#2b3542"
-  border.color: "#c9d3de"
-  border.width: 1
   z: 3
 
   Text {

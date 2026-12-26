@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtTest
 import Quickshell
 import Quickshell.Wayland
@@ -96,6 +97,10 @@ ShellRoot {
                       width: 400, maxHeight: 360})
       const menuPanel = menu.data.find(item => item instanceof PanelWindow)
       tryVerify(() => menuPanel?.visible && menuPanel.contentRevealed && menuPanel.contentItem.Window.active)
+      const shades = () => menuPanel.contentItem.children.filter(child => child instanceof RectangularShadow)
+      tryVerify(() => shades().length === 1 && shades()[0].width > 0)
+      const shade = shades()[0]
+      verify(!shade.contains(Qt.point(shade.width / 2, shade.height / 2)))
       const list = test.findList(menuPanel.contentItem)
       tryVerify(() => list?.count === 120 && list.height > 0)
       function step(delta, modifiers = Qt.NoModifier) {

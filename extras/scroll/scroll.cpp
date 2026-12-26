@@ -9,6 +9,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QScopedValueRollback>
+#include <QTimer>
 #include <QWheelEvent>
 
 namespace {
@@ -40,6 +41,40 @@ QQuickItem *scrollTarget(QQuickWindow *window, QPointF position) {
     }
     return target;
 }
+
+// Solo observa la apertura de ventanas de este proceso. No lee el contenido
+// de las aplicaciones ni interviene en el envío de entrada de Qt.
+class PanelObserver : public QObject {
+    Q_OBJECT
+public:
+    PanelObserver() {
+        qGuiApp->installEventFilter(this);
+    }
+
+    Q_INVOKABLE void inspectVisible() {
+        for (auto *window : QGuiApplication::topLevelWindows()) {
+            if (window->isVisible()) inspect(window);
+        }
+    }
+
+signals:
+    void surfaceOpened(QQuickItem *content);
+
+private:
+    void inspect(QWindow *window) {
+        if (auto *quick = qobject_cast<QQuickWindow *>(window)) {
+            // Quickshell puede cerrar o sustituir el panel durante la apertura.
+            QTimer::singleShot(0, this, [this, surface = QPointer<QQuickWindow>(quick)] {
+                if (surface && surface->isVisible()) emit surfaceOpened(surface->contentItem());
+            });
+        }
+    }
+
+    bool eventFilter(QObject *receiver, QEvent *event) override {
+        if (event->type() == QEvent::Show) inspect(qobject_cast<QWindow *>(receiver));
+        return false;
+    }
+};
 
 class ScrollAcceleration : public QObject {
     Q_OBJECT
@@ -126,6 +161,7 @@ class SpacesScrollPlugin final : public QQmlExtensionPlugin {
     Q_PLUGIN_METADATA(IID QQmlExtensionInterface_iid)
 public:
     void registerTypes(const char *uri) override {
+        qmlRegisterType<PanelObserver>(uri, 1, 0, "PanelObserver");
         qmlRegisterType<ScrollAcceleration>(uri, 1, 0, "ScrollAcceleration");
     }
 };
