@@ -34,7 +34,7 @@ test("la previsualización coincide píxel a píxel con Lua en las ocho posicion
     const width = Math.floor((rotated ? monitor.height : monitor.width) / monitor.scale)
     const height = Math.floor((rotated ? monitor.width : monitor.height) / monitor.scale)
     const area = { x: reserved.left, y: reserved.top, width: width - reserved.left - reserved.right,
-      height: height - reserved.top - reserved.bottom, outer: margins(), inner: margins(), border: random(6) }
+      height: height - reserved.top - reserved.bottom, outer: margins(), inner: margins(), border: i % 21 }
     for (const horizontal of ["start", "end", "full"]) {
       for (const vertical of ["start", "end", "full"]) {
         const choice = fromSides(horizontal, vertical)

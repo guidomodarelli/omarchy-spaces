@@ -10,6 +10,9 @@ end
 
 if not floating_only then return end
 
+-- El atajo original también alterna el mosaico al fijar y desfijar.
+o.rebind("SUPER + O", "Fijar o desfijar la ventana flotante", hl.dsp.window.pin({}))
+
 for _, shortcut in ipairs({
   "SUPER + L", "SUPER + ALT + L", "XF86Display",
   "SUPER + T", "SUPER + J", "SUPER + CTRL + F",

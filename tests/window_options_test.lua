@@ -11,8 +11,11 @@ assert(not pcall(options, { floating_only = "false" }))
 
 -- Simular solo la API externa de Hyprland y el cargador de modos de Omarchy.
 local rules, events, removed, commands = {}, {}, {}, {}
-local config, applied
+local config, applied, pinned
+o = {}
+o.rebind = function(key, _, action) if key == "SUPER + O" then pinned = action end end
 hl = {
+  dsp = { window = { pin = function() return "pin" end } },
   window_rule = function(rule) rules[rule.match.tag] = rule end,
   get_config = function() return { colors = { 0xff7aa2f7 } } end,
   config = function(values) config = values end,
@@ -34,16 +37,24 @@ focus(options({ border_size = 5, halo_opacity = 100 }))
 assert(config.decoration.shadow.color == "rgba(a0c8efff)")
 assert(rules["omarchy-floating-workspace"].border_size == 5)
 
+local geometry = dofile("hypr/window-geometry.lua")
+hl.get_config = function(option) return option == "general.border_size" and 2 or 0 end
+local area = { x = 0, y = 0, width = 1000, height = 800 }
+local left = geometry.tiled_box(area, "start")
+local right = geometry.tiled_box(area, "end")
+assert(left.x == 5 and left.width == 490 and right.x == 505 and right.width == 490)
+assert(geometry.tiling_gaps().border == 5)
+
 local policy = assert(loadfile("hypr/workspace-policy.lua"))
 policy(false)
 assert(not next(removed))
 omarchy_spaces_cycle_layout("")
 assert(commands[1] == "omarchy-hyprland-workspace-layout-toggle")
 package.preload["default.hypr.workspace-modes"] = function()
-  o = { workspace_mode = function(spec) applied = spec end }
+  o.workspace_mode = function(spec) applied = spec end
 end
 policy(true)
-assert(applied.default == "floating")
+assert(applied.default == "floating" and pinned == "pin")
 o.workspace_mode({ default = "scrolling" })
 o.workspace_mode({ workspace = "1", mode = "dwindle" })
 assert(applied.default == "floating")
