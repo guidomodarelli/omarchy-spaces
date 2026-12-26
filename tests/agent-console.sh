@@ -19,6 +19,7 @@ LUA
 cat > "$XDG_RUNTIME_DIR/omarchy-agent" <<'COMMAND'
 #!/bin/sh
 echo "$*" >> "$XDG_RUNTIME_DIR/agents"
+sleep .65
 exec foot -a "${2:-default}" sleep 30
 COMMAND
 chmod +x "$XDG_RUNTIME_DIR/omarchy-agent"
@@ -36,6 +37,7 @@ await_state() {
     sleep .05
   done
   echo "La consola no alcanzó el estado esperado ($*)" >&2
+  hyprctl configerrors
   tail "$XDG_RUNTIME_DIR/compositor.log" >&2
   exit 1
 }
@@ -55,9 +57,19 @@ await_state menu 1
 sleep .2
 wtype -k Escape
 await_state menu 0
-await_state flock -n "$XDG_RUNTIME_DIR/spaces-agent-console.lock" true
+# Volver a abrir al primer instante en que desaparece la capa.
+toggle
+await_state menu 1
+sleep .2
+omarchy-menu-select "Otro menú" Otro &
+replacement=$!
+sleep .3
+wtype -k Escape
+wait "$replacement" || [[ $? == 1 ]]
+await_state menu 0
 await_state console ""
 [[ ! -e $XDG_RUNTIME_DIR/agents ]]
+touch "$XDG_RUNTIME_DIR/agents"
 for agent in codex claude; do
   if [[ $agent == claude ]]; then
     echo "hl.config({ animations = { enabled = false } })" >> "$XDG_RUNTIME_DIR/hyprland.lua"
@@ -69,6 +81,15 @@ for agent in codex claude; do
   sleep .2
   if [[ $agent == claude ]]; then wtype -k Down; fi
   wtype -k Return
+  await_state grep -qx -- "--agent $agent" "$XDG_RUNTIME_DIR/agents"
+  toggle
+  if [[ $agent == claude ]]; then
+    hyprctl dispatch 'hl.dsp.focus({ workspace = "2" })'
+    sleep 1
+    console ""
+    menu 0
+    hyprctl dispatch 'o.spaces_console'
+  fi
   await_state console special:qconsole
   original=$(hyprctl -j clients | jq -er --arg agent "$agent" '.[]|select(.class==$agent)|.address')
   toggle
