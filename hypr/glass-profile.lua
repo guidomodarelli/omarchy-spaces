@@ -3,7 +3,7 @@
 local profiles = {
   efficient = { rounding = 12, passes = 0, size = 0, shadow = 0 },
   balanced = { rounding = 17, passes = 2, size = 4, shadow = 26 },
-  premium = { rounding = 20, passes = 3, size = 5, shadow = 32 },
+  premium = { rounding = 20, passes = 3, size = 5, shadow = 16 },
 }
 local nvidia_vendor = 0x10de
 local minimum_clock_mhz = 900

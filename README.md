@@ -5,8 +5,8 @@ macOS-style desktops for [Omarchy](https://omarchy.org/), as an Omarchy shell pl
 - **Sliding desktop switch.** The whole desktop (wallpaper and windows) slides out and the next one slides in from the side, with a dark gap between them, like on a Mac. Super + number, Super + Ctrl + Tab and Ctrl + Super + Left/Right all slide; pressing again while it slides keeps the same strip going to the new destination. Three fingers sideways drag the desktop under your fingers and commit past halfway or on a flick. Hyprland switches as soon as the destination is decided, under the sliding strip, so the bar follows each destination instead of waiting for the slide to end.
 - **Only existing desktops.** Like on a Mac, no shortcut, arrow or swipe takes you to a desktop that has not been created: Super + 0 with five desktops, Ctrl + Super + Right on the last one or a swipe past it do nothing, and the arrows and swipes skip a gap. Moving a window (Super + Shift + number) to a desktop that does not exist does nothing either. New desktops are added with **+** in Mission Control.
 - **Mission Control.** Ctrl + Super + Up, or three fingers up, spreads the windows of the current desktop from where they are on screen, like on a Mac: each one keeps its arrangement (left, right, above, below), only those that overlap move, as little as possible, and a pile of windows on top of each other spreads in a small grid. Three fingers down closes it following the fingers. Super + Tab or Super + Shift + Tab opens the same grid from the keyboard, and it stays open to pick a window with the mouse, the arrows, Tab and Enter (Escape or Super + Tab again closes it). Hovering a window in the grid shows an x on its top left corner that closes it without leaving the view.
-- **Alt + acento grave (\`).** Mantené Alt y tocá el acento grave para recorrer las ventanas del escritorio. Sumá **Shift** para retroceder, incluso a mitad del recorrido. El escritorio se reduce al 94 % en 250 ms. Las demás ventanas se ven atenuadas en su lugar. Un borde luminoso marca la selección y un fundido de 155 ms acompaña cada cambio. Soltá Alt o hacé clic para traer al frente solo la que elegiste. Podés escribir de inmediato mientras el escritorio vuelve a su tamaño en 180 ms. Las demás ventanas conservan su orden. Para cancelar, apretá Esc antes de soltar Alt. El botón rojo cierra la ventana marcada.
-- **Ventana con foco.** En el escritorio normal, el mismo color de acento y un halo indican cuál tiene el foco. El borde de la ventana flotante activa mide 2 px y el halo usa el 9 % de opacidad por defecto. En mosaico conserva su grosor para evitar cambios de tamaño.
+- **Alt + acento grave (\`).** Mantené Alt y tocá el acento grave para recorrer las ventanas del escritorio. Sumá **Shift** para retroceder, incluso a mitad del recorrido. El escritorio se reduce al 94 % en 250 ms. Las demás ventanas se ven atenuadas en su lugar. Un halo difuminado marca la selección y un fundido de 155 ms acompaña cada cambio. Soltá Alt o hacé clic para traer al frente solo la que elegiste. Podés escribir de inmediato mientras el escritorio vuelve a su tamaño en 180 ms. Las demás ventanas conservan su orden. Para cancelar, apretá Esc antes de soltar Alt. El botón rojo cierra la ventana marcada.
+- **Ventana con foco.** En el escritorio normal, el mismo color de acento y un halo indican cuál tiene el foco. Las ventanas flotantes y en mosaico se muestran con un borde de 1 px. El halo activo usa el 9 % de opacidad por defecto.
 - **Alt + Tab like on Windows.** With no animation, the windows of the current desktop in order of use: Alt + Tab once goes to the last window used and again comes back; holding Alt, each Tab goes one window further back and Shift + Tab one forward. Alt + Shift + Tab alone goes to the window used longest ago.
 - **Mac window titlebars.** On floating desktops, Omarchy's titlebars get the Mac's red, yellow and green round buttons on the left (close, minimize, maximize), with their symbol on hover and the icon and title beside the green button; the tile button goes away (Super + T still tiles unless floating_only is enabled). Window corners are rounder, like on a Mac, unless Omarchy's corners setting picks sharp or rounded. The sliding desktop switch draws the titlebars too, so they do not vanish while it slides.
 - **Desktops bar.** At the top of Mission Control. It grows into live thumbnails when the pointer reaches the top edge, on a second swipe up, while dragging a window, or when opened with Ctrl + Super + Up.
@@ -153,19 +153,19 @@ It replaces these Omarchy defaults:
 
 ### Personalizar las ventanas
 
-Desde la versión 0.11, los dos perfiles usan ventanas flotantes, borde de 2 px y halo al 9 %. Los colores siguen el tema activo. Estos valores están en `hypr/window-options.lua` y se aplican con el cargador habitual de Spaces.
+Desde la versión 0.14, los dos perfiles usan ventanas flotantes con borde de 1 px y halo al 9 %. Los colores siguen el tema activo. Estos valores están en `hypr/window-options.lua` y se aplican con el cargador habitual de Spaces.
 
 Si querés otros valores, podés sobrescribirlos antes del `dofile` de Spaces en `~/.config/hypr/bindings.lua` y ejecutar `hyprctl reload`. Este ejemplo vuelve a habilitar los otros diseños.
 
 ```lua
 omarchy_spaces_options = {
-  border_size = 2,
+  border_size = 1,
   halo_opacity = 9,
   floating_only = false,
 }
 ```
 
-- `border_size` controla el borde de la ventana flotante activa entre 0 y 20 px. El valor inicial es 2.
+- `border_size` controla el borde de la ventana flotante activa entre 0 y 20 px. El valor inicial es 1 px. Los valores 0 y 1 también ajustan el borde general.
 - `halo_opacity` admite enteros de 0 a 100 y empieza en 9. Usá 0 para apagar el halo.
 - `floating_only` está activado en los dos perfiles. Al activarlo, Spaces ignora los diseños guardados de Omarchy y evita que un clic en el escritorio actual cambie su modo. Desactiva el cambio de diseño con Super + L y desactiva Super + Alt + L, XF86Display, Super + T, Super + J y Super + Ctrl + F. Super + O fija o desfija sin cambiar de modo. Conserva Super + Z, Super + F y Super + Alt + F. El menú y el dock de Omarchy pueden seguir mostrando opciones de diseño. Al volver a `false` se aplican los diseños que tenga guardados Omarchy.
 
@@ -279,6 +279,7 @@ En Familiar, hacé clic en la **lupa** de la barra o pulsá **Super+Espacio**. E
 ### Perfiles de cristal
 
 La plantilla de cristal usa un 95 % de opacidad en paneles, menús y avisos. Quita el contorno de los paneles de la barra, Buscar, Inicio, los menús de grabación y recordatorios, las notificaciones y las ayudas. Se conserva el indicador de foco de las aplicaciones.
+Al cargar el módulo de Qt de Spaces, los paneles reciben una sombra suave y la lista de redes Wi-Fi se acorta con desplazamiento. En la vista de tareas, un halo del color de acento identifica la ventana y el escritorio seleccionados. Los efectos no requieren sondeos ni reflejos dinámicos.
 
 Spaces elige los efectos al iniciar o recargar Hyprland en Familiar y Personal. No sondea la GPU durante el uso. Los tres mantienen el color del tema y los atajos.
 
@@ -286,7 +287,7 @@ Spaces elige los efectos al iniciar o recargar Hyprland en Familiar y Personal. 
 | --- | --- | --- | --- |
 | `efficient` | Desactivado | 12 px | Desactivada |
 | `balanced` | 2 pasadas | 17 px | 26 px |
-| `premium` | 3 pasadas | 20 px | 32 px |
+| `premium` | 3 pasadas | 20 px | 16 px |
 
 En `auto` se estima la capacidad de la GPU de arranque con los datos que publica Linux en DRM. Un reloj máximo inferior a 900 MHz elige Eficiente. Con 4 GiB o más de memoria de video reportada se elige Premium. Si hay reloj conocido o una GPU NVIDIA se usa Equilibrado en los demás casos. Sin datos suficientes se elige Eficiente. En equipos híbridos la GPU de arranque puede diferir de la que dibuja el escritorio.
 

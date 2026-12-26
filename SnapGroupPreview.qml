@@ -25,6 +25,12 @@ Item {
   Behavior on width { enabled: preview.duration > 0; NumberAnimation { duration: preview.duration; easing.type: Easing.OutCubic } }
   Behavior on height { enabled: preview.duration > 0; NumberAnimation { duration: preview.duration; easing.type: Easing.OutCubic } }
 
+  SelectionHalo {
+    anchors.fill: desktop
+    radius: desktop.radius
+    selected: preview.selected
+    hovered: pointer.containsMouse
+  }
   ClippingRectangle {
     id: desktop
     anchors.fill: parent
@@ -68,13 +74,6 @@ Item {
         }
       }
     }
-  }
-  Rectangle {
-    anchors.fill: parent
-    radius: desktop.radius
-    color: "transparent"
-    border.width: preview.selected ? 3 : 2
-    border.color: preview.selected ? "#a3c8ed" : (pointer.containsMouse ? "#c9d3de" : "#7d8b9c")
   }
   Text {
     anchors { top: desktop.bottom; topMargin: 6; left: parent.left; right: parent.right }

@@ -30,7 +30,6 @@ PanelWindow {
   readonly property bool capturesReady: desktopCaptured && !!front?.available
   property bool presented: false
   property bool useLiveDesktop: false
-  readonly property int outlineWidth: Math.max(4, frameStyle.borderSize + 2)
   readonly property color highlight: Qt.lighter(Commons.Color.accent, 1.24)
   readonly property int barHeight: frameStyle.heightFor(candidate?.lastIpcObject)
   WindowFrameStyle { id: frameStyle }
@@ -102,8 +101,6 @@ PanelWindow {
       color: "transparent"
       radius: frameStyle.rounding
       contentUnderBorder: true
-      border.width: 1
-      border.color: Qt.alpha(Commons.Color.accent, 1 - motion.progress)
       ScreencopyView {
         id: desktopCapture
         anchors.fill: parent
@@ -143,7 +140,7 @@ PanelWindow {
             id: canvas
             // El halo y el contenido se funden como una sola imagen, con
             // espacio suficiente para que la textura no recorte el borde.
-            readonly property int padding: preview.outlineWidth + glow.blur
+            readonly property int padding: glow.blur + glow.spread
             x: (option.area?.x ?? 0) - padding
             y: (option.area?.y ?? 0) - option.barHeight - padding
             width: (option.area?.width ?? 0) + padding * 2
@@ -161,18 +158,11 @@ PanelWindow {
               // ventana maximizada que llega a los cuatro bordes del escritorio.
               RectangularShadow {
                 id: glow
-                anchors.fill: outline
-                radius: outline.radius
+                anchors.fill: parent
+                spread: 3
+                radius: frameStyle.rounding
                 blur: 26
-                color: Qt.alpha(preview.highlight, 0.5 * (1 - motion.progress))
-              }
-              Rectangle {
-                id: outline
-                anchors { fill: parent; margins: -preview.outlineWidth }
-                radius: frameStyle.rounding + preview.outlineWidth
-                color: "transparent"
-                border.color: preview.highlight
-                border.width: preview.outlineWidth
+                color: Qt.alpha(preview.highlight, 0.82 * (1 - motion.progress))
               }
               WindowTitlebar {
                 width: parent.width
@@ -190,7 +180,8 @@ PanelWindow {
                 y: option.barHeight
                 width: parent.width
                 height: parent.height - y
-                color: "transparent"
+                // Al vencer el plazo de captura, cubrir el relleno del halo.
+                color: Commons.Color.background
                 radius: frameStyle.rounding
                 WindowCapture {
                   id: capture

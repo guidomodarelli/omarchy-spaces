@@ -1,6 +1,6 @@
 local options = assert(loadfile("hypr/window-options.lua"))
 local defaults = options()
-assert(defaults.border_size == 2 and defaults.halo_opacity == 9 and defaults.floating_only)
+assert(defaults.border_size == 1 and defaults.halo_opacity == 9 and defaults.floating_only)
 assert(options({ halo_opacity = 6 }).floating_only)
 assert(not options({ floating_only = false }).floating_only)
 assert(options({ floating_only = true }).floating_only)
@@ -14,14 +14,17 @@ assert(not pcall(options, { floating_only = "false" }))
 
 -- Simular solo la API externa de Hyprland y el cargador de modos de Omarchy.
 local rules, events, removed, commands = {}, {}, {}, {}
-local config, applied, pinned
+local config, applied, pinned, generalBorder
 o = {}
 o.rebind = function(key, _, action) if key == "SUPER + O" then pinned = action end end
 hl = {
   dsp = { window = { pin = function() return "pin" end } },
   window_rule = function(rule) rules[rule.match.tag] = rule end,
   get_config = function() return { colors = { 0xff7aa2f7 } } end,
-  config = function(values) config = values end,
+  config = function(values)
+    config = values
+    generalBorder = values.general.border_size or generalBorder
+  end,
   unbind = function(shortcut) removed[shortcut] = true end,
   on = function(event, handler) events[event] = handler end,
   exec_cmd = function(command) table.insert(commands, command) end,
@@ -30,11 +33,11 @@ local focus = assert(loadfile("hypr/focus-highlight.lua"))
 focus(defaults)
 assert(config.general.col.active_border == "#97c9ff")
 assert(config.decoration.shadow.color == "rgba(97c9ff17)")
-assert(rules["omarchy-floating-workspace"].border_size == 2)
+assert(generalBorder == 1 and rules["omarchy-floating-workspace"].border_size == 1)
 assert(rules["omarchy-titlebar"].match.focus and rules["omarchy-titlebar"].match.float)
 focus(options({ border_size = 0, halo_opacity = 0 }))
 assert(config.decoration.shadow.color == "rgba(97c9ff00)")
-assert(rules["omarchy-titlebar"].border_size == 0)
+assert(generalBorder == 0 and rules["omarchy-titlebar"].border_size == 0)
 hl.get_config = function() return { colors = { "0xFF81A1C1" } } end
 focus(options({ border_size = 5, halo_opacity = 100 }))
 assert(config.decoration.shadow.color == "rgba(a0c8efff)")

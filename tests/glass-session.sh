@@ -23,6 +23,7 @@ require("default.hypr.helpers")
 require("default.hypr.looknfeel")
 hl.window_rule({ match = { class = "^flameshot$" }, float = true, size = {600, 400} })
 dofile("$PWD/hypr/flameshot.lua")
+assert(loadfile("$PWD/hypr/focus-highlight.lua"))(dofile("$PWD/hypr/window-options.lua"))
 assert(loadfile("$PWD/hypr/glass.lua"))("$1")
 require("default.hypr.toggles.bar-glassy")
 hl.config({ animations = { enabled = $2 } })
@@ -55,6 +56,10 @@ check_profile() {
   fi
 }
 check_profile true 20 3
+[[ $(hyprctl -j getoption decoration:shadow:range | jq .int) == 16 ]]
+[[ $(hyprctl -j getoption general:border_size | jq .int) == 1 ]]
+[[ $(hyprctl -j getoption general:resize_on_border | jq .bool) == true ]]
+[[ $(hyprctl -j getoption general:extend_border_grab_area | jq .int) -gt 0 ]]
 for title in Configuration flameshot; do
   foot -a flameshot -T "$title" sleep 8 >"$XDG_RUNTIME_DIR/foot.log" 2>&1 &
   for i in {1..50}; do

@@ -14,6 +14,8 @@ Loader {
   active: build.ready
   onLoaded: item.enabled = Qt.binding(() => !!service.shell && !service.shell.sessionLocked)
 
+  PanelShadows { observer: service.item?.enabled ? service.item.panels ?? null : null }
+
   Process {
     id: build
     property bool ready: false
