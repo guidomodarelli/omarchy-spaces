@@ -77,7 +77,7 @@ Item {
     Text {
       id: magnifier
       width: Commons.Style.space(48)
-      anchors.verticalCenter: parent.verticalCenter
+      anchors { left: parent.left; verticalCenter: parent.verticalCenter }
       horizontalAlignment: Text.AlignHCenter
       font.family: Commons.Style.font.family
       font.pixelSize: Commons.Style.space(23)
@@ -87,7 +87,7 @@ Item {
     }
     TextInput {
       id: input
-      anchors { left: magnifier.right; right: dismiss.left; margins: Commons.Style.space(5) }
+      anchors { left: parent.left; right: parent.right; margins: magnifier.width + Commons.Style.space(5) }
       height: parent.height
       verticalAlignment: TextInput.AlignVCenter
       font.family: "sans-serif"
@@ -115,7 +115,7 @@ Item {
     }
     Rectangle {
       id: dismiss
-      anchors { right: parent.right; rightMargin: Commons.Style.space(7); verticalCenter: parent.verticalCenter }
+      anchors { right: parent.right; rightMargin: (magnifier.width - width) / 2; verticalCenter: parent.verticalCenter }
       width: Commons.Style.space(32)
       height: width
       radius: width / 2

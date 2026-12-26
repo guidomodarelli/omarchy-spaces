@@ -79,6 +79,7 @@ if command -v wtype >/dev/null && command -v c++ >/dev/null && pkg-config --exis
   cp tests/search-panel.qml "$temporary/shell.qml"
   if ! timeout -k 1 15 qs -p "$temporary/shell.qml" > "$temporary/search.log" 2>&1 ||
       ! grep -q 'Búsqueda y reapertura verificadas' "$temporary/search.log" ||
+      ! grep -q 'Centrado horizontal verificado' "$temporary/search.log" ||
       ! grep -q 'Cesión del teclado verificada' "$temporary/search.log" ||
       ! grep -q 'Interrupciones de Buscar verificadas' "$temporary/search.log" ||
       grep -Eq 'Binding loop detected|ReferenceError|TypeError' "$temporary/search.log"; then

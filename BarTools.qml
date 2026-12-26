@@ -20,7 +20,9 @@ Grid {
   SearchPanel {
     id: searchPanel
     owner: root.popoutOwner
-    anchorItem: searchButton
+    // KeyboardPanel usa el centro del ancla como origen de la animación.
+    // Tomar la barra completa mantiene ese eje aunque la lupa esté a la derecha.
+    anchorItem: root.QsWindow.window?.contentItem ?? searchButton
     bar: root.bar
     strings: labels
     spaces: root.bar?.shell?.serviceFor("gmodarelli.spaces") ?? null
