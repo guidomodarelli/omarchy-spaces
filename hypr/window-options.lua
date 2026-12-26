@@ -16,5 +16,5 @@ assert(options.floating_only == nil or type(options.floating_only) == "boolean",
 return {
   floating_only = options.floating_only ~= false,
   border_size = integer("border_size", 1, 20),
-  halo_opacity = integer("halo_opacity", 20, 100),
+  halo_opacity = integer("halo_opacity", 9, 100),
 }
