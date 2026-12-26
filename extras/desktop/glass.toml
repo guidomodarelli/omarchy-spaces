@@ -1,0 +1,28 @@
+# Cristal. Conservar los colores de cada tema y suavizar los contornos.
+[bar]
+size-horizontal = 32
+
+[popups]
+background-alpha = 0.84
+border = "foreground"
+border-alpha = 0.32
+
+[menu]
+background-alpha = 0.87
+border-alpha = 0.30
+scrim-alpha = 0.20
+selected-background-alpha = 0.14
+
+[notifications]
+background-alpha = 0.90
+border = "foreground"
+border-alpha = 0.26
+
+[tooltip]
+background-alpha = 0.96
+border-alpha = 0.24
+
+[controls]
+normal-border-alpha = 0.20
+hover-cursor-fill-alpha = 0.13
+hover-cursor-border-alpha = 0.28

@@ -275,3 +275,23 @@ En Familiar, hacé clic en la **lupa** de la barra o pulsá **Super+Espacio**. E
 - Un clic o **Enter** abre el resultado. Usá **↑** y **↓** para recorrer la lista. **Escape**, la **×**, un clic fuera del panel o repetir el atajo cierran la búsqueda.
 - Desde dos caracteres se buscan nombres en Documentos, Descargas, Escritorio, Imágenes, Música y Videos dentro de tu carpeta personal. La búsqueda es local, se cancela al cambiar el texto y no mantiene un índice. Se excluyen entradas ocultas y enlaces. Hay límites de recorrido y de tiempo para que una carpeta grande no demore la interfaz.
 - El perfil Personal mantiene su atajo de Omarchy. Si separaste los controles de la barra, también podés buscar con la lupa en ese perfil.
+
+### Perfiles de cristal
+
+Spaces elige los efectos al iniciar o recargar Hyprland en Familiar y Personal. No sondea la GPU durante el uso. Los tres mantienen el color del tema y los atajos.
+
+| Perfil | Desenfoque | Esquinas | Sombra |
+| --- | --- | --- | --- |
+| `efficient` | Desactivado | 12 px | Desactivada |
+| `balanced` | 2 pasadas | 17 px | 26 px |
+| `premium` | 3 pasadas | 20 px | 32 px |
+
+En `auto` se estima la capacidad de la GPU de arranque con los datos que publica Linux en DRM. Un reloj máximo inferior a 900 MHz elige Eficiente. Con 4 GiB o más de memoria de video reportada se elige Premium. Si hay reloj conocido o una GPU NVIDIA se usa Equilibrado en los demás casos. Sin datos suficientes se elige Eficiente. En equipos híbridos la GPU de arranque puede diferir de la que dibuja el escritorio.
+
+Para fijar un perfil en una máquina, agregá `glass = "premium",` a la tabla `omarchy_spaces_options` antes de cargar Spaces en `bindings.lua`. Omití la clave para volver al modo automático o usá `glass = false` para conservar la apariencia anterior a estos perfiles. Ejecutá `hyprctl reload`. El ahorro por renderizado por software de Omarchy tiene prioridad y apagar las animaciones también apaga el desenfoque y las sombras. Estos ajustes de Hyprland afectan a toda la sesión.
+
+Para el acabado translúcido, activá `omarchy bar background glassy` y `omarchy dock background glassy`. La plantilla opcional del plugin define la altura de la barra y la opacidad de los paneles. Si ya personalizaste `shell.toml`, integrá solo las claves que quieras conservar. El comando siguiente respeta un archivo existente.
+
+```sh
+cp -n ~/.config/omarchy/plugins/gmodarelli.spaces/extras/desktop/glass.toml ~/.config/omarchy/shell.toml
+```

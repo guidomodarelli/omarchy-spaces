@@ -19,6 +19,7 @@ local family, has_widget = dofile(directory .. "/family.lua")
 dofile(directory .. "/titlebars.lua")
 local options = assert(loadfile(directory .. "/window-options.lua"))(omarchy_spaces_options)
 assert(loadfile(directory .. "/focus-highlight.lua"))(options)
+assert(loadfile(directory .. "/glass.lua"))(omarchy_spaces_options and omarchy_spaces_options.glass)
 assert(loadfile(directory .. "/workspace-policy.lua"))(options.floating_only)
 assert(loadfile(directory .. "/desktop-actions.lua"))(family, options.floating_only, has_widget)
 -- Geometría de ventanas flotantes y traslado a escritorios en mosaico.
