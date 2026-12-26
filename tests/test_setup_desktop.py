@@ -84,6 +84,18 @@ class DesktopSetupTests(unittest.TestCase):
         self.assertEqual((self.config / "language").read_text(), "it")
         self.assertEqual(self.background.read_text(), "propio")
 
+    def test_resume_after_saving_personal(self):
+        saved = self.state / "omarchy-spaces/profiles/personal.json"
+        saved.parent.mkdir(parents=True)
+        saved.write_text(json.dumps({key: self.settings[key] for key in ("bar", "dock")}))
+        self.style.write_text("menu.border-width = 3\n[ popups ]\nborder-width = 4\n")
+        self.run_setup()
+        self.assertTrue(json.loads(self.shell.read_text())["bar"]["layout"]["left"][0]["spacesFamily"])
+        settings = tomllib.loads(self.style.read_text())
+        for table, border in (("menu", 3), ("popups", 4)):
+            self.assertEqual(settings[table]["border-width"], border)
+            self.assertEqual(settings[table]["background-alpha"], .95)
+
     def test_invalid_style_leaves_layout_intact(self):
         self.style.write_text("[menu")
         self.run_setup(False)

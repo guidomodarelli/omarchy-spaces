@@ -1,4 +1,5 @@
 """Activa los valores de Spaces que aún no tienen una preferencia local."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -38,14 +39,19 @@ def glass_settings(original):
         if not missing:
             continue
         lines = "".join(f"{key} = {json.dumps(value)}\n" for key, value in missing.items())
-        header = re.search(rf"(?m)^\s*\[{re.escape(table)}\][ \t]*(?:#.*)?$", original)
+        header = re.search(rf"(?m)^[ \t]*\[[ \t]*{re.escape(table)}[ \t]*\][ \t]*(?:#.*)?$", original)
         if header:
             candidate = original[:header.end()] + "\n" + lines + original[header.end():]
         elif table not in current:
             candidate = original.rstrip() + f"\n\n[{table}]\n" + lines
         else:
-            # Una tabla en línea no admite extensiones externas en TOML.
-            continue
+            # Las claves punteadas admiten otras claves del mismo tipo.
+            candidate = "".join(f"{table}.{line}\n" for line in lines.splitlines()) + original
+            try:
+                tomllib.loads(candidate)
+            except tomllib.TOMLDecodeError:
+                print(f"Spaces: se conservó la tabla personalizada [{table}] sin ampliarla.", file=sys.stderr)
+                continue
         expected = {**current, table: {**existing, **missing}}
         if tomllib.loads(candidate) != expected:
             raise ValueError(f"No se pudo completar [{table}] sin cambiar preferencias")
@@ -67,7 +73,12 @@ def configure_layout(config, defaults, profiles):
     settings = json.loads(config.read_text())
     bar = settings["bar"]
     dock = settings.get("dock", {})
-    if (any((profiles / name).exists() for name in ("personal.json", "family.json"))
+    saved = profiles / "personal.json"
+    previous_layout = {"bar": bar, "dock": dock}
+    # Si se interrumpió entre el respaldo y la activación, reanudar solo
+    # cuando la barra sigue idéntica a la copia que acabamos de guardar.
+    if ((profiles / "family.json").exists()
+            or (saved.exists() and json.loads(saved.read_text()) != previous_layout)
             or bar.get("position", "top") != "top"
             or standard_layout(bar["layout"]) != standard_layout(defaults["bar"]["layout"])):
         return
@@ -86,8 +97,8 @@ def configure_layout(config, defaults, profiles):
     for key in ("position", "visibility"):
         if key in dock:
             layout["dock"][key] = dock[key]
-    profiles.mkdir(mode=0o700, parents=True, exist_ok=True)
-    write_json(profiles / "personal.json", {"bar": bar, "dock": dock})
+    if not saved.exists():
+        write_json(saved, previous_layout)
     write_json(config, {**settings, **layout})
 
 
@@ -100,8 +111,11 @@ def activate(config, state, omarchy):
     original = style.read_text() if style.is_file() and not style.is_symlink() else ""
     updated = glass_settings(original)
     if not shell.is_symlink():
-        configure_layout(shell, json.loads((defaults / "shell.json").read_text()),
-                         state / "omarchy-spaces/profiles")
+        profiles = state / "omarchy-spaces/profiles"
+        profiles.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with (profiles / "profiles.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            configure_layout(shell, json.loads((defaults / "shell.json").read_text()), profiles)
     if original != updated and not style.is_symlink():
         write_text(style, updated)
     menu.parent.mkdir(parents=True, exist_ok=True)
