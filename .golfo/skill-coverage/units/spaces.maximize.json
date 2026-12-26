@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "spaces.maximize",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Spaces",
+    "page": null,
+    "section": null,
+    "subflow": "Maximizar y restaurar una ventana conservando la barra del sistema"
+  },
+  "entries": [
+    {
+      "path": "hypr/floating-full-width.lua",
+      "symbol": "*"
+    },
+    {
+      "path": "hypr/window-geometry.lua",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}
