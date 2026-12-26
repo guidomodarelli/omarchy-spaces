@@ -81,6 +81,86 @@ expect(0, 56, 1920, 1024)
 keys["SUPER + ALT + F"]()
 expect(100, 130, 720, 480)
 
+-- Al recargar los plugins la barra deja de reservar su altura. El monitor
+-- vuelve a reservarla más tarde, incluso con una medida distinta.
+keys["SUPER + ALT + F"]()
+monitor.reserved.top = 0
+inspect.callback()
+expect(0, 30, 1920, 1050)
+monitor.reserved.top = 32
+inspect.callback()
+expect(0, 62, 1920, 1018)
+monitor.reserved.top = 26
+keys["SUPER + ALT + F"]()
+expect(100, 130, 720, 480)
+
+-- Una recarga simultánea de Hyprland no debe olvidar el maximizado.
+keys["SUPER + ALT + F"]()
+monitor.reserved.top = 0
+events["config.unload"]()
+dofile("hypr/floating-full-width.lua")
+events["config.reloaded"]()
+expect(0, 30, 1920, 1050)
+monitor.reserved.top = 26
+inspect.callback()
+expect(0, 56, 1920, 1024)
+keys["SUPER + ALT + F"]()
+expect(100, 130, 720, 480)
+
+-- Un video a pantalla completa suspende el tamaño flotante. Hyprland
+-- devuelve el tamaño anterior aunque la barra haya cambiado mientras tanto.
+for _, reload in ipairs({ false, true }) do
+  keys["SUPER + ALT + F"]()
+  window.fullscreen = 2
+  window.at, window.size = { x = 0, y = 0 }, { x = 1920, y = 1080 }
+  events["window.fullscreen"](window)
+  inspect.callback()
+  monitor.reserved.top = 32
+  if reload then
+    events["config.unload"]()
+    dofile("hypr/floating-full-width.lua")
+    events["config.reloaded"]()
+  end
+  assert(window.at.y == 0 and window.size.y == 1080)
+  window.fullscreen = 0
+  window.at, window.size = { x = 0, y = 56 }, { x = 1920, y = 1024 }
+  events["window.fullscreen"](window)
+  expect(0, 62, 1920, 1018)
+  keys["SUPER + ALT + F"]()
+  expect(100, 130, 720, 480)
+  monitor.reserved.top = 26
+end
+
+-- Si además se movió la ventana, respetar la nueva ubicación.
+keys["SUPER + ALT + F"]()
+window.at, window.size = { x = 100, y = 130 }, { x = 720, y = 480 }
+monitor.reserved.top = 0
+inspect.callback()
+expect(100, 130, 720, 480)
+monitor.reserved.top = 26
+
+-- La pantalla completa puede ocultar un cambio manual al recargar.
+monitor.reserved.top = 26.0
+keys["SUPER + ALT + F"]()
+window.fullscreen = 2
+window.at, window.size = { x = 0, y = 0 }, { x = 1920, y = 1080 }
+events["window.fullscreen"](window)
+events["config.unload"]()
+dofile("hypr/floating-full-width.lua")
+events["config.reloaded"]()
+window.fullscreen = 0
+window.at, window.size = { x = 100, y = 130 }, { x = 720, y = 480 }
+events["window.fullscreen"](window)
+expect(100, 130, 720, 480)
+
+-- Si la recarga se adelanta al temporizador, tampoco deshacer un arrastre.
+keys["SUPER + ALT + F"]()
+window.at, window.size = { x = 100, y = 130 }, { x = 720, y = 480 }
+events["config.unload"]()
+dofile("hypr/floating-full-width.lua")
+events["config.reloaded"]()
+expect(100, 130, 720, 480)
+
 -- La terminal redondea a celdas sin alejarse del origen útil.
 keys["SUPER + ALT + F"]()
 window.size = { x = 1916, y = 1016 }

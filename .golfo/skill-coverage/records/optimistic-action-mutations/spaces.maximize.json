@@ -1,0 +1,82 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "optimistic-action-mutations",
+  "unitId": "spaces.maximize",
+  "verified": {
+    "baseline": {
+      "analyzer": "file-level/1",
+      "branch": "feature/maximizado-recarga-barra",
+      "commit": "2aa8c2b4c94710bdcaf9428ea304859eb6e5e137",
+      "files": {
+        "hypr/floating-full-width.lua": "50a891c47cf71ebd",
+        "hypr/window-geometry.lua": "a49ee5c59448e6bd"
+      },
+      "fingerprint": "sha256:55d319e21dabb462fbc66e476af6bb32f581b455eedfe71e9c6a9101d89ca1c7",
+      "inputs": {
+        "hypr/floating-full-width.lua#*": "50a891c47cf71ebd",
+        "hypr/window-geometry.lua#*": "a49ee5c59448e6bd"
+      },
+      "signals": {},
+      "uncommittedFiles": []
+    },
+    "evidence": [
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T16:23:55.504Z",
+        "source": "attested",
+        "summary": "Verifiqué el área útil con y sin barra, la recarga durante la pantalla completa y el regreso manual al tamaño normal. Las ventanas desplazadas a mano no se vuelven a maximizar."
+      },
+      {
+        "kind": "accessibility",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T16:23:55.577Z",
+        "source": "attested",
+        "summary": "En la sesión de prueba Super + Alt + F conserva título y botones, contorno y radio en cero y espacio para la barra tras retirarla y volverla a crear. El segundo atajo restaura la geometría previa.",
+        "tool": "Hyprland"
+      },
+      {
+        "command": "lua tests/window_geometry_test.lua && node --test tests/snap-geometry.test.mjs",
+        "durationMs": 135,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "d1f5f74742c8e88c1f09257016f1e7cfd6ae32743624eddcd058a454b8d13e53",
+        "recordedAt": "2026-12-26T16:23:55.787Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      }
+    ],
+    "limitations": [],
+    "mode": "full",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-26T16:23:55.876Z",
+    "result": "verified",
+    "runId": "20261226T162335Z-376d9b",
+    "scope": {
+      "decision": "full",
+      "reasons": [
+        "no previous coverage: the whole unit is analyzed"
+      ],
+      "relevantChangesAtBegin": [],
+      "suggestedScope": [
+        "whole unit spaces.maximize: inventory every read, mutation and long-running operation, classify each mutation (optimistic, pending-first or server-confirmed) and review its transitions, concurrency, rollback and reconciliation"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "b27c2a155455a418",
+        "references/action-catalog.md": "559f6001b563cbca",
+        "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+        "references/framework-primitives.md": "16fc928cc9cc1f3c",
+        "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+        "references/optimistic-decision.md": "62c41b62a67ed97a"
+      },
+      "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+      "name": "optimistic-action-mutations",
+      "version": "1.3.0"
+    },
+    "report": "runs/20261226T162335Z-376d9b.json"
+  }
+}

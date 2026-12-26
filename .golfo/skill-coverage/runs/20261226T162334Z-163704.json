@@ -1,0 +1,72 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/maximizado-recarga-barra",
+    "commit": "2aa8c2b4c94710bdcaf9428ea304859eb6e5e137",
+    "fingerprint": "sha256:55d319e21dabb462fbc66e476af6bb32f581b455eedfe71e9c6a9101d89ca1c7",
+    "uncommittedFiles": [],
+    "fileCount": 2,
+    "inputCount": 2
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T16:23:55.072Z",
+      "source": "attested",
+      "summary": "Verifiqué el área útil con y sin barra, la recarga durante la pantalla completa y el regreso manual al tamaño normal. Las ventanas desplazadas a mano no se vuelven a maximizar."
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T16:23:55.140Z",
+      "source": "attested",
+      "summary": "En la sesión de prueba Super + Alt + F conserva título y botones, contorno y radio en cero y espacio para la barra tras retirarla y volverla a crear. El segundo atajo restaura la geometría previa.",
+      "tool": "Hyprland"
+    },
+    {
+      "command": "lua tests/window_geometry_test.lua && node --test tests/snap-geometry.test.mjs",
+      "durationMs": 135,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "5857c97ce1a49d55692d71a18a33b586da687692d636b58944a11df370df76ef",
+      "recordedAt": "2026-12-26T16:23:55.342Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T16:23:55.429Z",
+  "result": "verified",
+  "runId": "20261226T162334Z-163704",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit spaces.maximize: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T16:23:34.956Z",
+  "unitId": "spaces.maximize"
+}

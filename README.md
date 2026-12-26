@@ -213,7 +213,7 @@ Con `omarchy-hyprland-titlebars` 0.7.4, ejecutá `bash extras/titlebars/build.sh
 
 ### Ventanas flotantes
 
-- Super + Alt + F maximiza la ventana sin contorno ni márgenes. Conserva la barra del sistema y los tres botones del título. Pulsá el mismo atajo para restaurarla.
+- Super + Alt + F maximiza la ventana sin contorno ni márgenes. Conserva la barra del sistema y los tres botones del título. La ventana se ajusta si la barra cambia de altura o se recarga. Pulsá el mismo atajo para restaurarla.
 - Super + flechas acomoda la ventana en mitades o esquinas.
 - Super + Z abre el selector de distribuciones para la ventana activa.
 - Super + Alt + C centra la ventana al 80 %.
