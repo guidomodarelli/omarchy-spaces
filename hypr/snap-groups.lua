@@ -10,45 +10,44 @@ local settling = {}
 local settle_ticks = 3
 local inspection
 
--- El foco puede seguir en una mitad aunque otra ventana esté por encima.
--- Hyprland enumera las flotantes de atrás hacia delante. Enviar solo las
--- cajas que pueden tapar al grupo activo, en coordenadas locales del monitor.
-local owners, last_coverage = {}, nil
-local function report_coverage()
+-- Hyprland enumera las flotantes de atrás hacia delante. Desde el primer
+-- integrante hasta el frente solo puede haber ventanas del mismo grupo.
+-- Contar los integrantes registrados evita habilitar un grupo incompleto.
+local owners, member_counts = {}, {}
+local function foreground_group()
+  if not next(watched) then return end
   local active = hl.get_active_window()
   local owner = active and owners[active.address]
-  if not owner or not watched[active.address] or not active.workspace or not active.monitor then
-    last_coverage = nil
-    return
-  end
-  local monitor = active.monitor
-  local frames = { active.address }
-  local border = geometry.tiling_gaps().border
-  local above = false
+  if not owner or not watched[active.address] or not active.workspace or not active.monitor then return end
+  local visible = 0
   for _, window in ipairs(active.workspace:get_windows()) do
     if window.mapped and not window.hidden then
       if owners[window.address] == owner then
-        -- Si una mitad se maximiza, retirar el tirador antes de que termine
-        -- la espera que distingue una edición manual de un nuevo reparto.
-        if not placement.current(window) then
-          frames = { "blocked" }
-          break
-        end
-        above = true
-      elseif window.pinned or (window.fullscreen or 0) ~= 0 or (above and window.floating) then
-        local box = placement.frame(window)
-        table.insert(frames, table.concat({ box.x - monitor.x - border, box.y - monitor.y - border,
-          box.width + 2 * border, box.height + 2 * border }, " "))
+        if not watched[window.address] or not placement.current(window) then return end
+        visible = visible + 1
+      elseif window.pinned or (window.fullscreen or 0) ~= 0 or (visible > 0 and window.floating) then
+        return
       end
     end
   end
-  local coverage = table.concat(frames, " ")
+  if visible >= 2 and visible == member_counts[owner] then return owner end
+end
+
+-- La identidad del grupo es estable aunque cambie el foco en pleno arrastre.
+local last_coverage
+local function report_coverage()
+  if not next(owners) then return end
+  local owner = foreground_group()
+  local coverage = owner or "blocked"
   if coverage ~= last_coverage then
     last_coverage = coverage
     send("covers", coverage)
   end
+  return owner
 end
 hl.on("window.active", report_coverage)
+hl.on("window.open", report_coverage)
+hl.on("window.move_to_workspace", report_coverage)
 hl.on("window.pin", report_coverage)
 hl.on("window.update_rules", function(window)
   if window and watched[window.address] then report_coverage() end
@@ -89,7 +88,11 @@ inspection = hl.timer(function() inspect(false) end, { timeout = 250, type = "re
 inspection:set_enabled(false)
 
 function _G.omarchy_spaces_snap_watch(addresses, groups)
-  owners, last_coverage = groups or {}, nil
+  last_coverage = nil
+  owners, member_counts = groups or {}, {}
+  for _, owner in pairs(owners) do
+    member_counts[owner] = (member_counts[owner] or 0) + 1
+  end
   local previous = settling
   watched, settling = {}, {}
   for _, address in ipairs(addresses) do
@@ -115,6 +118,7 @@ end
 
 hl.on("window.close", function(window)
   forget(window.address)
+  report_coverage()
   if not next(watched) then inspection:set_enabled(false) end
 end)
 -- La grilla muestra los grupos tal como quedaron: no esperar a que se asiente.
@@ -144,6 +148,7 @@ local function activate(matches)
   for _, match in ipairs(matches) do
     hl.dispatch(hl.dsp.window.alter_zorder({ window = match.window, mode = "top" }))
   end
+  report_coverage()
   return "applied"
 end
 
@@ -205,10 +210,13 @@ return function(action, matches)
   if not available(matches) then return "rejected" end
   if action == "activate" then return activate(matches) end
   if action == "resize" then
-    local focused = hl.get_active_window()
+    -- El orden puede cambiar entre la pulsación y la llegada del arrastre.
+    local owner = report_coverage()
+    if not owner or #matches ~= member_counts[owner] then return "rejected" end
     for _, match in ipairs(matches) do
-      if match.window == focused then return resize(matches, false) end
+      if owners[match.window.address] ~= owner then return "rejected" end
     end
+    return resize(matches, false)
   end
   return "rejected"
 end

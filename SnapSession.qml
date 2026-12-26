@@ -352,8 +352,10 @@ Item {
 
   function notice(parts) {
     const action = parts[1]
-    if (action === "covers") dividers.updateCoverage(parts)
-    else if (action === "area") {
+    if (action === "covers") {
+      // El compositor identifica al grupo por su primer miembro, como watchCommand.
+      dividers.foregroundGroupId = parts.length === 3 ? Groups.addressOf({ address: parts[2] }) : ""
+    } else if (action === "area") {
       const values = parts.slice(3).map(Number)
       const sides = offset => ({ left: values[offset], top: values[offset + 1], right: values[offset + 2], bottom: values[offset + 3] })
       areas = Object.assign({}, areas, { [parts[2]]: { x: values[0], y: values[1], width: values[2], height: values[3],
@@ -401,7 +403,10 @@ Item {
         if (root.address === id || root.occupied.some(member => member.address === id)) root.cancel()
       } else if (event.name === "configreloaded" || event.name === "monitoradded" || event.name === "monitorremoved") {
         root.cancel()
-        if (event.name === "configreloaded") root.groups = []
+        if (event.name === "configreloaded") {
+          dividers.foregroundGroupId = ""
+          root.groups = []
+        }
         root.refreshAreas()
       }
     }

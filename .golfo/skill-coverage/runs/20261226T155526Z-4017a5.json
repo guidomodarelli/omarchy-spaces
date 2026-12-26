@@ -1,0 +1,107 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/separadores-grupo-visible",
+    "commit": "d1814be26498bee10d3079efb6c2e700d51d1f43",
+    "fingerprint": "sha256:dda7d91c1298860595f9c956a30aa89a212677fc68a4c736304d20ae1eea27c8",
+    "uncommittedFiles": [
+      "SnapDividers.qml",
+      "SnapSession.qml",
+      "hypr/snap-groups.lua",
+      "lib/snap-dividers.mjs"
+    ],
+    "fileCount": 23,
+    "inputCount": 23
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T15:56:44.064Z",
+      "source": "attested",
+      "summary": "Spaces habilita el grupo completo según la pila del escritorio. La interfaz retira todas las zonas de entrada al intercalarse una ventana. El compositor rechaza un arrastre tardío sin cambiar las medidas y mantiene la selección cuando el foco pasa a otro integrante."
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T15:56:44.130Z",
+      "source": "attested",
+      "summary": "En Hyprland y Quickshell privados con puntero virtual, grupos de 2, 3 y 4 ventanas ocultaron todos los tiradores y los recuperaron con y sin animaciones. Se verificó la interrupción por otra ventana, el cambio de foco interno, la selección desde Super + Tab y la restauración del arrastre.",
+      "tool": "Hyprland"
+    },
+    {
+      "command": "lua tests/snap_groups_test.lua && node --test tests/snap-dividers.test.mjs tests/snap-groups.test.mjs tests/snap-adjust.test.mjs",
+      "durationMs": 141,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "9b491cb8f928121d1c1c615c7756138cf08fc7e3e0620b7264d34b9db302a377",
+      "recordedAt": "2026-12-26T15:56:44.340Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T15:56:44.434Z",
+  "result": "verified",
+  "runId": "20261226T155526Z-4017a5",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "5 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "hypr/snap-groups.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "hypr/spaces.lua#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "lib/snap-dividers.mjs#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "SnapDividers.qml#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "SnapSession.qml#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "hypr/snap-groups.lua (whole file) — behavior of this code in every state of the unit that uses it",
+      "hypr/spaces.lua (whole file) — behavior of this code in every state of the unit that uses it",
+      "lib/snap-dividers.mjs (whole file) — behavior of this code in every state of the unit that uses it",
+      "SnapDividers.qml (whole file) — behavior of this code in every state of the unit that uses it",
+      "SnapSession.qml (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T15:55:26.097Z",
+  "unitId": "spaces.snap"
+}
