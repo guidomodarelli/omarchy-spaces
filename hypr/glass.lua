@@ -34,7 +34,13 @@ local function apply()
     opaque:close()
   else
     local glass_opacity = "0.97 override 0.97 override 1 override"
-    o.window({ tag = "terminal" }, { opacity = glass_opacity })
+    -- La opacidad por etiqueta dinámica oscilaba entre 97 y 100 %. Usar
+    -- directamente los patrones de clase registrados por Omarchy.
+    for _, match in ipairs(o.floating_apps.tagged.terminal or {}) do
+      if match.key == "class" then
+        o.window(match.pattern, { opacity = glass_opacity })
+      end
+    end
     o.window([[(folio|org\.gnome\.Nautilus)]], { opacity = glass_opacity })
   end
 

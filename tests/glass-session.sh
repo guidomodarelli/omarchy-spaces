@@ -114,3 +114,15 @@ for app in omaview folio-preview google-chrome foot folio org.gnome.Nautilus; do
 done
 [[ $(hyprctl getprop class:^omaview$ force_rgbx) == true ]]
 [[ $(hyprctl getprop class:^folio-preview$ force_rgbx) == true ]]
+
+# Recalcular las reglas con las ventanas ya abiertas y cambiar el foco.
+hyprctl reload >/dev/null
+sleep .3
+for app in foot folio foot google-chrome; do
+  hyprctl dispatch "hl.dsp.focus({ window = 'class:^$app$' })" >/dev/null
+  for i in {1..8}; do
+    [[ $(hyprctl getprop 'class:^foot$' opacity) == 0.97 ]]
+    [[ $(hyprctl getprop 'class:^foot$' opacity_inactive) == 0.97 ]]
+    sleep .02
+  done
+done
