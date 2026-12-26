@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls as Controls
+import "lib/applications.mjs" as Applications
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
@@ -68,9 +70,8 @@ KeyboardPanel {
     }
   }
   readonly property bool listing: page === "apps" || search.text.trim() !== ""
-  readonly property var apps: open && listing ? DesktopEntries.applications.values.filter(entry =>
-    !entry.noDisplay && entry.name && (entry.name + " " + entry.id).toLowerCase().includes(search.text.trim().toLowerCase()))
-    .sort((first,second) => first.name.localeCompare(second.name)) : []
+  readonly property var apps: open && listing
+    ? Applications.list(DesktopEntries.applications.values, search.text, key => menu.label(key)) : []
   readonly property var rows: confirmation ? [confirmation, "cancel"]
     : page === "session" ? ["lock","monitor","suspend","logout","reboot","shutdown","start"]
     : page === "options" ? ["settings","appearance","capture","clipboard","keys","profile","advanced","start"]
@@ -114,25 +115,36 @@ KeyboardPanel {
         }
       }
       Keys.onEscapePressed: menu.close()
-      Keys.onDownPressed: results.incrementCurrentIndex()
-      Keys.onUpPressed: results.decrementCurrentIndex()
-      onAccepted: if (menu.listing) menu.launch(menu.apps[Math.max(0, results.currentIndex)])
+      Keys.onDownPressed: { results.keyboardNavigation = true; results.incrementCurrentIndex() }
+      Keys.onUpPressed: { results.keyboardNavigation = true; results.decrementCurrentIndex() }
+      onAccepted: if (menu.listing) menu.launch(menu.apps[Math.max(0, results.currentIndex)]?.entry)
       onTextChanged: { menu.confirmation = ""; results.currentIndex = 0 }
     }
     ListView {
       id: results
+      property bool keyboardNavigation: false
+      Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
       anchors { top: search.bottom; topMargin: 10; bottom: back.top; left: parent.left; right: parent.right }
       visible: menu.listing
       clip: true
       model: menu.apps
-      delegate: StartAction {
+      delegate: Column {
+        id: result
         required property var modelData
         width: results.width
-        text: modelData.name
-        iconSource: Quickshell.iconPath(modelData.icon)
-        highlighted: ListView.isCurrentItem
-        onTriggered: menu.launch(modelData)
+        StartSection {
+          visible: !!result.modelData.heading
+          text: result.modelData.heading
+          divider: result.y > 0
+        }
+        StartAction {
+          text: result.modelData.name
+          iconSource: Quickshell.iconPath(result.modelData.entry.icon)
+          highlighted: result.ListView.isCurrentItem && (results.keyboardNavigation || !pointer.hovered)
+          onTriggered: menu.launch(result.modelData.entry)
+        }
       }
+      HoverHandler { id: pointer; onPointChanged: results.keyboardNavigation = false }
       Text {
         anchors.centerIn: parent
         visible: !results.count

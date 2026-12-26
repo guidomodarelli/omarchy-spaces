@@ -248,7 +248,7 @@ Con el widget de Spaces en la barra, abrí **Inicio → Configuración → Usar 
 
 Familiar usa una barra superior, botones de colores a la izquierda y el dock abajo, que se oculta al abrir una aplicación. Conserva las aplicaciones fijadas. Para controlar las ventanas desde la barra instalá también [Taskbar 1.4 o posterior](https://github.com/guidomodarelli/omarchy-taskbar). El menú usa Python 3 y gtk-launch.
 
-- **Inicio** reúne búsqueda, favoritos, carpetas y hasta cuatro archivos locales recientes del historial XBEL. Las opciones avanzadas abren el menú de Omarchy.
+- **Inicio** reúne aplicaciones agrupadas por uso, búsqueda por categoría o nombre, favoritos, carpetas y hasta cuatro archivos locales recientes del historial XBEL. Las opciones avanzadas abren el menú de Omarchy.
 - **Vista de tareas** y **+** permiten elegir ventanas y crear escritorios. **Organizar** abre el selector de distribuciones. En Familiar también se abre dejando el puntero sobre el botón verde de una ventana flotante activa con barra de Spaces.
 - **Inicio → Escritorio** y **Super+D** ocultan y recuperan las ventanas del escritorio actual. Las que ya estaban minimizadas se mantienen así.
 - **Ctrl+Alt+Supr** abre Sesión. Cerrar sesión, reiniciar y apagar requieren confirmación. **Super+E** abre Archivos y **Alt+F4** cierra la ventana. En Familiar **Super+Espacio** abre Inicio. **Super+L** bloquea en Familiar o con `floating_only`.

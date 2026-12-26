@@ -76,5 +76,14 @@
   "start.omarchy-browser": "Navegador",
   "start.folio": "Archivos",
   "start.omawrite": "Escritura",
-  "start.omacalc": "Calculadora"
+  "start.omacalc": "Calculadora",
+  "start.internet": "Internet y comunicación",
+  "start.office": "Productividad",
+  "start.media": "Fotos, música y video",
+  "start.games": "Juegos",
+  "start.assistants": "Asistentes de IA",
+  "start.tools": "Utilidades",
+  "start.development": "Desarrollo",
+  "start.system": "Sistema",
+  "start.other": "Otras aplicaciones"
 }

@@ -161,7 +161,7 @@ BarWidget {
     function onRawEvent(event) {
       if (event.name !== "custom" || !root.monitor?.focused || !root.bar || root.bar.sessionLocked) return
       const fields = String(event.data).split(" ")
-      if (fields[0] === "spaces-menu" && ["start", "session", "options"].includes(fields[1]))
+      if (fields[0] === "spaces-menu" && ["start", "session", "options", "apps"].includes(fields[1]))
         startMenu.show(fields[1])
     }
   }
