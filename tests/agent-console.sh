@@ -103,6 +103,21 @@ for agent in codex claude; do
   hyprctl dispatch 'hl.dsp.window.close()'
   await_state console ""
 done
+# Una aplicación elegida durante el arranque conserva el foco.
+toggle
+await_state menu 1
+sleep .2
+wtype -k Return
+second_codex() { [[ $(grep -cx -- "--agent codex" "$XDG_RUNTIME_DIR/agents") == 2 ]]; }
+await_state second_codex
+foot -a elegida sleep 15 > "$XDG_RUNTIME_DIR/foot.log" 2>&1 &
+sleep 1
+console ""
+[[ $(hyprctl -j activewindow | jq -r .class) == elegida ]]
+toggle
+await_state console special:qconsole
+hyprctl dispatch 'hl.dsp.window.close()'
+await_state console ""
 # Apertura normal con una sola confirmación.
 toggle
 await_state menu 1
@@ -110,4 +125,4 @@ sleep 1.3
 wtype -k Return
 await_state console special:qconsole
 menu 0
-diff -u <(printf '%s\n' '--agent codex' '--agent claude' '--agent codex') "$XDG_RUNTIME_DIR/agents"
+diff -u <(printf '%s\n' '--agent codex' '--agent claude' '--agent codex' '--agent codex') "$XDG_RUNTIME_DIR/agents"

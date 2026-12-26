@@ -57,6 +57,7 @@ local function interrupt()
 end
 
 hl.on("window.open", function(window)
+  if pending and window.workspace and window.workspace.id == pending.origin then pending.show = false end
   if not window.workspace or window.workspace.name ~= console_name then return end
   local launch = pending
   pending = nil
@@ -64,6 +65,10 @@ hl.on("window.open", function(window)
   if launch and launch.show and active_id() == launch.origin and not window.workspace.visible then
     hl.dispatch(toggle)
   end
+end)
+
+hl.on("workspace.special_active", function(workspace)
+  if pending and workspace and workspace.name ~= console_name then pending.show = false end
 end)
 
 hl.on("window.move_to_workspace", function(_, workspace)
