@@ -15,6 +15,6 @@ assert(options.floating_only == nil or type(options.floating_only) == "boolean",
   "omarchy_spaces_options.floating_only debe ser true o false")
 return {
   floating_only = options.floating_only ~= false,
-  border_size = integer("border_size", 2, 20),
-  halo_opacity = integer("halo_opacity", 9, 100),
+  border_size = integer("border_size", 0, 20),
+  halo_opacity = integer("halo_opacity", 20, 100),
 }
