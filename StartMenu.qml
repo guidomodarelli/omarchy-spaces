@@ -4,43 +4,18 @@ import QtQuick.Controls as Controls
 import "lib/applications.mjs" as Applications
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
-import qs.Ui
 import qs.Commons as Commons
 
-KeyboardPanel {
+DesktopPanel {
   id: menu
   required property bool family
-  required property var strings
   required property var favorites
-  property var spaces: null
-  property int pendingWorkspace: 0
-  readonly property bool superseded: !!bar?.sessionLocked || !!spaces?.overlayActive
-  onSupersededChanged: if (open && superseded) close()
   property string page: "start"
   property string confirmation: ""
   property var recent: []
-  readonly property string scripts: Quickshell.env("HOME") + "/.config/omarchy/plugins/gmodarelli.spaces/extras/desktop/"
-  readonly property var commands: ({
-    files: "omarchy-launch-files", settings: "omarchy-menu toggle setup",
-    appearance: "omarchy-menu toggle appearance", advanced: "omarchy-menu toggle root",
-    lock: "omarchy-system-lock", suspend: "systemctl suspend", monitor: "omarchy-launch-tui btop",
-    logout: "omarchy-system logout", reboot: "omarchy-system reboot", shutdown: "omarchy-system shutdown",
-    capture: "omarchy-menu toggle trigger.capture", clipboard: "omarchy-shell shell summon omarchy.clipboard",
-    documents: 'xdg-open "$(xdg-user-dir DOCUMENTS)"', downloads: 'xdg-open "$(xdg-user-dir DOWNLOAD)"',
-    pictures: 'xdg-open "$(xdg-user-dir PICTURES)"', keys: "omarchy-menu-keybindings"
-  })
-  function label(key) { return strings.t("start." + key) }
-  // La confirmación de un desplazamiento anterior puede llegar cuando Inicio
-  // ya está abierto en el destino. Solo el siguiente cambio debe cerrarlo.
-  function workspaceChanged(id) {
-    if (open && id !== pendingWorkspace) close()
-    pendingWorkspace = 0
-  }
   function show(target) {
     if (open && page === target && !confirmation) { close(); return }
-    if (bar?.sessionLocked) return
-    if (!open) pendingWorkspace = spaces?.prepareStartMenu() ?? 0
+    if (!prepare()) return
     confirmation = ""
     search.text = ""
     page = target
@@ -61,17 +36,7 @@ KeyboardPanel {
       confirmation = key
       return
     }
-    close()
-    if (key === "profile") Quickshell.execDetached(["python3", scripts + "switch_profile.py"])
-    else if (key === "overview") Hyprland.dispatch('hl.dsp.event("omarchy-spaces-switcher mission-control")')
-    else if (key === "snap") Hyprland.dispatch("function() omarchy_spaces_picker() end")
-    else if (key === "desktop") Hyprland.dispatch("function() omarchy_spaces_show_desktop() end")
-    else if (commands[key]) bar.run(commands[key])
-  }
-  function launch(entry) {
-    if (!entry) return
-    close()
-    Quickshell.execDetached(["gtk-launch", entry.id])
+    runAction(key)
   }
   property Process recentReader: Process {
     id: history
@@ -87,12 +52,6 @@ KeyboardPanel {
     : page === "session" ? ["lock","monitor","suspend","logout","reboot","shutdown","start"]
     : page === "options" ? ["settings","appearance","capture","clipboard","keys","profile","advanced","start"]
     : ["files","documents","downloads","pictures"]
-  readonly property var icons: ({
-    files:"", documents:"󰈙", downloads:"", pictures:"", options:"", session:"",
-    overview:"󰖲", snap:"󰕰", desktop:"󰍹", lock:"", monitor:"󰄪", suspend:"", logout:"󰍃",
-    reboot:"", shutdown:"", cancel:"", settings:"", appearance:"", capture:"",
-    clipboard:"", keys:"", profile:"", advanced:"", start:""
-  })
   focusTarget: search
   contentWidth: fittedContentWidth(Commons.Style.space(460))
   contentHeight: fittedContentHeight(listing ? Commons.Style.space(438) : body.implicitHeight + search.height + 12)
@@ -100,14 +59,6 @@ KeyboardPanel {
     anchors.fill: parent
     TextInput {
       id: search
-      // Ceder la capa si otra aplicación recibe el teclado. Cambiar el foco
-      // entre controles del propio menú deja activa la misma ventana.
-      Connections {
-        target: search.Window.window
-        function onActiveChanged() {
-          if (menu.open && !target.active) menu.close()
-        }
-      }
       anchors { left: parent.left; right: parent.right; top: parent.top }
       height: 40
       clip: true
