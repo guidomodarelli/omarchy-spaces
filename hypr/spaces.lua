@@ -26,6 +26,7 @@ dofile(directory .. "/flameshot.lua")
 dofile(directory .. "/agent-console.lua")
 -- Geometría de ventanas flotantes y traslado a escritorios en mosaico.
 dofile(directory .. "/floating-full-width.lua")
+dofile(directory .. "/fullscreen-focus.lua")
 loadfile(directory .. "/snap-session.lua")(modifier_release)
 dofile(directory .. "/window-center.lua")
 if not options.floating_only then dofile(directory .. "/floating-workspace-move.lua") end
