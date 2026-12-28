@@ -13,7 +13,10 @@ end
 
 assert(options.floating_only == nil or type(options.floating_only) == "boolean",
   "omarchy_spaces_options.floating_only debe ser true o false")
+assert(options.focus_follows_mouse == nil or type(options.focus_follows_mouse) == "boolean",
+  "omarchy_spaces_options.focus_follows_mouse debe ser true o false")
 return {
+  focus_follows_mouse = options.focus_follows_mouse == true,
   floating_only = options.floating_only ~= false,
   border_size = integer("border_size", 1, 20),
   halo_opacity = integer("halo_opacity", 9, 100),
