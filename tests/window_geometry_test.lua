@@ -178,7 +178,7 @@ keys["SUPER + ALT + F"]()
 expect(120, 150, 710, 460)
 window.at, window.size = { x = 100, y = 130 }, { x = 720, y = 480 }
 
--- Una ventana que viene de la versión anterior no trae tamaño guardado.
+-- Una ventana que ya ocupaba la pantalla no trae tamaño guardado.
 window.at, window.size = { x = 0, y = 56 }, { x = 1920, y = 1024 }
 events["config.reloaded"]()
 expect(0, 56, 1920, 1024)

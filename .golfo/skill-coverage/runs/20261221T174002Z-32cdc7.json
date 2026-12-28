@@ -1,0 +1,77 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "main",
+    "commit": "0d0b697b9007aa5498e2ae97ae2521ce7f54f105",
+    "fingerprint": "sha256:19916f059899d02380d1372321173ea0dc333ed19e1b0399931c514136406b4c",
+    "uncommittedFiles": [
+      "extras/folio/folio",
+      "extras/folio/scroll.cpp"
+    ],
+    "fileCount": 2,
+    "inputCount": 2
+  },
+  "evidence": [
+    {
+      "command": "set -e; build=$(mktemp -d); trap 'rm -rf -- \"$build\"' EXIT; cmake -S extras/folio -B \"$build\" -DCMAKE_BUILD_TYPE=Release && cmake --build \"$build\" --parallel 2 && ctest --test-dir \"$build\" --output-on-failure -j 3",
+      "durationMs": 8405,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "1646b975ac5624b23900e32db6b166d3341904622fe95654788f0f3645d98c3c",
+      "recordedAt": "2026-12-21T17:41:02.737Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "accessibility",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T17:41:02.811Z",
+      "source": "attested",
+      "summary": "El complemento no consume la rueda. Los eventos de zoom con Control y los del touchpad con sus fases conservan el recorrido nativo. La barra vuelve al modo automático sin modificar su tamaño.",
+      "tool": "Qt Quick y Folio"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-21T17:41:02.884Z",
+      "source": "attested",
+      "summary": "En columnas, lista y grilla, cinco pasos separados desplazan 360 px. El indicador cambia de visibilidad dos veces en lugar de diez. La prueba instalada confirma ambos caminos de la rueda y el reposo en las tres vistas.",
+      "tool": "Folio y Qt Test"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-21T17:41:02.994Z",
+  "result": "verified",
+  "runId": "20261221T174002Z-32cdc7",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit omarchy.folio-scroll: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "3293ab8cea9b9bd3",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:6fe49b85f7111c1a6023a66d306bb94bdbb83b963e87b3f43ae4d53353517443",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.0"
+  },
+  "summary": "Se mantiene la barra visible entre pasos, con inicio y fin de actividad comprobados dentro de Folio.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-21T17:40:02.816Z",
+  "unitId": "omarchy.folio-scroll"
+}

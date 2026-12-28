@@ -128,18 +128,14 @@ https://github.com/user-attachments/assets/60d704e6-43f2-4dfc-8d04-efe63328321a
 omarchy plugin add https://github.com/guidomodarelli/omarchy-spaces.git --enable --yes
 ```
 
-Then load its Hyprland side from `~/.config/hypr/bindings.lua`, after Omarchy's bindings:
-
-```lua
-dofile(os.getenv("HOME") .. "/.config/omarchy/plugins/gmodarelli.spaces/hypr/spaces.lua")
-```
-
-and reload Hyprland with `hyprctl reload`. To show the desktops widget in the bar instead of Omarchy's:
+Then run its installer and reload Hyprland:
 
 ```bash
-omarchy bar put gmodarelli.spaces --after omarchy.workspaces
-omarchy plugin disable omarchy.workspaces
+bash ~/.config/omarchy/plugins/gmodarelli.spaces/extras/desktop/install.sh
+hyprctl reload
 ```
+
+It builds the native components, puts the desktops widget in the bar instead of Omarchy's, loads the Hyprland side from `~/.config/hypr/bindings.lua` and turns on the desktop layout. You can run it again after updating Hyprland or Spaces. With `--defer-layout` it skips the layout, so another widget can be placed before running `extras/desktop/setup_desktop.py`.
 
 It replaces these Omarchy defaults:
 
@@ -182,7 +178,7 @@ El servicio prepara el módulo de Qt en segundo plano al cargar Spaces. Usa `gcc
 libinput sometimes reads a fast three-finger sideways swipe as a pinch, and Hyprland never sees it as a swipe. The helper in `extras/touchpad-pinch/` reads those from the touchpad and forwards them, so no swipe is lost. Hyprland starts it on its own; it needs read access to the touchpad, granted by a udev rule that applies only to touchpads and only for the active session:
 
 ```bash
-~/.config/omarchy/plugins/gmodarelli.spaces/extras/touchpad-pinch/install-udev-rule.sh
+~/.config/omarchy/plugins/gmodarelli.spaces/extras/touchpad-pinch/install.sh
 hyprctl reload
 ```
 
@@ -256,7 +252,7 @@ hyprctl reload
 
 El observador se compila para los paquetes locales y queda en la caché del usuario. Si no hay una compilación compatible, siguen funcionando el selector con clic, el editor, las sugerencias y los atajos. El observador avisa al shell cuando movés o redimensionás ventanas y detecta los clics para cerrar el selector mientras está abierto.
 
-Con foco por clic (`input.follow_mouse = 0`), el observador también devuelve el puntero a la aplicación al salir del separador. El teclado sigue en la ventana activa. Si venís de una versión anterior, recompilá el observador y reiniciá la sesión para cargar la versión nueva.
+Con foco por clic (`input.follow_mouse = 0`), el observador también devuelve el puntero a la aplicación al salir del separador. El teclado sigue en la ventana activa.
 
 `bash tests/run.sh` compara la geometría de Lua y la vista previa en 1.600 posiciones. También verifica el cierre del selector y, con Quickshell y jq instalados, la recuperación de los diseños después de errores de lectura o escritura.
 
@@ -305,7 +301,7 @@ En `auto` se estima la capacidad de la GPU de arranque con los datos que publica
 
 Para fijar un perfil en una máquina, agregá `glass = "premium",` a la tabla `omarchy_spaces_options` antes de cargar Spaces en `bindings.lua`. Omití la clave para volver al modo automático o usá `glass = false` para conservar la apariencia anterior a estos perfiles. Ejecutá `hyprctl reload`. El ahorro por renderizado por software de Omarchy tiene prioridad y apagar las animaciones también apaga el desenfoque y las sombras. Estos ajustes de Hyprland afectan a toda la sesión.
 
-Al ejecutar el paso `omarchy_spaces` de system-config, el instalador del plugin completa las claves que falten en `shell.toml`. La primera vez en cada equipo activa Familiar con la búsqueda, el reloj, la barra y el dock de cristal, aunque la barra ya estuviera modificada. El diseño anterior, con sus widgets, queda guardado en Personal. Si el equipo ya usaba Familiar, actualiza el reloj y los accesos en el lugar. También suma Claude al dock si está instalado. Después respeta el perfil que elijas y los cambios que hagas en la barra. Conserva aplicaciones fijadas, archivos enlazados y las preferencias de Hyprland. Si faltan el idioma o el fondo, usa español y la imagen de ondas incluida en Omarchy cuando está disponible. Solo sustituye el menú de ejemplo original.
+Al ejecutar el paso `omarchy_spaces` de system-config, el instalador del plugin completa las claves que falten en `shell.toml`. La primera vez en cada equipo activa Familiar con la búsqueda, el reloj, la barra y el dock de cristal, aunque la barra ya estuviera modificada. El diseño anterior, con sus widgets, queda guardado en Personal. También suma Claude al dock si está instalado. Después respeta el perfil que elijas y los cambios que hagas en la barra. Conserva aplicaciones fijadas, archivos enlazados y las preferencias de Hyprland. Si faltan el idioma o el fondo, usa español y la imagen de ondas incluida en Omarchy cuando está disponible. Solo sustituye el menú de ejemplo original.
 
 En una instalación independiente, para el acabado translúcido, activá `omarchy bar background glassy` y `omarchy dock background glassy`. La plantilla opcional del plugin define la altura de la barra y la opacidad de los paneles. Si ya personalizaste `shell.toml`, integrá solo las claves que quieras conservar. El comando siguiente respeta un archivo existente.
 

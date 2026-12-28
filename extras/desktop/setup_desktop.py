@@ -10,9 +10,9 @@ import tempfile
 import tomllib
 
 if __package__:
-    from .switch_profile import SPACES_WIDGET, bar_widgets, family_layout, is_family, update_family, write_json
+    from .switch_profile import SPACES_WIDGET, bar_widgets, family_layout, is_family, write_json
 else:
-    from switch_profile import SPACES_WIDGET, bar_widgets, family_layout, is_family, update_family, write_json
+    from switch_profile import SPACES_WIDGET, bar_widgets, family_layout, is_family, write_json
 
 ASSETS = Path(__file__).resolve().parent
 TASKBAR = "gmodarelli.taskbar"
@@ -92,13 +92,14 @@ def configure_layout(config, defaults, profiles):
     interrumpe, la próxima ejecución repite el paso, y si después se elige
     Personal o se edita la barra, se respeta esa decisión.
     """
+    activated = profiles / ACTIVATED
+    if activated.exists():
+        return
     settings = json.loads(config.read_text())
     previous = {"bar": settings["bar"], "dock": settings.get("dock", {})}
-    activated = profiles / ACTIVATED
-    first_time = not activated.exists()
     if is_family(previous["bar"]):
         layout = copy.deepcopy(previous)
-    elif first_time:
+    else:
         saved = profiles / "family.json"
         layout = json.loads(saved.read_text()) if saved.exists() else None
         if layout and is_family(layout["bar"]):
@@ -116,12 +117,8 @@ def configure_layout(config, defaults, profiles):
             if not any(item.get("id") == TASKBAR for item in bar_widgets(previous["bar"])):
                 layout["bar"]["layout"]["left"] = [{"id": SPACES_WIDGET, "spacesFamily": True}]
         write_json(profiles / "personal.json", previous)
-    else:
-        return
-    update_family(layout["bar"])
-    if first_time:
-        apply_glass(layout, defaults)
-        pin_installed_apps(layout["dock"])
+    apply_glass(layout, defaults)
+    pin_installed_apps(layout["dock"])
     if layout != previous:
         write_json(config, {**settings, **layout})
     activated.touch()

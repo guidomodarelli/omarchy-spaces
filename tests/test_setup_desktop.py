@@ -118,28 +118,16 @@ class DesktopSetupTests(unittest.TestCase):
         self.assertEqual((settings["bar"]["background"], settings["dock"]["background"]), ("glassy", "glassy"))
         self.assertNotIn("transparent", settings["dock"])
 
-    def test_previous_family_is_updated_in_place(self):
-        clock = {"id": "omarchy.clock", "format": "HH:mm   dd/MM"}
-        self.settings["bar"]["layout"] = {
-            "left": [{"id": SPACES_WIDGET, "spacesFamily": True}, {"id": TASKBAR}],
-            "right": [{"id": "local.widget"}, clock]}
-        self.shell.write_text(json.dumps(self.settings))
-        self.run_setup()
-        _, right = self.family_widgets()
-        self.assertEqual(right, [{"id": "local.widget"}, {"id": SPACES_WIDGET, "spacesTools": True},
-                                 {"id": "omarchy.clock", "format": "dddd d MMM HH:mm"}])
-        self.assertFalse((self.state / "omarchy-spaces/profiles/personal.json").exists())
-
     def test_saved_family_is_activated_once(self):
         profiles = self.state / "omarchy-spaces/profiles"
         profiles.mkdir(parents=True)
         (profiles / "family.json").write_text(json.dumps({"bar": {"layout": {
             "left": [{"id": SPACES_WIDGET, "spacesFamily": True}],
-            "right": [{"id": "omarchy.clock", "format": "HH:mm   dd/MM"}]}}, "dock": {"pinned": ["viejo"]}}))
+            "right": [{"id": "omarchy.clock", "format": "h:mm AP"}]}}, "dock": {"pinned": ["viejo"]}}))
         self.run_setup()
         left, right = self.family_widgets()
         self.assertTrue(left[0]["spacesFamily"])
-        self.assertEqual(right[-1]["format"], "dddd d MMM HH:mm")
+        self.assertEqual(right[-1]["format"], "h:mm AP")
         self.assertEqual(json.loads(self.shell.read_text())["dock"]["pinned"], ["folio"])
 
     def test_saved_profile_that_is_not_family_is_replaced(self):

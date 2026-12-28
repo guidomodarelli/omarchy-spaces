@@ -10,7 +10,6 @@ import tempfile
 SPACES_WIDGET = "gmodarelli.spaces"
 CLOCK_WIDGET = "omarchy.clock"
 CLOCK_FORMAT = "dddd d MMM HH:mm"
-PREVIOUS_FAMILY_CLOCK_FORMAT = "HH:mm   dd/MM"
 
 
 def write_json(path, value):
@@ -28,33 +27,9 @@ def bar_widgets(bar):
             yield from (widget for widget in group if isinstance(widget, dict))
 
 
-def place_tools(bar):
-    """Separa los accesos una vez y respeta su ubicación si ya se movieron."""
-    spaces = [widget for widget in bar_widgets(bar) if widget.get("id") == SPACES_WIDGET]
-    primary = next((widget for widget in spaces if not widget.get("spacesTools")), None)
-    if primary is None or primary.get("spacesToolsPlaced"):
-        return
-    # La ausencia posterior de los botones pasa a ser una elección del usuario.
-    primary["spacesToolsPlaced"] = True
-    if any(widget.get("spacesTools") for widget in spaces):
-        return
-    right = bar["layout"].setdefault("right", [])
-    position = next((index for index, widget in enumerate(right)
-                     if isinstance(widget, dict) and widget.get("id") == CLOCK_WIDGET), len(right))
-    right.insert(position, {"id": SPACES_WIDGET, "spacesTools": True})
-
-
 def is_family(bar):
     """Indica si la barra activa es la del perfil Familiar."""
     return any(widget.get("spacesFamily") for widget in bar_widgets(bar))
-
-
-def update_family(bar):
-    """Lleva una barra Familiar anterior al diseño vigente, sin tocar formatos propios."""
-    for widget in bar_widgets(bar):
-        if widget.get("id") == CLOCK_WIDGET and widget.get("format") == PREVIOUS_FAMILY_CLOCK_FORMAT:
-            widget["format"] = CLOCK_FORMAT
-    place_tools(bar)
 
 
 def family_layout(bar, dock):
@@ -62,7 +37,7 @@ def family_layout(bar, dock):
     widgets = ["omarchy.tray", "omarchy.indicators", "omarchy.keyboard-layout",
                "omarchy.bluetooth", "omarchy.network", "omarchy.audio", "omarchy.power"]
     right = [{"id": name} for name in widgets]
-    right.append({"id": CLOCK_WIDGET, "format": CLOCK_FORMAT})
+    right += [{"id": SPACES_WIDGET, "spacesTools": True}, {"id": CLOCK_WIDGET, "format": CLOCK_FORMAT}]
     return {"bar": {**bar, "position": "top", "background": "none", "layout": {
         "left": [{"id": SPACES_WIDGET, "spacesFamily": True},
                  {"id": "gmodarelli.taskbar"}], "center": [], "centerBegin": [],
@@ -86,8 +61,6 @@ def switch(config, state):
             raise FileNotFoundError("Falta el diseño personal guardado")
         else:
             layout = family_layout(bar, settings["dock"])
-        if other == "family":
-            update_family(layout["bar"])
         write_json(state / (current + ".json"), {"bar": bar, "dock": settings["dock"]})
         write_json(config, {**settings, "bar": layout["bar"], "dock": layout["dock"]})
 
