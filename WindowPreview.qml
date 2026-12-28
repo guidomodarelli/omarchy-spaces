@@ -18,7 +18,7 @@ PanelWindow {
   property alias decoration: frameStyle.fields
   property PreviewFade front: null
   readonly property var area: geometryOf(candidate)
-  readonly property int fadeDuration: Commons.Style.duration(155)
+  readonly property int fadeDuration: Commons.Style.duration(220)
   readonly property int captureTimeout: 160
   readonly property real selectionOpacity: front?.opacity ?? 0
   readonly property alias desktopScale: motion.desktopScale
@@ -85,8 +85,8 @@ PanelWindow {
     id: motion
     anchors.fill: parent
     color: preview.presented && preview.desktopCaptured ? Qt.darker(Commons.Color.background, 2.2) : "transparent"
-    entryDuration: Commons.Style.duration(250)
-    returnDuration: Commons.Style.duration(180)
+    entryDuration: Commons.Style.duration(320)
+    returnDuration: Commons.Style.duration(260)
     onFinished: preview.returned()
   }
 

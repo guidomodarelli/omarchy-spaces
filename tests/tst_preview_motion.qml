@@ -23,7 +23,7 @@ TestCase {
   function present() {
     motion.present()
     tryCompare(motion, "zooming", false)
-    compare(motion.desktopScale, 0.94)
+    compare(motion.desktopScale, 0.92)
     compare(motion.opacity, 1)
   }
 
@@ -31,7 +31,7 @@ TestCase {
     present()
     motion.finish()
     verify(motion.returning)
-    tryVerify(() => motion.desktopScale > 0.94 && motion.desktopScale < 0.998)
+    tryVerify(() => motion.desktopScale > 0.92 && motion.desktopScale < 0.998)
     compare(motion.opacity, 1)
     compare(finished.count, 0)
     tryCompare(finished, "count", 1)
@@ -59,7 +59,7 @@ TestCase {
     compare(motion.desktopScale, visibleScale)
     verify(!motion.returning)
     tryCompare(motion, "zooming", false)
-    compare(motion.desktopScale, 0.94)
+    compare(motion.desktopScale, 0.92)
     compare(motion.opacity, 1)
     compare(finished.count, 0)
     motion.finish()
@@ -82,7 +82,7 @@ TestCase {
     motion.entryDuration = 0
     motion.returnDuration = 0
     motion.present()
-    compare(motion.desktopScale, 0.94)
+    compare(motion.desktopScale, 0.92)
     motion.finish()
     verify(!motion.zooming)
     compare(finished.count, 1)

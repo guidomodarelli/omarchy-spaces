@@ -6,7 +6,7 @@ Rectangle {
   id: motion
   required property int entryDuration
   required property int returnDuration
-  readonly property real targetScale: 0.94
+  readonly property real targetScale: 0.92
   property real desktopScale: 1
   property real progress: 0
   readonly property bool returning: leave.running

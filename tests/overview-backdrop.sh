@@ -189,4 +189,17 @@ swipe down finish 1
 await '.opened == false'
 sleep .2
 check_gestures "Video de fondo"
+
+# Una imagen dañada tampoco se puede dibujar: queda el color liso.
+echo "no es una imagen" > "$HOME/dañado.png"
+ln -sfn "$HOME/dañado.png" "$HOME/.local/state/omarchy/current/background"
+swipe up start 0
+swipe up finish 1
+await '.reveal == 1 and (.background | endswith("dañado.png"))'
+check_hidden "Fondo dañado, vista abierta"
+swipe down start 0
+swipe down finish 1
+await '.opened == false'
+sleep .2
+check_gestures "Fondo dañado"
 echo "Fondo de la vista de tareas verificado (animaciones: ${ANIMATIONS:-true}, cuadros intermedios: $samples)"
