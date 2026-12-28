@@ -25,7 +25,7 @@ class InstallerTest(unittest.TestCase):
         self.root = Path(temporary.name)
         self.calls = self.root / "llamadas"
         self.environment = dict(os.environ, PATH=f"{self.root}/bin:{os.environ['PATH']}", CALLS=str(self.calls),
-                                XDG_CONFIG_HOME=str(self.root / "config"), XDG_STATE_HOME=str(self.root / "state"))
+                                HOME=str(self.root), XDG_CONFIG_HOME=str(self.root / ".config"), XDG_STATE_HOME=str(self.root / "state"))
         (self.root / "bin").mkdir()
 
     def fake(self, name, body):
@@ -56,7 +56,7 @@ class DesktopInstallerTest(InstallerTest):
         self.fake("omarchy", 'if [[ "$*" == "plugin list --json" ]]; then printf %s "$PLUGINS"; '
                              'else echo "$*" >> "$CALLS"; fi')
         self.fake("omarchy-shell", ":")
-        self.bindings = self.root / "config/hypr/bindings.lua"
+        self.bindings = self.root / ".config/hypr/bindings.lua"
         self.environment["SPACES_SCAN_DELAY"] = "0"
 
     def install(self, *arguments, registered=None):
@@ -76,6 +76,13 @@ class DesktopInstallerTest(InstallerTest):
         self.assertEqual(0, code, self.errors)
         self.assertEqual("plugin enable gmodarelli.spaces", calls[-1])
         self.assertEqual(expected, self.bindings.read_text())
+
+    def test_loader_follows_a_custom_configuration_directory(self):
+        custom = self.root / "propia"
+        self.environment["XDG_CONFIG_HOME"] = str(custom)
+        self.assertEqual(0, self.install()[0], self.errors)
+        self.assertEqual(f'\ndofile("{custom}/omarchy/plugins/gmodarelli.spaces/hypr/spaces.lua")\n',
+                         (custom / "hypr/bindings.lua").read_text())
 
     def test_stops_at_the_first_failure(self):
         self.assertEqual((1, []), self.install("--otra"))

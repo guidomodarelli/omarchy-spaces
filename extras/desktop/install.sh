@@ -53,8 +53,14 @@ place_widget() {
 }
 
 load_in_hyprland() {
-  local bindings="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/bindings.lua"
-  local loader="dofile(os.getenv(\"HOME\") .. \"/.config/omarchy/plugins/$plugin/hypr/spaces.lua\")"
+  local config="${XDG_CONFIG_HOME:-$HOME/.config}"
+  local bindings="$config/hypr/bindings.lua" loader="omarchy/plugins/$plugin/hypr/spaces.lua"
+  # En la carpeta habitual la línea no lleva el usuario y sirve en otro equipo.
+  if [[ $config == "$HOME/.config" ]]; then
+    loader="dofile(os.getenv(\"HOME\") .. \"/.config/$loader\")"
+  else
+    loader="dofile(\"$config/$loader\")"
+  fi
   grep -Fxqs -- "$loader" "$bindings" && return
   mkdir -p "${bindings%/*}"
   printf '\n%s\n' "$loader" >> "$bindings" || fail "no se pudo agregar la carga del plugin a $bindings."
