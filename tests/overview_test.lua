@@ -10,7 +10,7 @@ local swipe_events = {}
 local menu_requests = 0
 -- Switcher layers returned by hl.get_layers: empty means the grid is closed.
 local overview_layers = {}
-local preview_rule
+local still_layers = {}
 local active_workspace = { id = 2 }
 local candidate = { address = "0xabc", mapped = true, workspace = active_workspace }
 local selections = {}
@@ -55,7 +55,7 @@ hl = {
   get_current_submap = function() return current_submap end,
   unbind = function(key) unbound[key] = true end,
   timer = new_timer,
-  layer_rule = function(rule) preview_rule = rule end,
+  layer_rule = function(rule) still_layers[rule.match.namespace] = rule.no_anim end,
   plugin = { hyprbars = {} },
   get_config = function(option) return frame_options[option] end,
   get_active_workspace = function() return active_workspace end,
@@ -273,8 +273,8 @@ bindings["SUPER + TAB"].callback()
 local _, grid_id = gesture(#commands)
 bindings["ALT + grave"].callback()
 local _, single_id, single_steps = gesture(#commands)
-assert(preview_rule.no_anim and preview_rule.match.namespace == "^omarchy-spaces-preview$",
-  "Solo la capa de Alt + grave debe aparecer y retirarse sin animación")
+assert(still_layers["^omarchy-spaces-preview$"] and still_layers["^omarchy-spaces-overview$"],
+  "Las capas de Alt + grave y de la vista de tareas no deben sumar el fundido de Hyprland")
 assert(commands[#commands]:match("single #FF81A1C1 #FF555555 2 #FF3B4252 30 12 #FFD8DEE9 omarchy%-titlebar$"),
   "La vista previa debe recibir las medidas y los colores reales de Hyprbars")
 assert(mode_of(#commands) == "single", "Alt + ` must show one window at a time")

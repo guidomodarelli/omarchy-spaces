@@ -15,6 +15,9 @@ dofile(directory .. "/desktops.lua")
 -- that cycle through the windows exist.
 local overview_submap = "omarchy-spaces-overview"
 hl.layer_rule({ match = { namespace = "^omarchy-spaces-preview$" }, no_anim = true, animation = "none" })
+-- The view follows the finger by itself. Hyprland's own fade would leave it
+-- see-through while it opens, with the real windows showing behind.
+hl.layer_rule({ match = { namespace = "^omarchy-spaces-overview$" }, no_anim = true, animation = "none" })
 -- Holding Tab cycles through the windows: it waits hold_delay_ms and then
 -- advances one every hold_interval_ms. Keyboard repeat (40 per second) would
 -- be too fast to see each window.

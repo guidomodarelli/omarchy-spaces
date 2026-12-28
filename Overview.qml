@@ -201,6 +201,8 @@ Item {
   readonly property bool swipeClosing: swipeDirection === "down"
   // Duration of the grid transition, in milliseconds.
   readonly property int revealDuration: 380
+  // Tramo de reveal en el que el fondo termina de tapar las ventanas reales.
+  readonly property real coverReveal: 0.06
   // Minimum finger travel for the grid to stay open (or close) on release;
   // below it, it goes back to how it was.
   readonly property real swipeCommitProgress: 0.25
@@ -263,6 +265,7 @@ Item {
       return
     }
     if (mode === "grid") {
+      Hyprland.refreshMonitors()
       Hyprland.refreshWorkspaces()
       refreshBackground()
     }
@@ -1164,6 +1167,50 @@ Item {
       }
     }
 
+    // Mientras las ventanas vuelan, el fondo nítido tapa a las reales en su
+    // lugar: la vista desenfocada es translúcida a mitad del gesto y dejaría
+    // ver cada ventana dos veces. Se completa en el primer tramo, cuando la
+    // miniatura todavía cubre a la real, para fundir su barra y su sombra.
+    // La barra de Omarchy queda afuera y se funde con el resto.
+    Item {
+      id: desktopCover
+      readonly property var hyprlandMonitor: root.targetScreen ? Hyprland.monitorFor(root.targetScreen) : null
+      readonly property bool fullscreen: root.windows.some(window => window.lastIpcObject?.fullscreen === 2)
+      readonly property var insets: fullscreen ? [0, 0, 0, 0] : hyprlandMonitor?.lastIpcObject?.reserved ?? [0, 0, 0, 0]
+      // Un video no se puede dibujar acá: queda el color de los escritorios.
+      readonly property bool backgroundReady: root.backgroundSource == "" || sharpBackground.status === Image.Ready
+      // Sin todas las capturas, taparlas dejaría un hueco. Una vez cubiertas
+      // no se vuelve atrás: una ventana nueva las mostraría un instante.
+      property bool covering: false
+      readonly property bool ready: root.gridOpen && backgroundReady && (cardGrid.windowsCaptured || root.reveal >= 1)
+      onReadyChanged: if (ready) covering = true
+      Connections {
+        target: root
+        function onGridOpenChanged() { if (!root.gridOpen) desktopCover.covering = false }
+      }
+      x: insets[0]
+      y: insets[1]
+      width: parent.width - insets[0] - insets[2]
+      height: parent.height - insets[1] - insets[3]
+      clip: true
+      visible: covering && root.reveal > 0
+      opacity: Math.min(1, root.reveal / root.coverReveal)
+
+      Rectangle { anchors.fill: parent; color: "#141a22" }
+
+      Image {
+        id: sharpBackground
+        x: -desktopCover.x
+        y: -desktopCover.y
+        width: panel.width
+        height: panel.height
+        source: root.gridOpen ? root.backgroundSource : ""
+        sourceSize: Qt.size(root.targetScreen?.width ?? 0, root.targetScreen?.height ?? 0)
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+      }
+    }
+
     // Behind the picker, the blurred desktop background instead of the real
     // windows, with a dark veil so the cards are legible. With no resolved
     // background only the veil remains, more opaque, over the desktop. In grid
@@ -1609,6 +1656,8 @@ Item {
       // Mac: the others stay still and close the gap only once it is dropped.
       readonly property var excludedWindows: [root.droppedWindow].filter(window => !!window)
       readonly property var positions: root.gridOpen ? Layout.slotPositions(root.windows, excludedWindows) : []
+      readonly property bool windowsCaptured: Array.from(children)
+        .filter(item => item.previewReady === true).length === root.windows.length
       readonly property int placedCount: positions.filter(position => position >= 0).length
       // Dar al grupo el aspecto del monitor y un tamaño comparable al de
       // una ventana grande. El mismo algoritmo reparte todas las opciones.
