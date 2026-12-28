@@ -6,7 +6,7 @@ set -euo pipefail
 
 rule_name="70-omarchy-spaces-touchpad-uaccess.rules"
 rule_source="$(cd "$(dirname "$0")" && pwd)/$rule_name"
-rules_directory="/etc/udev/rules.d"
+rules_directory="${UDEV_RULES_DIR:-/etc/udev/rules.d}"
 rule_target="$rules_directory/$rule_name"
 
 if [[ -f $rule_target ]] && cmp -s -- "$rule_source" "$rule_target"; then

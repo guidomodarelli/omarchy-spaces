@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "omarchy.folio-scroll",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Omarchy",
+    "page": null,
+    "section": null,
+    "subflow": "Mantener la barra de Folio durante el desplazamiento"
+  },
+  "entries": [
+    {
+      "path": "extras/folio/scroll.cpp",
+      "symbol": "*"
+    },
+    {
+      "path": "extras/folio/folio",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

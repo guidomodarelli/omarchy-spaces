@@ -30,7 +30,7 @@ local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*)/[^/]+$")
 -- three-finger swipes as a pinch, which never reaches Hyprland's horizontal
 -- gesture; the helper reads them from the touchpad and forwards them to
 -- workspace_swipe_pinch_function. It needs the udev rule installed by
--- extras/touchpad-pinch/install-udev-rule.sh; without it, it exits at once.
+-- extras/touchpad-pinch/install.sh; without it, it exits at once.
 -- flock keeps a single helper across hyprland.start and config.reloaded.
 local pinch_service = "'" .. (directory .. "/../extras/touchpad-pinch/workspace_swipe_pinch.py"):gsub("'", "'\\''") .. "'"
 local start_pinch_service = 'flock -n "${XDG_RUNTIME_DIR:-/tmp}/omarchy-spaces-slide-pinch.lock" python3 -I '
