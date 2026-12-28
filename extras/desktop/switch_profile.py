@@ -44,6 +44,19 @@ def place_tools(bar):
     right.insert(position, {"id": SPACES_WIDGET, "spacesTools": True})
 
 
+def is_family(bar):
+    """Indica si la barra activa es la del perfil Familiar."""
+    return any(widget.get("spacesFamily") for widget in bar_widgets(bar))
+
+
+def update_family(bar):
+    """Lleva una barra Familiar anterior al diseño vigente, sin tocar formatos propios."""
+    for widget in bar_widgets(bar):
+        if widget.get("id") == CLOCK_WIDGET and widget.get("format") == PREVIOUS_FAMILY_CLOCK_FORMAT:
+            widget["format"] = CLOCK_FORMAT
+    place_tools(bar)
+
+
 def family_layout(bar, dock):
     """Diseño inicial compartido por el selector y la instalación."""
     widgets = ["omarchy.tray", "omarchy.indicators", "omarchy.keyboard-layout",
@@ -64,22 +77,17 @@ def switch(config, state):
         fcntl.flock(lock, fcntl.LOCK_EX)
         settings = json.loads(config.read_text())
         bar = settings["bar"]
-        family = any(widget.get("spacesFamily") for widget in bar_widgets(bar))
+        family = is_family(bar)
         current, other = ("family", "personal") if family else ("personal", "family")
         saved = state / (other + ".json")
         if saved.exists():
             layout = json.loads(saved.read_text())
-            # Actualizar solo el formato que Spaces instalaba en Familiar.
-            if other == "family":
-                for widget in bar_widgets(layout["bar"]):
-                    if widget.get("id") == CLOCK_WIDGET and widget.get("format") == PREVIOUS_FAMILY_CLOCK_FORMAT:
-                        widget["format"] = CLOCK_FORMAT
         elif family:
             raise FileNotFoundError("Falta el diseño personal guardado")
         else:
             layout = family_layout(bar, settings["dock"])
         if other == "family":
-            place_tools(layout["bar"])
+            update_family(layout["bar"])
         write_json(state / (current + ".json"), {"bar": bar, "dock": settings["dock"]})
         write_json(config, {**settings, "bar": layout["bar"], "dock": layout["dock"]})
 
