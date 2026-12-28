@@ -2,6 +2,9 @@
 # En un Hyprland de prueba, con la ventana flotante activa fuera de las
 # mitades y el puntero debajo del selector. Mueve y redimensiona esa ventana.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" --windows 1 "$0" "$@"
+fi
 hyprctl -j getoption input:resolve_binds_by_sym | jq -e '.bool' >/dev/null
 address=$(hyprctl -j activewindow | jq -er 'select(.floating and .fullscreen == 0 and (.pinned | not)) | .address')
 geometry() {

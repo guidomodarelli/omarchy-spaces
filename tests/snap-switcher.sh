@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# En Hyprland de prueba, con al menos dos ventanas y Spaces habilitado.
+# Un grupo de ventanas en el selector de Super + Tab.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" --windows 2 "$0" "$@"
+fi
 hyprctl -j getoption input:resolve_binds_by_sym | jq -e '.bool' >/dev/null
 workspace=$(omarchy-shell gmodarelli.spaces status | jq -er 'select(.opened == false and .windows >= 2) | .workspace')
 recent() {

@@ -1,6 +1,9 @@
 #!/bin/bash
-# Prueba interactiva en Omarchy con dos escritorios existentes en el monitor.
+# Manejo de la vista de tareas con el teclado, con dos escritorios en el monitor.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" --windows 2 --other-desktop 2 "$0" "$@"
+fi
 overview() { omarchy-shell gmodarelli.spaces "$1"; }
 wait_for_state() {
   local state

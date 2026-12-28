@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Prueba de integración en una sesión de Omarchy con origen flotante y destino en mosaico.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" --tiled 4 "$0" "$@"
+fi
 
-destination=${1:?Indicá el número de un escritorio en mosaico del mismo monitor}
+destination=${1:-4}
 [[ $destination =~ ^[1-9][0-9]*$ ]]
 [[ $(omarchy hyprland workspace layout current) == floating ]]
 [[ $(omarchy hyprland workspace layout current "$destination") != floating ]]
