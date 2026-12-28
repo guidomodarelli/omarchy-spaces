@@ -79,7 +79,9 @@ Item {
   // Spaces bar: false shows only the names and true shows the miniatures.
   property bool spacesExpanded: false
   property real spacesReveal: spacesExpanded ? 1 : 0
-  Behavior on spacesReveal { NumberAnimation { duration: Commons.Style.duration(root.spacesDuration); easing.type: Easing.OutCubic } }
+  // Solo se anima con la vista abierta. Al abrir, open() la pliega de una para
+  // que no se vea encogerse la barra que quedó desplegada la vez anterior.
+  Behavior on spacesReveal { enabled: root.opened; NumberAnimation { duration: Commons.Style.duration(root.spacesDuration); easing.type: Easing.OutCubic } }
   readonly property int spacesDuration: 340
   // Upward swipe with the grid already open: enlarges the bar.
   property bool spacesSwipe: false

@@ -258,7 +258,7 @@ Con foco por clic (`input.follow_mouse = 0`), el observador también devuelve el
 
 Si están instalados Sway y Quickshell en Omarchy, la misma suite ejecuta el plugin en una sesión Wayland aislada para simular respuestas tardías del compositor.
 
-`bash tests/snap-keyboard.sh` distribuye dos ventanas en mitades y recupera el grupo mientras se vuelve a abrir **Super + Tab**. `bash tests/overview-cancel.sh` comprueba que cancelar **Super + Tab** con **Esc** deja delante y con el foco la ventana que ya estaba activa.
+`bash tests/snap-keyboard.sh` distribuye dos ventanas en mitades y recupera el grupo mientras se vuelve a abrir **Super + Tab**. `bash tests/overview-cancel.sh` comprueba que cancelar **Super + Tab** con **Esc** deja delante y con el foco la ventana que ya estaba activa. `bash tests/overview-spaces-bar.sh` comprueba que un solo gesto abre la vista con la barra de escritorios plegada, aunque antes se haya cerrado desplegada.
 
 `bash tests/snap-cursor.sh` comprueba que el puntero llegue a la otra ventana y a sus controles sin cambiar el foco del teclado. Prueba mitades y tres columnas.
 
