@@ -317,7 +317,7 @@ Si usás mosaicos y activás el primer escritorio flotante durante la sesión, O
 
 ### Capturas de Flameshot
 
-**Super + Alt + X** ejecuta `flameshot gui`. El paso Flameshot de system-config agrega también **Super + Shift + X**. La selección de región se abre a pantalla completa en el monitor de destino, incluso en escritorios flotantes. La configuración de Flameshot conserva su tamaño normal.
+**Super + Alt + X** y **Super + Shift + X** ejecutan `flameshot gui`. La selección de región se abre a pantalla completa en el monitor de destino, incluso en escritorios flotantes. La configuración de Flameshot conserva su tamaño normal.
 
 ### Consola Quake
 
@@ -327,4 +327,18 @@ Al hacer clic en un aviso nuevo de caída de Omarchy, se abre el mismo selector 
 
 En Hyprland 0.57, ejecutá `bash extras/quake/build.sh` y después `hyprctl reload` para que las dos esquinas superiores queden rectas y las inferiores conserven el radio del tema. La extensión usa la cola de dibujo interna de esa versión. Después de actualizar Hyprland o hyprutils, Spaces deja de cargar las compilaciones incompatibles y conserva el redondeo del tema en las cuatro esquinas hasta que haya una compilación compatible.
 
+Si se cierra el selector de agentes de Omarchy sin elegir ninguno, la consola vacía se cierra con él para no dejar el escritorio oscurecido.
+
 La prueba `bash tests/agent-console.sh` usa un escritorio aislado y verifica la geometría del panel, sus esquinas, la selección por teclado y la continuidad de la terminal.
+
+### Atajos de zoom
+
+Spaces quita los atajos de Omarchy para acercar la pantalla (**Super + Ctrl + Z**) y volver al tamaño normal (**Super + Ctrl + Alt + Z**), que se aprietan sin querer.
+
+### Desplazamiento de Folio
+
+`bash extras/folio/install.sh` compila un complemento de Qt que mantiene visible la barra de desplazamiento entre pasos de rueda y vuelve al modo automático tras 550 ms. Necesita `cmake`, `make`, `gcc`, `folio`, `qt6-declarative` y `python`. Antes de reemplazar la copia del usuario prueba las vistas de columnas, lista y grilla en el Folio instalado. No modifica el binario ni el tema.
+
+Con el complemento instalado, **Super + Shift + F** abre Folio y **Super + Alt + Shift + F** lo abre en la carpeta de la terminal. Se conservan los eventos del touchpad, el arrastre y el zoom de Folio. Una ventana ya abierta sigue con la versión que cargó al arrancar. Repetí la instalación tras actualizar Qt o Folio.
+
+Para desactivarlo, mové `generic/libfolio-scroll.so` fuera de `${XDG_DATA_HOME:-$HOME/.local/share}/system-config/folio-scroll/`. Los accesos siguen abriendo Folio directamente. La carpeta conserva ese nombre porque los lanzadores ya instalados apuntan ahí.

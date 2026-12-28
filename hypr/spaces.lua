@@ -24,6 +24,8 @@ assert(loadfile(directory .. "/workspace-policy.lua"))(options.floating_only)
 assert(loadfile(directory .. "/desktop-actions.lua"))(family, options.floating_only, has_widget)
 dofile(directory .. "/flameshot.lua")
 dofile(directory .. "/agent-console.lua")
+dofile(directory .. "/disable-zoom.lua")
+dofile(directory .. "/folio.lua")
 -- Geometría de ventanas flotantes y traslado a escritorios en mosaico.
 dofile(directory .. "/floating-full-width.lua")
 dofile(directory .. "/fullscreen-focus.lua")
