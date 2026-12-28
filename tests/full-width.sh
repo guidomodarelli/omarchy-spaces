@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # En Hyprland de prueba, con una ventana flotante con barra de título.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" --windows 1 "$0" "$@"
+fi
 geometry() { hyprctl -j activewindow | jq -ce '[.address,.at,.size]'; }
 frame() {
   for property in border_size rounding no_shadow; do

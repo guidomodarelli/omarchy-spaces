@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# En una sesión de prueba con ventanas flotantes, como overview-preview.sh.
-# El ejercicio distribuye dos ventanas, mueve el separador y rompe el grupo.
+# Distribuye dos ventanas, mueve el separador y rompe el grupo.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" --windows 3 "$0" "$@"
+fi
 overview() { omarchy-shell gmodarelli.spaces status; }
 workspace=$(overview | jq -er 'select(.opened == false and .windows >= 2) | .workspace')
 hyprctl -j getoption input:resolve_binds_by_sym | jq -e '.bool' >/dev/null

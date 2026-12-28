@@ -199,13 +199,15 @@ omarchy plugin validate .
 
 Las pruebas automáticas crean un directorio personal y un bus D-Bus privados sin activación de portales. Para otras pruebas de agentes usá `bash extras/test-session/run.sh <comando>`. En una sesión con systemd de usuario, el lanzador agrupa los procesos en una unidad `spaces-test-<uuid>.scope`. El instalador de escritorio enlaza un filtro para que Omarchy omita solo los avisos de caída de esas unidades. Los fallos quedan en el journal y se conservan las alertas de memoria. El filtro entra en vigor al iniciar sesión o al ejecutar `systemctl --user daemon-reload` y `systemctl --user try-restart omarchy-crash-watch`. Para desactivarlo, reemplazá el enlace `~/.config/systemd/user/omarchy-crash-watch.service.d/50-spaces.conf` por un enlace a `/dev/null` y repetí esos comandos.
 
+`bash tests/animation-timing.sh` mide cuánto tarda en dibujarse cada cuadro de las animaciones con 40 ventanas y 8 escritorios. Falla si la mitad de los cuadros de alguna lleva 4 ms o más.
+
 `bash tests/overview-backdrop.sh` mide en un Hyprland privado que la ventana real no se vea detrás de la que se achica al abrir o cerrar la vista con el dedo, restaurar un grupo o deslizar entre escritorios.
 
-`bash tests/glass-session.sh` y `bash tests/titlebars.sh` arrancan Hyprland en Sway headless con GLES2. Si la pantalla virtual no arranca, abren una ventana anidada en el escritorio disponible. Los errores de las comprobaciones no activan ese respaldo. Los scripts interactivos siguientes requieren preparar un escritorio de prueba.
+`bash tests/glass-session.sh` y `bash tests/titlebars.sh` arrancan Hyprland en Sway headless con GLES2. Si la pantalla virtual no arranca, abren una ventana anidada en el escritorio disponible. Los errores de las comprobaciones no activan ese respaldo. Las pruebas que siguen usan `tests/desktop-session.sh`: preparan solas un Hyprland privado con los atajos de Omarchy, Spaces, un teclado, un puntero y las ventanas que necesitan, sin tocar tu escritorio. Con `ANIMATIONS=false` corren sin animaciones y con `SPACES_TRACE=1` muestran cada paso.
 
-En un entorno de prueba de Hyprland con al menos tres ventanas flotantes, `wtype` y `input.resolve_binds_by_sym` activado, `tests/overview-preview.sh` comprueba el orden de las ventanas, la confirmación, la cancelación y las interrupciones durante el zoom y el fundido. Se puede ejecutar con las animaciones activadas o desactivadas.
+`bash tests/overview-preview.sh` comprueba el orden de las ventanas, la confirmación, la cancelación y las interrupciones durante el zoom y el fundido.
 
-Con `foot`, dos ventanas en el escritorio activo y otro escritorio en el mismo monitor, `bash tests/overview-reorder.sh` comprueba que las tarjetas quedan quietas al reordenar el escritorio que se está viendo y que una ventana nueva aparece en su lugar.
+`bash tests/overview-reorder.sh` comprueba que las tarjetas quedan quietas al reordenar el escritorio que se está viendo y que una ventana nueva aparece en su lugar.
 
 Consultá el estado con `omarchy-shell gmodarelli.spaces status` y `omarchy-shell gmodarelli.spaces.slide status`. Si después de recargar los plugins sigue apareciendo la versión anterior, ejecutá `omarchy restart shell`. Para cambios en los atajos, ejecutá también `hyprctl reload`.
 
@@ -227,7 +229,7 @@ Con `omarchy-hyprland-titlebars` 0.7.4, ejecutá `bash extras/titlebars/build.sh
 
 Si antes cargabas estos módulos desde system-config, quitá sus cuatro líneas de bindings.lua al actualizar. El setup de system-config lo hace automáticamente.
 
-La prueba de traslado requiere `floating_only = false` y una recarga con `hyprctl reload`. Prepará un escritorio en mosaico en el mismo monitor. Desde un escritorio flotante ejecutá `bash tests/floating-move.sh 4` con el número del destino.
+`bash tests/floating-move.sh` comprueba el traslado de una ventana flotante a un escritorio en mosaico, en una sesión privada.
 
 ### Distribuir ventanas y recuperar grupos
 
@@ -260,9 +262,9 @@ Con foco por clic (`input.follow_mouse = 0`), el observador también devuelve el
 
 Si están instalados Sway y Quickshell en Omarchy, la misma suite ejecuta el plugin en una sesión Wayland aislada para simular respuestas tardías del compositor.
 
-En un escritorio de prueba con dos o más ventanas flotantes, `wtype` y `input.resolve_binds_by_sym` activado, `bash tests/snap-keyboard.sh` distribuye dos ventanas en mitades y recupera el grupo mientras se vuelve a abrir **Super + Tab**. En el mismo escritorio, con `foot`, `grim` e ImageMagick, `bash tests/overview-cancel.sh` comprueba que cancelar **Super + Tab** con **Esc** deja delante y con el foco la ventana que ya estaba activa.
+`bash tests/snap-keyboard.sh` distribuye dos ventanas en mitades y recupera el grupo mientras se vuelve a abrir **Super + Tab**. `bash tests/overview-cancel.sh` comprueba que cancelar **Super + Tab** con **Esc** deja delante y con el foco la ventana que ya estaba activa.
 
-En un escritorio de prueba vacío, con el observador cargado, Qt 6, `c++`, `wtype`, foco por clic y `input.resolve_binds_by_sym` activado, `bash tests/snap-cursor.sh` comprueba que el puntero llegue a la otra ventana y a sus controles sin cambiar el foco del teclado. Prueba mitades y tres columnas.
+`bash tests/snap-cursor.sh` comprueba que el puntero llegue a la otra ventana y a sus controles sin cambiar el foco del teclado. Prueba mitades y tres columnas.
 
 ## Perfil Familiar y menú Inicio
 

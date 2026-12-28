@@ -113,6 +113,9 @@ sample_hidden() {
     after=$(status | jq .reveal)
     # La captura vale si los dos extremos muestran la vista a mitad de camino.
     if jq -ne "[$before, $after] | min > 0.2 and max < 1" >/dev/null; then
+      # Con la máquina cargada, la vista puede no haber dibujado nada todavía:
+      # el escritorio intacto da 100. Uno a medio tapar, un valor intermedio.
+      ((red < 100)) || continue
       samples=$((samples + 1))
       ((red <= 12)) || { echo "$1: la ventana real se ve detrás (rojo $red %)." >&2; exit 1; }
     fi

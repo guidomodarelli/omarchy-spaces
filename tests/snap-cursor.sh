@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Con Hyprland y Spaces en un escritorio de prueba vacío, con foco por clic.
 # Verificar el destino real del puntero sin depender del tema de cursores.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" "$0" "$@"
+fi
 hyprctl -j getoption input:follow_mouse | jq -e '.int == 0' >/dev/null
 hyprctl -j getoption input:resolve_binds_by_sym | jq -e '.bool' >/dev/null
 hyprctl -j plugins list | jq -e 'any(.name == "spaces-drag")' >/dev/null

@@ -861,7 +861,7 @@ Item {
       const thumbnail = item.thumbnailItem
       if (thumbnail.width <= 0 || thumbnail.height <= 0) return null
       const corner = thumbnail.mapToItem(zoomLayer, 0, 0)
-      return Qt.rect(corner.x, corner.y, thumbnail.width, thumbnail.height)
+      return Qt.rect(corner.x, corner.y, thumbnail.width * thumbnail.growth, thumbnail.height * thumbnail.growth)
     }
     return null
   }
@@ -1214,10 +1214,12 @@ Item {
     // Behind the picker, the blurred desktop background instead of the real
     // windows, with a dark veil so the cards are legible. With no resolved
     // background only the veil remains, more opaque, over the desktop. In grid
-    // it appears together with the grid, so at first the real windows show.
+    // it appears together with the grid, once the real windows are covered.
     Item {
       anchors.fill: parent
-      opacity: root.reveal
+      // Translúcido y sin la capa de arriba, dejaría ver las ventanas reales
+      // detrás de sus miniaturas si las capturas tardan.
+      opacity: root.gridOpen && !desktopCover.covering ? 0 : root.reveal
 
       Image {
         id: backdropImage
@@ -1444,6 +1446,7 @@ Item {
               visible: thumbnail.visible
               opacity: thumbnail.opacity
               scale: thumbnail.scale
+              transform: Scale { origin.x: thumbnail.width / 2; xScale: thumbnail.growth; yScale: thumbnail.growth }
               radius: thumbnail.radius
               compact: true
               selected: space.dropTarget || space.current
@@ -1455,9 +1458,13 @@ Item {
               id: thumbnail
               visible: root.spacesReveal > 0
               opacity: root.spacesReveal
+              // Crece escalada, sin cambiar de tamaño: así no se vuelven a
+              // crear las texturas de cada escritorio en todos los cuadros.
+              readonly property real growth: 0.6 + 0.4 * root.spacesReveal
               x: Math.round((parent.width - width) / 2)
-              width: Math.round(spacesBar.thumbnailWidth * (0.6 + 0.4 * root.spacesReveal))
-              height: Math.round(spacesBar.thumbnailHeight * (0.6 + 0.4 * root.spacesReveal))
+              width: spacesBar.thumbnailWidth
+              height: spacesBar.thumbnailHeight
+              transform: Scale { origin.x: thumbnail.width / 2; xScale: thumbnail.growth; yScale: thumbnail.growth }
               radius: 8
               color: space.info.isNew ? "#26313e" : "#141a22"
               scale: space.dropTarget ? 1.06 : 1
@@ -1517,7 +1524,7 @@ Item {
               visible: !space.info.isNew && !space.removing && root.spacesReveal > 0 && (spacePointer.containsMouse || removePointer.containsMouse)
               enabled: visible && root.spaces.filter(item => !item.isNew).length > 1
               opacity: enabled ? 1 : 0.4
-              x: thumbnail.x - width / 3
+              x: thumbnail.x + thumbnail.width * (1 - thumbnail.growth) / 2 - width / 3
               y: thumbnail.y - height / 3
               width: 22
               height: 22
@@ -1947,10 +1954,20 @@ Item {
               hovered: card.hovered
             }
 
+            // El recorte se dibuja una vez al tamaño de la ventana real y la
+            // placa lo escala. Si cambiara de tamaño con el dedo, cada
+            // ventana volvería a crear sus texturas en todos los cuadros.
             CaptureFrame {
-              anchors.fill: parent
+              id: captureFrame
+              readonly property real shrink: flyingWindow.width / Math.max(1, width)
+              width: flyingWindow.startWidth
+              height: flyingWindow.startHeight
+              transform: Scale {
+                xScale: captureFrame.shrink
+                yScale: flyingWindow.height / Math.max(1, captureFrame.height)
+              }
               captured: preview.hasContent
-              radius: flyingWindow.radius
+              radius: flyingWindow.radius / Math.max(0.01, shrink)
               WindowCapture {
                 id: preview
                 anchors.fill: parent

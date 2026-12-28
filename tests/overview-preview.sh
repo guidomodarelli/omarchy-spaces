@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Ejecutar en una sesión de prueba de Hyprland con tres o más ventanas flotantes.
-# wtype emplea su propio mapa de teclas, por eso requiere resolve_binds_by_sym.
+# Orden, confirmación, cancelación e interrupciones de la vista previa.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" --windows 3 "$0" "$@"
+fi
 
 overview() { omarchy-shell gmodarelli.spaces status; }
 workspace=$(overview | jq -er 'select(.opened == false and .windows >= 3) | .workspace')

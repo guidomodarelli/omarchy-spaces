@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# En Hyprland de prueba. Dos superficies opacas de distinto color permiten
+# Dos superficies opacas de distinto color permiten
 # detectar si una miniatura tapa a la activa aunque nunca haya tomado el foco.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" "$0" "$@"
+fi
 overview() { omarchy-shell gmodarelli.spaces status; }
 toggle_grid() { wtype -M logo -P Super_L -s 40 -k Tab -s 40 -p Super_L -m logo; }
 workspace=$(overview | jq -er 'select(.opened == false and .workspace > 0) | .workspace')

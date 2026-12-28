@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Ejecutar en una sesión de prueba de Hyprland con foot, dos o más ventanas en
-# el escritorio activo y otro escritorio en el mismo monitor.
 # Las tarjetas deben quedarse quietas al reordenar el escritorio que se ve, y
 # una ventana nueva debe aparecer en su lugar, sin volar desde la esquina.
 set -euo pipefail
+if [[ ${SPACES_DESKTOP:-} != ready ]]; then
+  exec bash "$(dirname "$0")/desktop-session.sh" --windows 2 --other-desktop 2 "$0" "$@"
+fi
 
 overview() { omarchy-shell gmodarelli.spaces status; }
 samples=$(mktemp)
