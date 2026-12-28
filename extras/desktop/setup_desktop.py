@@ -1,4 +1,5 @@
 """Activa los valores de Spaces que aún no tienen una preferencia local."""
+import copy
 import fcntl
 import json
 import os
@@ -9,13 +10,16 @@ import tempfile
 import tomllib
 
 if __package__:
-    from .switch_profile import SPACES_WIDGET, bar_widgets, family_layout, place_tools, write_json
+    from .switch_profile import SPACES_WIDGET, bar_widgets, family_layout, is_family, update_family, write_json
 else:
-    from switch_profile import SPACES_WIDGET, bar_widgets, family_layout, place_tools, write_json
+    from switch_profile import SPACES_WIDGET, bar_widgets, family_layout, is_family, update_family, write_json
 
 ASSETS = Path(__file__).resolve().parent
 TASKBAR = "gmodarelli.taskbar"
 MENU = "omarchy-menu.jsonc"
+# Marca de que este equipo ya recibió el perfil Familiar.
+ACTIVATED = ".family-activated"
+PINNED_APPS = ("com.anthropic.Claude",)
 
 
 def write_text(path, text):
@@ -59,51 +63,68 @@ def glass_settings(original):
     return original
 
 
-def standard_layout(layout):
-    """Ignora únicamente los reemplazos que realiza el instalador de widgets."""
-    ignored = [{"id": name} for name in ("omarchy.workspaces", SPACES_WIDGET, TASKBAR)]
-    groups = {}
-    for group, widgets in layout.items():
-        if group != "tray":
-            groups[group] = [widget for widget in widgets if widget not in ignored]
-    return groups
+def apply_glass(layout, defaults):
+    """Pone el cristal solo donde sigue el fondo de fábrica de Omarchy."""
+    for name in ("bar", "dock"):
+        settings = layout[name]
+        if settings.get("background") == defaults[name].get("background") and not (
+                "transparent" in settings or "backdrop" in settings):
+            settings["background"] = "glassy"
+
+
+def pin_installed_apps(dock):
+    """Suma al dock las aplicaciones habituales que ya están instaladas."""
+    data = os.getenv("XDG_DATA_HOME") or str(Path.home() / ".local/share")
+    system = os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    folders = [Path(folder) for folder in [data, *system.split(":")] if folder]
+    pinned = dock.get("pinned")
+    if not isinstance(pinned, list):
+        return
+    for app in PINNED_APPS:
+        if app not in pinned and any((folder / f"applications/{app}.desktop").is_file() for folder in folders):
+            pinned.append(app)
 
 
 def configure_layout(config, defaults, profiles):
+    """Activa Familiar una vez por equipo, sin importar cómo estaba la barra.
+
+    El diseño anterior queda en Personal. La marca se escribe al final: si se
+    interrumpe, la próxima ejecución repite el paso, y si después se elige
+    Personal o se edita la barra, se respeta esa decisión.
+    """
     settings = json.loads(config.read_text())
-    bar = settings["bar"]
-    dock = settings.get("dock", {})
-    saved = profiles / "personal.json"
-    pending = profiles / ".setup-pending"
-    previous_layout = {"bar": bar, "dock": dock}
-    # Si se interrumpió entre el respaldo y la activación, reanudar solo
-    # cuando la barra sigue idéntica a la copia que acabamos de guardar.
-    if ((profiles / "family.json").exists()
-            or (saved.exists() and (not pending.exists() or json.loads(saved.read_text()) != previous_layout))
-            or bar.get("position", "top") != "top"
-            or standard_layout(bar["layout"]) != standard_layout(defaults["bar"]["layout"])):
-        pending.unlink(missing_ok=True)
+    previous = {"bar": settings["bar"], "dock": settings.get("dock", {})}
+    activated = profiles / ACTIVATED
+    first_time = not activated.exists()
+    if is_family(previous["bar"]):
+        layout = copy.deepcopy(previous)
+    elif first_time:
+        saved = profiles / "family.json"
+        layout = json.loads(saved.read_text()) if saved.exists() else None
+        if layout and is_family(layout["bar"]):
+            # El dock fijado es del equipo, no de un perfil guardado hace tiempo.
+            if "pinned" in previous["dock"]:
+                layout["dock"]["pinned"] = list(previous["dock"]["pinned"])
+        else:
+            layout = copy.deepcopy(family_layout(previous["bar"], previous["dock"]))
+            for name in ("bar", "dock"):
+                # Mismo acabado en todos los equipos. El anterior queda en Personal.
+                for key in ("transparent", "backdrop"):
+                    layout[name].pop(key, None)
+                layout[name]["background"] = "glassy"
+            # Si se instaló solo Spaces, no habilitar un widget de otro plugin.
+            if not any(item.get("id") == TASKBAR for item in bar_widgets(previous["bar"])):
+                layout["bar"]["layout"]["left"] = [{"id": SPACES_WIDGET, "spacesFamily": True}]
+        write_json(profiles / "personal.json", previous)
+    else:
         return
-    layout = family_layout(bar, dock)
-    # Si se instaló solo Spaces, no habilitar un widget de otro plugin.
-    if not any(item.get("id") == TASKBAR for item in bar_widgets(bar)):
-        layout["bar"]["layout"]["left"] = [{"id": SPACES_WIDGET, "spacesFamily": True}]
-    place_tools(layout["bar"])
-    for name, previous in (("bar", bar), ("dock", dock)):
-        target = layout[name]
-        if previous.get("background") == defaults[name].get("background") and not (
-                "transparent" in previous or "backdrop" in previous):
-            target["background"] = "glassy"
-        elif "background" in previous:
-            target["background"] = previous["background"]
-    for key in ("position", "visibility"):
-        if key in dock:
-            layout["dock"][key] = dock[key]
-    if not saved.exists():
-        pending.touch()
-        write_json(saved, previous_layout)
-    write_json(config, {**settings, **layout})
-    pending.unlink(missing_ok=True)
+    update_family(layout["bar"])
+    if first_time:
+        apply_glass(layout, defaults)
+        pin_installed_apps(layout["dock"])
+    if layout != previous:
+        write_json(config, {**settings, **layout})
+    activated.touch()
 
 
 def enable_test_filter(config):
