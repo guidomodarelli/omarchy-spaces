@@ -3,19 +3,32 @@
 # de la que se achica. Mide píxeles en un Hyprland privado.
 set -euo pipefail
 if [[ ${SPACES_TEST_SESSION:-} != private ]]; then
-  exec bash "$(dirname "$0")/../extras/test-session/run.sh" bash "$0" "$@"
+  # Con y sin animaciones, cada una en su propia sesión.
+  runs=()
+  for animations in true false; do
+    ANIMATIONS=$animations bash "$(dirname "$0")/../extras/test-session/run.sh" bash "$0" "$@" &
+    runs+=("$!")
+  done
+  result=0
+  for run in "${runs[@]}"; do wait "$run" || result=1; done
+  exit "$result"
 fi
 cd "$(dirname "$0")/.."
 source tests/headless-parent.sh
 export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" QT_QPA_PLATFORM=wayland
-cat > "$XDG_RUNTIME_DIR/hyprland.lua" <<'LUA'
+cat > "$XDG_RUNTIME_DIR/hyprland.lua" <<LUA
 hl.monitor({ output = "", mode = "1200x800@60", position = "0x0", scale = 1 })
-hl.config({ animations = { enabled = false }, input = { follow_mouse = 0 }, general = { border_size = 0 },
+hl.config({ animations = { enabled = ${ANIMATIONS:-true} }, input = { follow_mouse = 0 }, general = { border_size = 0 },
   decoration = { shadow = { enabled = false } } })
 hl.window_rule({ match = { class = "^prueba$" }, float = true, size = {1000, 640}, move = {100, 100} })
+dofile("$OMARCHY_PATH/default/hypr/bootstrap.lua")
+require("default.hypr.helpers")
+require("default.hypr.gestures")
+loadfile("$PWD/hypr/overview.lua")(dofile("$PWD/hypr/modifier-release.lua"))
 LUA
 start_compositor
-[[ -z $(hyprctl configerrors) ]]
+errors=$(hyprctl configerrors)
+[[ -z $errors ]] || { echo "$errors" >&2; exit 1; }
 
 # Fondo azul liso y ventana roja: cualquier rojo fuera de la miniatura delata a la real.
 mkdir -p "$HOME/.local/state/omarchy/current"
@@ -59,7 +72,11 @@ for attempt in {1..60}; do
   if hyprctl -j clients | jq -e 'any(.[]; .class == "prueba" and .size == [1000, 640])' >/dev/null; then break; fi
   sleep .05
 done
-sleep .4
+# Con animaciones, la ventana termina de entrar después de tener su tamaño.
+for attempt in {1..60}; do
+  (($(red_at_corner) < 100)) || break
+  sleep .05
+done
 (($(red_at_corner) == 100)) || { echo "La ventana de prueba no quedó en su lugar." >&2; exit 1; }
 
 check_gestures() {
@@ -85,6 +102,53 @@ check_gestures() {
   (($(red_at_corner) == 100)) || { echo "$1: la ventana real no volvió a verse al cerrar." >&2; exit 1; }
 }
 check_gestures "Imagen de fondo"
+
+# Invertir el recorrido antes de que termine. La ventana real sigue tapada en
+# los cuadros intermedios y el resultado no cambia al vencer la animación vieja.
+sample_hidden() {
+  local before after red
+  for attempt in {1..8}; do
+    before=$(status | jq .reveal)
+    red=$(red_at_corner)
+    after=$(status | jq .reveal)
+    # La captura vale si los dos extremos muestran la vista a mitad de camino.
+    if jq -ne "[$before, $after] | min > 0.2 and max < 1" >/dev/null; then
+      samples=$((samples + 1))
+      ((red <= 12)) || { echo "$1: la ventana real se ve detrás (rojo $red %)." >&2; exit 1; }
+    fi
+  done
+}
+samples=0
+for round in 1 2 3; do
+  swipe up start 0
+  swipe up finish 1
+  sample_hidden "Apertura $round"
+  swipe down start 0
+  swipe down finish 1
+  sleep .05
+  swipe up start 0
+  swipe up finish 1
+  sample_hidden "Cierre invertido $round"
+  sleep .8
+  status | jq -e '.opened and (.closing | not) and .reveal == 1' >/dev/null ||
+    { echo "El cierre interrumpido se impuso a la reapertura: $(status)" >&2; exit 1; }
+  check_hidden "Reapertura $round"
+  swipe down start 0
+  swipe down finish 1
+  sleep .05
+  swipe up start 0
+  swipe up finish 1
+  sleep .05
+  swipe down start 0
+  swipe down finish 1
+  sleep .8
+  status | jq -e '.opened == false and .reveal == 0' >/dev/null ||
+    { echo "La apertura interrumpida se impuso al cierre: $(status)" >&2; exit 1; }
+  (($(red_at_corner) == 100)) || { echo "La ventana real no volvió tras interrumpir." >&2; exit 1; }
+done
+if [[ ${ANIMATIONS:-true} == true ]]; then
+  ((samples > 0)) || { echo "No se capturó ningún cuadro intermedio de la animación." >&2; exit 1; }
+fi
 
 # Restaurar un grupo también acerca las miniaturas a sus ventanas reales.
 address=$(hyprctl -j clients | jq -r '.[] | select(.class == "prueba") | .address')
@@ -122,4 +186,4 @@ swipe down finish 1
 await '.opened == false'
 sleep .2
 check_gestures "Video de fondo"
-echo "Fondo de la vista de tareas verificado"
+echo "Fondo de la vista de tareas verificado (animaciones: ${ANIMATIONS:-true}, cuadros intermedios: $samples)"
