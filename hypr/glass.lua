@@ -16,8 +16,14 @@ if profile.passes > 0 then
     blur = true,
     ignore_alpha = 0.55,
   })
-  hl.animation({ leaf = "windowsIn", enabled = true, speed = 2.3, bezier = "easeOutQuint", style = "popin 95%" })
-  hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.3, bezier = "almostLinear", style = "popin 97%" })
+  hl.animation({ leaf = "windowsIn", enabled = true, speed = 3.6, bezier = "easeOutQuint", style = "popin 86%" })
+  hl.animation({ leaf = "windowsOut", enabled = true, speed = 2.2, bezier = "almostLinear", style = "popin 90%" })
+  -- El fundido acompaña al zoom: si terminara antes, taparía el recorrido.
+  hl.animation({ leaf = "fadeIn", enabled = true, speed = 2, bezier = "almostLinear" })
+  hl.animation({ leaf = "fadeOut", enabled = true, speed = 2.2, bezier = "almostLinear" })
+  -- Menús y paneles se iban en una décima, sin que se notara el cierre.
+  hl.animation({ leaf = "layersOut", enabled = true, speed = 1.9, bezier = "almostLinear", style = "fade" })
+  hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.8, bezier = "almostLinear" })
   hl.animation({ leaf = "border", enabled = true, speed = 1.8, bezier = "quick" })
 end
 

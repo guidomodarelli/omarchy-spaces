@@ -35,7 +35,7 @@ before=$(windows)
 jq -e 'length >= 3 and all(.floating)' <<<"$before" >/dev/null
 origin=$(active)
 preview='.opened and .mode == "single" and .previews == 1 and (.placed | length) == 1
-  and .reveal == 1 and .previewScale == 0.94 and (.previewZooming | not)
+  and .reveal == 1 and .previewScale == 0.92 and (.previewZooming | not)
   and .previewOpacity == 1 and .previewDesktopReady and (.backdropReady | not)'
 closed='.opened == false and .previews == 0 and .previewOpacity == 0 and (.previewZooming | not)'
 animations=$(hyprctl -j getoption animations:enabled | jq '.bool')
@@ -100,7 +100,7 @@ chosen=$(wait_for_state "$preview and .selectedAddress != \"$first\"" | jq -er '
 if [[ $animations == true ]]; then
   # El foco ya cambió durante la vuelta. El escritorio sigue ampliándose
   # desde la escala visible y la capa ya no retiene el teclado.
-  wait_for_state '.closing and .previewReturning and .previewScale > 0.94 and .previewScale < 1' >/dev/null
+  wait_for_state '.closing and .previewReturning and .previewScale > 0.92 and .previewScale < 1' >/dev/null
   [[ $(active) == "$chosen" && $(hyprctl submap) == default ]]
 fi
 wait "$typing"

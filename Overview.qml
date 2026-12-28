@@ -80,7 +80,7 @@ Item {
   property bool spacesExpanded: false
   property real spacesReveal: spacesExpanded ? 1 : 0
   Behavior on spacesReveal { NumberAnimation { duration: Commons.Style.duration(root.spacesDuration); easing.type: Easing.OutCubic } }
-  readonly property int spacesDuration: 260
+  readonly property int spacesDuration: 340
   // Upward swipe with the grid already open: enlarges the bar.
   property bool spacesSwipe: false
   readonly property var monitorName: Hyprland.focusedMonitor?.name ?? ""
@@ -200,7 +200,7 @@ Item {
   property real swipeOrigin: 0
   readonly property bool swipeClosing: swipeDirection === "down"
   // Duration of the grid transition, in milliseconds.
-  readonly property int revealDuration: 380
+  readonly property int revealDuration: 460
   // Tramo de reveal en el que el fondo termina de tapar las ventanas reales.
   readonly property real coverReveal: 0.06
   // Minimum finger travel for the grid to stay open (or close) on release;
@@ -286,7 +286,7 @@ Item {
     revealAnimation.stop()
     revealAnimation.to = target
     // A partial stretch (the finger let go midway) takes proportionally less.
-    revealAnimation.duration = Commons.Style.duration(Math.max(120, revealDuration * Math.abs(target - reveal)))
+    revealAnimation.duration = Commons.Style.duration(Math.max(180, revealDuration * Math.abs(target - reveal)))
     revealAnimation.start()
   }
 
@@ -1177,8 +1177,10 @@ Item {
       readonly property var hyprlandMonitor: root.targetScreen ? Hyprland.monitorFor(root.targetScreen) : null
       readonly property bool fullscreen: root.windows.some(window => window.lastIpcObject?.fullscreen === 2)
       readonly property var insets: fullscreen ? [0, 0, 0, 0] : hyprlandMonitor?.lastIpcObject?.reserved ?? [0, 0, 0, 0]
-      // Un video no se puede dibujar acá: queda el color de los escritorios.
+      // Un video o una imagen dañada no se pueden dibujar acá: queda el color
+      // de los escritorios.
       readonly property bool backgroundReady: root.backgroundSource == "" || sharpBackground.status === Image.Ready
+        || sharpBackground.status === Image.Error
       // Sin todas las capturas, taparlas dejaría un hueco. Una vez cubiertas
       // no se vuelve atrás: una ventana nueva las mostraría un instante.
       property bool covering: false

@@ -16,7 +16,7 @@ Item {
   readonly property bool light: Commons.Color.background.hslLightness > 0.5
   readonly property color tint: light ? Qt.lighter(Commons.Color.background, 1.1) : Qt.darker(Commons.Color.background, 1.55)
   readonly property color ink: light ? Qt.darker(Commons.Color.foreground, 1.25) : Qt.lighter(Commons.Color.foreground, 1.12)
-  readonly property int motion: Commons.Style.duration(135)
+  readonly property int motion: Commons.Style.duration(200)
   clip: true
 
   function choose(window) {
