@@ -1,4 +1,6 @@
-o.rebind("SUPER + ALT + X", "Capturar una región con Flameshot", "flameshot gui")
+for _, keys in ipairs({ "SUPER + ALT + X", "SUPER + SHIFT + X" }) do
+  o.rebind(keys, "Capturar una región con Flameshot", "flameshot gui")
+end
 
 -- Registrar la flotación en Omarchy evita el tamaño genérico de 1100 px.
 o.window("^flameshot$", { float = true })

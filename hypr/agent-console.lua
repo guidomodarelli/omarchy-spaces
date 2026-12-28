@@ -64,6 +64,15 @@ hl.on("layer.opened", function(layer)
   if pending and layer.namespace == "omarchy-spaces-overview" then pending.show = false end
 end)
 
+-- Omarchy también puede abrir la consola vacía, con su selector de agentes. Si
+-- el panel se cierra sin elegir uno, el oscurecido de la consola taparía el
+-- escritorio: cerrarla junto con el panel.
+hl.on("layer.closed", function(layer)
+  if not layer or layer.namespace ~= "omarchy-keyboard-panel" then return end
+  local console = hl.get_workspace(console_name)
+  if console and console.visible and console.is_empty then hl.dispatch(toggle) end
+end)
+
 function o.spaces_console()
   local console = hl.get_workspace(console_name)
   if console and (console.visible or not console.is_empty) then

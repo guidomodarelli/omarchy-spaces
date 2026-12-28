@@ -1,0 +1,9 @@
+#!/bin/sh
+# Pasar -plugin sólo al explorador. Un proceso que abra desde Folio nunca
+# recibe una orden de activar el complemento a través del entorno.
+directory=$(dirname -- "$0")
+if [ -r "$directory/generic/libfolio-scroll.so" ]; then
+    export QT_PLUGIN_PATH="$directory${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+    exec /usr/bin/folio -plugin folio-scroll "$@"
+fi
+exec /usr/bin/folio "$@"
