@@ -1,0 +1,10 @@
+[Unit]
+Description=Detectar cambios en los lanzadores del dock
+
+[Path]
+PathChanged=%h/.local/share/applications
+PathChanged=/usr/share/applications
+PathChanged=/usr/local/share/applications
+
+[Install]
+WantedBy=default.target

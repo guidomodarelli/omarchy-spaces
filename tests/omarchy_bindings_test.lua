@@ -26,7 +26,7 @@ hl = {
   dsp = { workspace = { toggle_special = function(name) return "toggle " .. name end } },
 }
 local getenv = os.getenv
-os.getenv = function(name) return name == "XDG_DATA_HOME" and data or getenv(name) end
+os.getenv = function(name) return (name == "XDG_DATA_HOME" or name == "XDG_CONFIG_HOME") and data or getenv(name) end
 
 dofile("hypr/flameshot.lua")
 assert(bound["SUPER + ALT + X"] == "flameshot gui" and bound["SUPER + SHIFT + X"] == "flameshot gui",
@@ -45,6 +45,17 @@ os.execute("rm -r '" .. data .. "'")
 assert(bound["SUPER + SHIFT + F"]:find(folder .. "/folio", 1, true), "Con el lanzador, el atajo debe usarlo")
 assert(bound["SUPER + ALT + SHIFT + F"]:find("omarchy-cmd-terminal-cwd", 1, true),
   "El segundo atajo debe abrir la carpeta de la terminal")
+
+-- El botón de encendido solo cambia donde está instalado el aviso de huella.
+local layer_rule
+hl.layer_rule = function(rule) layer_rule = rule end
+dofile("hypr/fingerprint.lua")
+assert(not bound["XF86PowerOff"] and not layer_rule, "Sin el aviso no debe cambiar el botón de encendido")
+assert(os.execute("mkdir -p '" .. data .. "/sudo-fingerprint' && touch '" .. data .. "/sudo-fingerprint/monitor.py'"))
+dofile("hypr/fingerprint.lua")
+os.execute("rm -r '" .. data .. "'")
+assert(bound["XF86PowerOff"]:find("omarchy-shell lock wake", 1, true), "Bloqueado, el botón debe reactivar el lector")
+assert(layer_rule.match.namespace == "^sudo-fingerprint$" and layer_rule.blur, "El aviso debe desenfocar el fondo")
 
 dofile("hypr/agent-console.lua")
 local function close_layer(namespace)

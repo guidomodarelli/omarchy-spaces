@@ -11,6 +11,16 @@ end
 assert(not pcall(options, { halo_opacity = 101 }))
 assert(not pcall(options, { border_size = 21 }))
 assert(not pcall(options, { floating_only = "false" }))
+assert(not pcall(options, { focus_follows_mouse = 1 }))
+
+-- El foco por clic se aplica salvo que se pida conservar el de Omarchy.
+local mouse_focus = assert(loadfile("hypr/mouse-focus.lua"))
+local mouse_config
+hl = { config = function(values) mouse_config = values end }
+mouse_focus(options({ focus_follows_mouse = true }))
+assert(mouse_config == nil)
+mouse_focus(defaults)
+assert(mouse_config.input.follow_mouse == 0 and mouse_config.cursor.no_warps)
 
 -- Simular solo la API externa de Hyprland y el cargador de modos de Omarchy.
 local rules, events, removed, commands = {}, {}, {}, {}

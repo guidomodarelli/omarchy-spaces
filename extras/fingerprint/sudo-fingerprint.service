@@ -1,0 +1,13 @@
+[Unit]
+Description=Aviso de huella para sudo en Omarchy
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I %E/sudo-fingerprint/monitor.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

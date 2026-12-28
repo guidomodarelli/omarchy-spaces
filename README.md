@@ -342,3 +342,25 @@ Spaces quita los atajos de Omarchy para acercar la pantalla (**Super + Ctrl + Z*
 Con el complemento instalado, **Super + Shift + F** abre Folio y **Super + Alt + Shift + F** lo abre en la carpeta de la terminal. Se conservan los eventos del touchpad, el arrastre y el zoom de Folio. Una ventana ya abierta sigue con la versión que cargó al arrancar. Repetí la instalación tras actualizar Qt o Folio.
 
 Para desactivarlo, mové `generic/libfolio-scroll.so` fuera de `${XDG_DATA_HOME:-$HOME/.local/share}/system-config/folio-scroll/`. Los accesos siguen abriendo Folio directamente. La carpeta conserva ese nombre porque los lanzadores ya instalados apuntan ahí.
+
+### Foco del mouse
+
+El foco cambia con un clic, no al pasar el mouse por encima, y el puntero no salta al cambiar de ventana con el teclado. Para conservar los valores de Omarchy, definí antes de cargar Spaces:
+
+```lua
+omarchy_spaces_options = { focus_follows_mouse = true }
+```
+
+### Ventanas nuevas desde el dock
+
+`bash extras/dock/install.sh` activa un servicio de usuario que agrega `X-Omarchy-Dock-Click=new` a los lanzadores visibles, al iniciar sesión y cada vez que cambian. Conserva los lanzadores locales y actualiza o retira las copias de sistema mientras nadie las edite. Claude Desktop sin argumentos abre una ventana de Code. Con `--folio-only` mantiene al día solo el lanzador de Folio, que hace falta después de instalar su complemento.
+
+### Enlaces en el escritorio actual
+
+`bash extras/links/install.sh` hace que los enlaces se abran en el escritorio donde estás. Si ahí no hay una ventana del navegador, abre una nueva. Sin una URL, en modo privado o fuera de Hyprland se conserva el comportamiento de Omarchy.
+
+### Aviso de huella
+
+En los equipos con lector y huellas registradas, `bash extras/fingerprint/install.sh` activa un aviso en pantalla cuando `sudo` espera la huella. Necesita `python-gobject` y `quickshell`. No modifica `sudo` ni PAM. Con el aviso instalado, el botón de encendido reactiva el lector si la sesión está bloqueada; si no, abre el menú de energía como siempre.
+
+Ejecutá estos tres instaladores desde `~/.config/omarchy/plugins/gmodarelli.spaces`: los lanzadores y servicios guardan esa ruta.
