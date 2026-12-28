@@ -74,8 +74,9 @@ def apply_glass(layout, defaults):
 
 def pin_installed_apps(dock):
     """Suma al dock las aplicaciones habituales que ya están instaladas."""
-    folders = [Path(folder) for folder in
-               (os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if folder]
+    data = os.getenv("XDG_DATA_HOME") or str(Path.home() / ".local/share")
+    system = os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    folders = [Path(folder) for folder in [data, *system.split(":")] if folder]
     pinned = dock.get("pinned")
     if not isinstance(pinned, list):
         return
@@ -106,6 +107,11 @@ def configure_layout(config, defaults, profiles):
                 layout["dock"]["pinned"] = list(previous["dock"]["pinned"])
         else:
             layout = copy.deepcopy(family_layout(previous["bar"], previous["dock"]))
+            for name in ("bar", "dock"):
+                # Mismo acabado en todos los equipos. El anterior queda en Personal.
+                for key in ("transparent", "backdrop"):
+                    layout[name].pop(key, None)
+                layout[name]["background"] = "glassy"
             # Si se instaló solo Spaces, no habilitar un widget de otro plugin.
             if not any(item.get("id") == TASKBAR for item in bar_widgets(previous["bar"])):
                 layout["bar"]["layout"]["left"] = [{"id": SPACES_WIDGET, "spacesFamily": True}]

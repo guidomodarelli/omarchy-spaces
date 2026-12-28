@@ -108,12 +108,15 @@ class DesktopSetupTests(unittest.TestCase):
 
     def test_moved_bar_gets_the_same_layout(self):
         self.settings["bar"]["position"] = "bottom"
-        self.settings["dock"].update(position="left", visibility="always")
+        self.settings["bar"]["background"] = "auto"
+        self.settings["dock"].update(position="left", visibility="always", background="opaque", transparent=False)
         self.shell.write_text(json.dumps(self.settings))
         self.run_setup()
         settings = json.loads(self.shell.read_text())
         self.assertEqual(settings["bar"]["position"], "top")
         self.assertEqual((settings["dock"]["position"], settings["dock"]["visibility"]), ("bottom", "first-app"))
+        self.assertEqual((settings["bar"]["background"], settings["dock"]["background"]), ("glassy", "glassy"))
+        self.assertNotIn("transparent", settings["dock"])
 
     def test_previous_family_is_updated_in_place(self):
         clock = {"id": "omarchy.clock", "format": "HH:mm   dd/MM"}
@@ -147,7 +150,13 @@ class DesktopSetupTests(unittest.TestCase):
         self.assertTrue(self.family_widgets()[0][0]["spacesFamily"])
 
     def test_installed_claude_is_pinned_once(self):
-        entry = self.home / "share/applications/com.anthropic.Claude.desktop"
+        for folder in ("share", ".local/share"):
+            with self.subTest(folder=folder):
+                self.setUp()
+                self.check_claude_pin(folder)
+
+    def check_claude_pin(self, folder):
+        entry = self.home / folder / "applications/com.anthropic.Claude.desktop"
         entry.parent.mkdir(parents=True)
         entry.touch()
         self.run_setup()
