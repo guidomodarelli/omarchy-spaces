@@ -261,7 +261,7 @@ keys["SUPER + RIGHT"]()
 assert(not window.floating)
 
 keys["SUPER + ALT + C"]()
-expect(192, 161, 1536, 813)
+expect(410, 201, 1100, 734)
 keys["SUPER + ALT + C"]()
 assert(not window.floating)
 
@@ -269,19 +269,30 @@ window.floating = true
 window.at = { x = 100, y = 130 }
 window.size = { x = 720, y = 480 }
 keys["SUPER + ALT + C"]()
-expect(192, 161, 1536, 813)
+expect(410, 201, 1100, 734)
 keys["SUPER + ALT + C"]()
 expect(100, 130, 720, 480)
 
 -- A centered window moved elsewhere is centered again, not restored.
 keys["SUPER + ALT + C"]()
-expect(192, 161, 1536, 813)
+expect(410, 201, 1100, 734)
 keys["SUPER + RIGHT"]()
 expect(967, 68, 941, 1000)
 keys["SUPER + ALT + C"]()
-expect(192, 161, 1536, 813)
+expect(410, 201, 1100, 734)
 keys["SUPER + ALT + C"]()
 expect(967, 68, 941, 1000)
+
+-- Monitor vertical a escala doble, sin barra de título. El panel reduce
+-- el espacio para centrar, pero la apertura usa todo el monitor lógico.
+monitor.width, monitor.height, monitor.scale, monitor.transform = 2880, 1800, 2, 1
+hl.plugin.hyprbars = nil
+keys["SUPER + ALT + C"]()
+expect(162, 353, 576, 760)
+keys["SUPER + ALT + C"]()
+expect(967, 68, 941, 1000)
+monitor.width, monitor.height, monitor.scale, monitor.transform = 1920, 1080, 1, 0
+hl.plugin.hyprbars = true
 
 -- Single-number gaps (older configs) are still honoured.
 config["general.gaps_out"], config["general.gaps_in"] = 10, 5

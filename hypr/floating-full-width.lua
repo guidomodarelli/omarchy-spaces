@@ -122,7 +122,9 @@ local function toggle_width(window)
       geometry.set(window, original)
     else
       -- Ventanas que ya estaban maximizadas al instalar Spaces.
-      geometry.fit(window, geometry.centered_box(area), titlebar)
+      local fallback_ratio = 0.8
+      local box = geometry.centered_box(area, math.floor(area.width * fallback_ratio), math.floor(area.height * fallback_ratio))
+      geometry.fit(window, box, titlebar)
     end
     return
   end

@@ -4,13 +4,18 @@ local geometry = {}
 -- Some terminals round requested sizes to whole character cells.
 geometry.size_tolerance = 24
 
-function geometry.usable_area(monitor)
+function geometry.monitor_size(monitor)
   local width = math.floor(monitor.width / monitor.scale)
   local height = math.floor(monitor.height / monitor.scale)
   if (monitor.transform or 0) % 2 == 1 then
     width, height = height, width
   end
 
+  return width, height
+end
+
+function geometry.usable_area(monitor)
+  local width, height = geometry.monitor_size(monitor)
   local reserved = monitor.reserved or {}
   return {
     x = monitor.x + (reserved.left or 0),
@@ -20,10 +25,7 @@ function geometry.usable_area(monitor)
   }
 end
 
-local centered_ratio = 0.8
-function geometry.centered_box(area)
-  local width = math.floor(area.width * centered_ratio)
-  local height = math.floor(area.height * centered_ratio)
+function geometry.centered_box(area, width, height)
   return {
     x = area.x + math.floor((area.width - width) / 2),
     y = area.y + math.floor((area.height - height) / 2),
