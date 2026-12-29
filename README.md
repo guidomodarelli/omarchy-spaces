@@ -220,7 +220,7 @@ Con `omarchy-hyprland-titlebars` 0.7.4, ejecutá `bash extras/titlebars/build.sh
 - Super + Alt + F maximiza la ventana sin contorno ni márgenes. Conserva la barra del sistema y los tres botones del título. La ventana se ajusta si la barra cambia de altura o se recarga. Pulsá el mismo atajo para restaurarla.
 - Super + flechas acomoda la ventana en mitades o esquinas.
 - Super + Z abre el selector de distribuciones para la ventana activa.
-- Super + Alt + C centra la ventana al 80 %.
+- Super + Alt + C centra la ventana con el tamaño de apertura del escritorio flotante de Omarchy. Volvé a apretar el atajo para restaurar la posición y el tamaño anteriores.
 - Si habilitás otros diseños con `floating_only = false`, una ventana flotante conserva su tamaño y posición al trasladarla a un escritorio en mosaico del mismo monitor.
 
 Si antes cargabas estos módulos desde system-config, quitá sus cuatro líneas de bindings.lua al actualizar. El setup de system-config lo hace automáticamente.
