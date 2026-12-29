@@ -1197,6 +1197,9 @@ Item {
       width: parent.width - insets[0] - insets[2]
       height: parent.height - insets[1] - insets[3]
       clip: true
+      // Lo que acompaña a las miniaturas aparece recién con las ventanas reales
+      // tapadas. Antes se vería sobre ellas y se escondería al llegar la captura.
+      readonly property real companionOpacity: covering ? root.reveal : 0
       visible: covering && root.reveal > 0
       opacity: Math.min(1, root.reveal / root.coverReveal)
 
@@ -1223,7 +1226,7 @@ Item {
       anchors.fill: parent
       // Translúcido y sin la capa de arriba, dejaría ver las ventanas reales
       // detrás de sus miniaturas si las capturas tardan.
-      opacity: root.gridOpen && !desktopCover.covering ? 0 : root.reveal
+      opacity: root.gridOpen ? desktopCover.companionOpacity : root.reveal
 
       Image {
         id: backdropImage
@@ -1251,7 +1254,7 @@ Item {
     Item {
       id: spacesBar
       visible: root.mode === "grid"
-      opacity: root.reveal
+      opacity: desktopCover.companionOpacity
       readonly property real screenWidth: Math.max(1, root.targetScreen?.width ?? 1)
       readonly property real screenHeight: Math.max(1, root.targetScreen?.height ?? 1)
       readonly property real preferredThumbnailHeight: Math.round(Math.min(150, panel.height * 0.13))
@@ -1756,7 +1759,7 @@ Item {
           y: slot.y
           width: slot.width
           height: slot.height
-          opacity: root.reveal
+          opacity: desktopCover.companionOpacity
           scale: 0.92 + 0.08 * root.reveal
           onPressed: root.beginGridInput()
           onChosen: root.selectGroup(group)
@@ -1834,7 +1837,7 @@ Item {
             enabled: cardGrid.relayoutAnimated
             NumberAnimation { duration: Commons.Style.duration(cardGrid.relayoutMs); easing.type: Easing.OutCubic }
           }
-          opacity: placedOpacity * root.reveal
+          opacity: placedOpacity * desktopCover.companionOpacity
           // When leaving the grid it shrinks and fades out, as if going to the
           // back: the first one shifting right, the last one left, and one in
           // the middle (or the only one) in place.
@@ -1946,12 +1949,16 @@ Item {
             // the grid.
             opacity: !card.area || (root.closing && root.departingMembers.length > 1 && !confirmed) ? root.reveal : 1
             radius: 12 * root.reveal
-            // With no capture yet, the real window underneath shows through.
-            color: preview.hasContent ? "transparent" : Qt.rgba(0.149, 0.192, 0.243, root.reveal)
+            // Sin captura todavía se ve la ventana real, sin nada encima: un
+            // relleno la oscurecería hasta que llegue la captura, un parpadeo.
+            // Con la real ya tapada, el relleno ocupa el lugar que falta.
+            readonly property bool drawn: preview.hasContent || desktopCover.covering
+            color: preview.hasContent || !drawn ? "transparent" : Qt.rgba(0.149, 0.192, 0.243, root.reveal)
 
             SelectionHalo {
               anchors.fill: parent
               z: -1
+              visible: flyingWindow.drawn
               radius: flyingWindow.radius
               opacity: root.reveal
               selected: card.selected || flyingWindow.dragged
